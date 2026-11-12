@@ -1,0 +1,10 @@
+{
+  "_comment": "Example: a large monorepo whose vendor folder jobs may read but never change. Copy to ballpark.local.json and edit; every key is optional. On macOS/Linux use paths like /home/you/monorepo/vendor.",
+  "readOnlyDirs": ["C:\\Projects\\monorepo\\vendor"],
+  "protectedDirs": ["C:\\Projects\\monorepo\\infra"],
+  "extraDeny": ["Bash(*deploy.sh*)"],
+  "defaultCwd": "C:\\Projects\\monorepo",
+  "roster": "brewers2026",
+  "port": 4410,
+  "maxJobs": 6
+}

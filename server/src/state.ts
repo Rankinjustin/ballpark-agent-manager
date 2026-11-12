@@ -1,0 +1,356 @@
+import { describeActivity, describeGoal, GOAL_TOOLS, isMeaningfulPrompt, isTestCommand, redact, testTarget } from '@bb/shared';
+import type {
+  Assignment, BallparkState, GoalMemo, GoalTool, HookEvent, Job, JobEvent, PlayerStatus, RosterEntry,
+} from '@bb/shared';
+
+export type { JobEvent };
+
+export const STALE_MS = 30 * 60 * 1000;
+const FEED_MAX = 200;
+export const TOMBSTONE_MS = 60 * 1000;
+
+export function initialState(roster: RosterEntry[]): BallparkState {
+  return { roster, assignments: [], unassigned: [], jobs: [] };
+}
+
+/** Injected effects: `rng` picks seats (default Math.random); `branchOf` is a synchronous, non-blocking cache lookup. */
+export interface HookDeps { rng?: () => number; branchOf?: (cwd: string) => string | undefined }
+
+const childKey = (sessionId: string, agentId: string) => `${sessionId}#${agentId}`;
+
+/** Seats a session (or subagent child) on a uniformly random free player, or queues it as unassigned. */
+function seat(
+  s: BallparkState, key: string, now: number, rng: () => number, make: (playerId: string) => Assignment,
+): BallparkState {
+  if (s.assignments.some((a) => a.sessionId === key)) return s;
+  const queued = s.unassigned.some((u) => u.id === key);
+  const taken = new Set(s.assignments.map((a) => a.playerId));
+  const open = s.roster.filter((r) => !taken.has(r.id));
+  const free = open[Math.min(open.length - 1, Math.floor(rng() * open.length))];
+  if (!free) {
+    const unassigned = queued
+      ? s.unassigned.map((u) => (u.id === key ? { ...u, updatedAt: now } : u))
+      : [...s.unassigned, { id: key, updatedAt: now }];
+    return { ...s, unassigned };
+  }
+  return { ...s, assignments: [...s.assignments, make(free.id)], unassigned: s.unassigned.filter((u) => u.id !== key) };
+}
+
+function startSession(s: BallparkState, ev: HookEvent, now: number, rng: () => number): BallparkState {
+  return seat(s, ev.session_id, now, rng, (playerId) => ({
+    playerId, source: 'watch', sessionId: ev.session_id, label: '', status: 'idle',
+    lastActivity: '', cwd: ev.cwd ?? '', startedAt: now, updatedAt: now,
+  }));
+}
+
+function startChild(s: BallparkState, ev: HookEvent, parent: string, now: number, rng: () => number): BallparkState {
+  const key = childKey(ev.session_id, ev.agent_id!);
+  return seat(s, key, now, rng, (playerId) => ({
+    playerId, source: 'watch', sessionId: key, label: ev.agent_type ?? '', status: 'working',
+    lastActivity: '', cwd: ev.cwd ?? '', startedAt: now, updatedAt: now,
+    parentSessionId: parent, ...(ev.agent_type ? { agentType: ev.agent_type } : {}),
+  }));
+}
+
+function patch(s: BallparkState, sessionId: string, p: Partial<Assignment>): BallparkState {
+  return { ...s, assignments: s.assignments.map((a) => (a.sessionId === sessionId ? { ...a, ...p } : a)) };
+}
+
+/** Removes the given sessions and all of their subagent children (assigned or queued). */
+function freeSessions(s: BallparkState, parents: Set<string>): BallparkState {
+  const gone = (key: string, parent?: string) =>
+    parents.has(key) || (parent !== undefined && parents.has(parent))
+    || [...parents].some((p) => key.startsWith(p + '#'));
+  return {
+    ...s,
+    assignments: s.assignments.filter((a) => !gone(a.sessionId, a.parentSessionId)),
+    unassigned: s.unassigned.filter((u) => !gone(u.id)),
+  };
+}
+
+function removeKey(s: BallparkState, key: string): BallparkState {
+  return {
+    ...s,
+    assignments: s.assignments.filter((a) => a.sessionId !== key),
+    unassigned: s.unassigned.filter((u) => u.id !== key),
+  };
+}
+
+/** Subagent events (agent_id set) drive a child player; returns null when the event is not one of those. */
+function applySubagent(
+  s: BallparkState, ev: HookEvent, parent: string, now: number, rng: () => number,
+): BallparkState | null {
+  const name = ev.hook_event_name;
+  if (!ev.agent_id) return null;
+  const key = childKey(ev.session_id, ev.agent_id);
+  if (name === 'SubagentStop') {
+    const live = (s.stoppedChildren ?? []).filter((x) => x.until > now && x.key !== key);
+    return removeKey({ ...s, stoppedChildren: [...live, { key, until: now + TOMBSTONE_MS }] }, key);
+  }
+  // Async hooks can deliver events after the child's SubagentStop; they must not revive it.
+  if ((s.stoppedChildren ?? []).some((x) => x.key === key && x.until > now)) return s;
+  if (name === 'SubagentStart') {
+    s = startChild(s, ev, parent, now, rng);
+    return patch(s, key, { status: 'working', updatedAt: now });
+  }
+  if (name === 'PreToolUse' || name === 'PostToolUse' || name === 'PostToolUseFailure') {
+    s = startChild(s, ev, parent, now, rng);
+    return patch(s, key, {
+      status: 'working', lastActivity: describeActivity(ev.tool_name ?? '', ev.tool_input), updatedAt: now });
+  }
+  return null;
+}
+
+function applyCore(s: BallparkState, ev: HookEvent, now: number, rng: () => number): BallparkState {
+  const id = ev.session_id;
+  const name = ev.hook_event_name;
+  const activity = () => describeActivity(ev.tool_name ?? '', ev.tool_input);
+  if (ev.ballpark_job) {
+    // Tagged events belong to a manager job: they never create a watch player.
+    const jobKey = 'job:' + ev.ballpark_job;
+    if (!s.assignments.some((a) => a.sessionId === jobKey)) return s;
+    const sub = applySubagent(s, ev, jobKey, now, rng);
+    if (sub) return sub;
+    if ((name === 'PreToolUse' || name === 'PostToolUse' || name === 'PostToolUseFailure') && !ev.agent_id) {
+      return patch(s, jobKey, { lastActivity: activity(), updatedAt: now });
+    }
+    return s;
+  }
+  if (name === 'SessionEnd') return freeSessions(s, new Set([id]));
+  // A stop for a session we never saw must not seat a parent player.
+  if (name === 'SubagentStop' && ev.agent_id) return applySubagent(s, ev, id, now, rng)!;
+  s = startSession(s, ev, now, rng);
+  const sub = applySubagent(s, ev, id, now, rng);
+  if (sub) return sub;
+  switch (name) {
+    case 'UserPromptSubmit':
+      return patch(s, id, { status: 'working',
+        label: redact((ev.prompt ?? '').replace(/\s+/g, ' ')).trim().slice(0, 80), updatedAt: now });
+    case 'PreToolUse':
+      return patch(s, id, { status: 'working', lastActivity: activity(), updatedAt: now });
+    case 'PostToolUse':
+    case 'PostToolUseFailure':
+      return patch(s, id, { status: 'working', lastActivity: activity(), updatedAt: now });
+    case 'Notification': {
+      // Claude Code's ~60 s idle reminder after Stop is not a request for attention.
+      const cur = s.assignments.find((a) => a.sessionId === id);
+      const idle = ev.notification_type === 'idle_prompt' || /waiting for your input/i.test(ev.message ?? '');
+      if (cur?.status === 'done' && idle) return patch(s, id, { updatedAt: now });
+      const msg = redact((ev.message ?? '').replace(/\s+/g, ' ')).trim().slice(0, 80);
+      return patch(s, id, { status: 'waiting', lastActivity: msg, updatedAt: now });
+    }
+    case 'Stop':
+      return patch(s, id, { status: 'done', updatedAt: now });
+    default:
+      return patch(s, id, { updatedAt: now });
+  }
+}
+
+// ---- Goal sentences and testing status -------------------------------------------------------------------------
+// applyCore handles seating and the basic status; the pass below layers the per-assignment memo (purpose, recent
+// tools, pending Agent descriptions, test run in flight), the testing status and the goal sentence on top of it.
+
+const PENDING_MAX = 20;
+const PURPOSE_MAX = 300;
+const SHELLS = new Set(['Bash', 'PowerShell']);
+const EDITS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit']);
+const strOf = (v: unknown): string => (typeof v === 'string' ? v : '');
+const baseName = (p: string): string => p.split(/[/\x5c]/).filter(Boolean).pop() ?? '';
+
+/** The file or folder (basename) a tool call touches, if it names one. */
+function targetOf(input: Record<string, unknown> | undefined): string | undefined {
+  const p = strOf(input?.file_path) || strOf(input?.notebook_path) || strOf(input?.path);
+  return p ? baseName(p) || undefined : undefined;
+}
+
+function goalOf(a: Assignment, memo: GoalMemo | undefined, branchOf: HookDeps['branchOf']): string {
+  const purpose = memo?.purpose ?? (a.source === 'manager' ? a.label : undefined);
+  const branch = a.cwd && branchOf ? branchOf(a.cwd) : undefined;
+  return describeGoal({
+    ...(purpose ? { purpose } : {}), ...(a.agentType ? { agentType: a.agentType } : {}),
+    ...(branch ? { branch } : {}), ...(memo?.plan ? { plan: true } : {}), tools: memo?.tools ?? [],
+  });
+}
+
+/** Recomputes every assignment's goal (used when a git branch arrives after the event that asked for it). */
+export function refreshGoals(s: BallparkState, branchOf: HookDeps['branchOf']): BallparkState {
+  let changed = false;
+  const assignments = s.assignments.map((a) => {
+    const goal = goalOf(a, s.goalMemo?.[a.sessionId], branchOf);
+    if (goal === a.goal) return a;
+    changed = true;
+    return { ...a, goal };
+  });
+  return changed ? { ...s, assignments } : s;
+}
+
+/** Drops memo entries whose assignment is gone. */
+function pruneMemo(s: BallparkState): BallparkState {
+  if (!s.goalMemo) return s;
+  const live = new Set(s.assignments.map((a) => a.sessionId));
+  const keys = Object.keys(s.goalMemo);
+  if (keys.every((k) => live.has(k))) return s;
+  return { ...s, goalMemo: Object.fromEntries(keys.filter((k) => live.has(k)).map((k) => [k, s.goalMemo![k]!])) };
+}
+
+/** Pops the oldest pending Agent description whose subagent_type matches, else the oldest. */
+function popPending(m: GoalMemo, agentType: string | undefined): { description: string } | undefined {
+  const list = m.pending ?? [];
+  const i = agentType ? list.findIndex((p) => p.subagentType === agentType) : -1;
+  const at = i >= 0 ? i : 0;
+  const hit = list[at];
+  m.pending = list.filter((_, j) => j !== at);
+  return hit;
+}
+
+function enrich(s: BallparkState, ev: HookEvent, now: number, deps: HookDeps): BallparkState {
+  const name = ev.hook_event_name;
+  const own = ev.ballpark_job ? 'job:' + ev.ballpark_job : ev.session_id;
+  const key = ev.agent_id ? childKey(ev.session_id, ev.agent_id) : own;
+  const cur = s.assignments.find((a) => a.sessionId === key);
+  if (!cur) return pruneMemo(s);
+  const memos = { ...(s.goalMemo ?? {}) };
+  const m: GoalMemo = { ...(memos[key] ?? { tools: [] }) };
+  const input = ev.tool_input;
+  const toolName = ev.tool_name ?? '';
+  const p: Partial<Assignment> = {};
+  if (!cur.cwd && ev.cwd) p.cwd = ev.cwd;
+  if (ev.permission_mode !== undefined) m.plan = ev.permission_mode === 'plan';
+
+  if (name === 'SubagentStart' && ev.agent_id) {
+    const pm = memos[own];
+    if (pm) {
+      const mine: GoalMemo = { ...pm };
+      const hit = popPending(mine, ev.agent_type);
+      memos[own] = mine;
+      if (hit) m.purpose = redact(hit.description).slice(0, PURPOSE_MAX);
+    }
+  } else if (name === 'UserPromptSubmit' && !ev.agent_id) {
+    delete m.testing;
+    if (isMeaningfulPrompt(ev.prompt)) {
+      m.purpose = redact((ev.prompt ?? '').replace(/\s+/g, ' ').trim()).slice(0, PURPOSE_MAX);
+      m.tools = [];
+    }
+  } else if (name === 'Stop' && !ev.agent_id) {
+    delete m.testing;
+  } else if (name === 'PreToolUse') {
+    const cmd = strOf(input?.command);
+    const isTest = SHELLS.has(toolName) && isTestCommand(cmd);
+    const tool: GoalTool = { name: toolName, ...(targetOf(input) ? { target: targetOf(input)! } : {}),
+      ...(isTest ? { test: true } : {}) };
+    m.tools = [...m.tools, tool].slice(-GOAL_TOOLS);
+    if (toolName === 'Agent' || toolName === 'Task') {
+      const description = strOf(input?.description) || strOf(input?.subagent_type);
+      const subagentType = strOf(input?.subagent_type);
+      m.pending = [...(m.pending ?? []), { description, ...(subagentType ? { subagentType } : {}) }]
+        .slice(-PENDING_MAX);
+    }
+    if (isTest) {
+      m.testing = { ...(ev.tool_use_id !== undefined ? { id: ev.tool_use_id } : {}),
+        bg: input?.run_in_background === true };
+      p.lastActivity = 'Running tests: ' + redact(testTarget(cmd));
+    } else if (EDITS.has(toolName)) {
+      delete m.testing;
+    }
+  } else if (name === 'PostToolUse' || name === 'PostToolUseFailure') {
+    if (m.testing && !m.testing.bg && m.testing.id === ev.tool_use_id) delete m.testing;
+  }
+  if ((name === 'PreToolUse' || name === 'PostToolUse' || name === 'PostToolUseFailure') && m.testing) p.status = 'testing';
+
+  memos[key] = m;
+  const next = { ...cur, ...p };
+  next.goal = goalOf(next, m, deps.branchOf);
+  return pruneMemo({
+    ...s, goalMemo: memos, assignments: s.assignments.map((a) => (a === cur ? next : a)),
+  });
+}
+
+/**
+ * Applies one hook event. Pure: seating uses `deps.rng` and the ticket-from-branch lookup `deps.branchOf`
+ * (a synchronous cache read; the caller refreshes goals with refreshGoals when a branch arrives later).
+ */
+export function applyHookEvent(s: BallparkState, ev: HookEvent, now: number, deps: HookDeps = {}): BallparkState {
+  return enrich(applyCore(s, ev, now, deps.rng ?? Math.random), ev, now, deps);
+}
+
+export function sweepStale(s: BallparkState, now: number): BallparkState {
+  // Manager players live as long as their job; the job's own events free them.
+  const fresh = (a: Assignment) => a.source === 'manager' || now - a.updatedAt <= STALE_MS;
+  const stale = new Set(s.assignments.filter((a) => !fresh(a)).map((a) => a.sessionId));
+  const assignments = s.assignments.filter((a) => fresh(a) && !(a.parentSessionId && stale.has(a.parentSessionId)));
+  const unassigned = s.unassigned.filter((u) => now - u.updatedAt <= STALE_MS
+    && ![...stale].some((p) => u.id.startsWith(p + '#')));
+  const tombs = s.stoppedChildren?.filter((x) => x.until > now);
+  const tombsSame = (tombs?.length ?? 0) === (s.stoppedChildren?.length ?? 0);
+  if (assignments.length === s.assignments.length && unassigned.length === s.unassigned.length && tombsSame) return s;
+  return { ...s, assignments, unassigned, ...(tombs ? { stoppedChildren: tombs } : {}) };
+}
+
+/** Player status for a manager job phase; undefined (safe/pulled) means the player is freed. */
+export const PHASE_STATUS: Partial<Record<Job['phase'], PlayerStatus>> = {
+  starting: 'working', running: 'working', dugout: 'waiting', umpire: 'done', trainer: 'error',
+};
+
+function setJob(s: BallparkState, id: string, p: Partial<Job>, now: number): BallparkState {
+  const cur = s.jobs.find((j) => j.id === id);
+  if (!cur) return s;
+  const next: Job = { ...cur, ...p, updatedAt: now };
+  s = { ...s, jobs: s.jobs.map((j) => (j.id === id ? next : j)) };
+  const key = 'job:' + id;
+  const status = PHASE_STATUS[next.phase];
+  if (!status) return freeSessions(s, new Set([key]));
+  return patch(s, key, { status, updatedAt: now });
+}
+
+const pushFeed = (feed: string[], line: string) => [...feed, line].slice(-FEED_MAX);
+
+/** True when the roster player exists and has no assignment (job creation requires this). */
+export function isPlayerFree(s: BallparkState, playerId: string): boolean {
+  return s.roster.some((r) => r.id === playerId) && !s.assignments.some((a) => a.playerId === playerId);
+}
+
+export function applyJobEvent(s: BallparkState, ev: JobEvent, now: number): BallparkState {
+  if (ev.type === 'created') {
+    const j = ev.job;
+    const key = 'job:' + j.id;
+    const a: Assignment = {
+      playerId: j.playerId, source: 'manager', sessionId: key, label: j.task.slice(0, 80),
+      status: PHASE_STATUS[j.phase] ?? 'working', lastActivity: '', cwd: j.cwd, startedAt: now, updatedAt: now,
+    };
+    // A busy player is never taken over; the API reports 409 "player busy" (see isPlayerFree).
+    if (!isPlayerFree(s, j.playerId)) return s;
+    return { ...s, jobs: [...s.jobs.filter((x) => x.id !== j.id), j], assignments: [...s.assignments, a] };
+  }
+  const cur = s.jobs.find((j) => j.id === ev.id);
+  if (!cur) return s;
+  switch (ev.type) {
+    case 'session': return setJob(s, ev.id, { sessionId: ev.sessionId }, now);
+    case 'feed': return setJob(s, ev.id, { feed: pushFeed(cur.feed, ev.line) }, now);
+    case 'step': return setJob(s, ev.id, { step: ev.step }, now);
+    case 'dugout':
+      return setJob(s, ev.id, { dugout: [...cur.dugout, ev.item], phase: 'dugout' }, now);
+    case 'answered': {
+      const dugout = cur.dugout.map((d) => (d.id === ev.itemId ? { ...d, answer: ev.answer } : d));
+      const open = dugout.some((d) => d.answer === undefined);
+      const phase = !open && cur.phase === 'dugout' ? 'running' : cur.phase;
+      return setJob(s, ev.id, { dugout, phase }, now);
+    }
+    case 'finished': return setJob(s, ev.id, { result: ev.result, phase: 'umpire' }, now);
+    case 'died': return setJob(s, ev.id, { error: ev.error, phase: 'trainer' }, now);
+    case 'safe': return setJob(s, ev.id, { phase: 'safe' }, now);
+    case 'out':
+      return setJob(s, ev.id, { feed: pushFeed(cur.feed, 'Out: ' + ev.feedback), phase: 'running' }, now);
+    case 'pulled': return setJob(s, ev.id, { phase: 'pulled' }, now);
+    case 'resumed': {
+      const { error: _e, ...rest } = cur;
+      return setJob({ ...s, jobs: s.jobs.map((j) => (j.id === ev.id ? rest : j)) }, ev.id, { phase: 'running' }, now);
+    }
+    // Plan 3 Task C adds the player's testing status for test turns.
+    case 'ticket': return setJob(s, ev.id, { ticket: ev.ticket }, now);
+    case 'test': {
+      const tests = cur.tests ?? [];
+      const has = tests.some((t) => t.id === ev.run.id);
+      return setJob(s, ev.id, { tests: has ? tests.map((t) => (t.id === ev.run.id ? ev.run : t)) : [...tests, ev.run] }, now);
+    }
+  }
+}

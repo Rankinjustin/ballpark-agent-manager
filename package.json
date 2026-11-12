@@ -1,0 +1,31 @@
+{
+  "name": "brewers-ballpark",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "shared",
+    "server",
+    "client",
+    "mcp"
+  ],
+  "scripts": {
+    "setup": "npm install && npm run build -w mcp && npm run hook:install",
+    "start": "npm run build -w client && npm run serve -w server",
+    "dev": "concurrently -n server,client -c blue,green \"npm run dev -w server\" \"npm run dev -w client\"",
+    "test": "npm test -w shared && npm test -w server && npm test -w mcp && npm test -w client",
+    "demo": "npm run demo -w server",
+    "hook:install": "tsx server/src/cli/hook.ts install",
+    "hook:uninstall": "tsx server/src/cli/hook.ts uninstall",
+    "typecheck": "npm run typecheck -w shared && npm run typecheck -w server && npm run typecheck -w client && npm run typecheck -w mcp",
+    "build": "npm run build -w mcp",
+    "postinstall": "npm run build -w mcp"
+  },
+  "devDependencies": {
+    "concurrently": "^9.0.0",
+    "typescript": "^5.6.0",
+    "vitest": "^3.0.0"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

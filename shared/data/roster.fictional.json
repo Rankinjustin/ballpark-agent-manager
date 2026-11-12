@@ -1,0 +1,194 @@
+{
+  "_source": "Invented names; same positions as the 2026 roster.",
+  "players": [
+    {
+      "id": "f01",
+      "name": "Duke Pfannenstiel",
+      "number": 7,
+      "position": "P",
+      "bats": "L",
+      "throws": "L",
+      "speed": false
+    },
+    {
+      "id": "f02",
+      "name": "Rusty Kohlmeier",
+      "number": 11,
+      "position": "P",
+      "bats": "L",
+      "throws": "L",
+      "speed": false
+    },
+    {
+      "id": "f03",
+      "name": "Mickey Brantsford",
+      "number": 15,
+      "position": "P",
+      "bats": "L",
+      "throws": "L",
+      "speed": false
+    },
+    {
+      "id": "f04",
+      "name": "Hank Oesterle",
+      "number": 19,
+      "position": "P",
+      "bats": "L",
+      "throws": "L",
+      "speed": false
+    },
+    {
+      "id": "f05",
+      "name": "Lenny Tobolski",
+      "number": 23,
+      "position": "P",
+      "bats": "L",
+      "throws": "L",
+      "speed": false
+    },
+    {
+      "id": "f06",
+      "name": "Gus Wendelborn",
+      "number": 27,
+      "position": "P",
+      "bats": "R",
+      "throws": "R",
+      "speed": false
+    },
+    {
+      "id": "f07",
+      "name": "Pete Zimmerhaus",
+      "number": 31,
+      "position": "P",
+      "bats": "R",
+      "throws": "R",
+      "speed": false
+    },
+    {
+      "id": "f08",
+      "name": "Cal Rybarczyk",
+      "number": 35,
+      "position": "P",
+      "bats": "R",
+      "throws": "R",
+      "speed": false
+    },
+    {
+      "id": "f10",
+      "name": "Walt Draeger",
+      "number": 43,
+      "position": "P",
+      "bats": "R",
+      "throws": "R",
+      "speed": false
+    },
+    {
+      "id": "f11",
+      "name": "Ray Hollenbeck",
+      "number": 47,
+      "position": "C",
+      "bats": "R",
+      "throws": "R",
+      "speed": false
+    },
+    {
+      "id": "f12",
+      "name": "Sully Maddox",
+      "number": 51,
+      "position": "C",
+      "bats": "R",
+      "throws": "R",
+      "speed": false
+    },
+    {
+      "id": "f13",
+      "name": "Ike Beaudreau",
+      "number": 55,
+      "position": "2B",
+      "bats": "L",
+      "throws": "R",
+      "speed": true
+    },
+    {
+      "id": "f14",
+      "name": "Tommy Gallinger",
+      "number": 59,
+      "position": "SS",
+      "bats": "R",
+      "throws": "R",
+      "speed": false
+    },
+    {
+      "id": "f15",
+      "name": "Dutch Lindqvist",
+      "number": 63,
+      "position": "3B",
+      "bats": "L",
+      "throws": "R",
+      "speed": false
+    },
+    {
+      "id": "f16",
+      "name": "Moe Ravenscroft",
+      "number": 67,
+      "position": "2B",
+      "bats": "L",
+      "throws": "R",
+      "speed": true
+    },
+    {
+      "id": "f17",
+      "name": "Buck Hartmannsgruber",
+      "number": 71,
+      "position": "1B",
+      "bats": "R",
+      "throws": "R",
+      "speed": false
+    },
+    {
+      "id": "f18",
+      "name": "Nick Vandersloot",
+      "number": 75,
+      "position": "LF",
+      "bats": "R",
+      "throws": "R",
+      "speed": true
+    },
+    {
+      "id": "f19",
+      "name": "Roy Kettlewell",
+      "number": 79,
+      "position": "RF",
+      "bats": "L",
+      "throws": "R",
+      "speed": true
+    },
+    {
+      "id": "f20",
+      "name": "Floyd Aspinwall",
+      "number": 83,
+      "position": "RF",
+      "bats": "S",
+      "throws": "R",
+      "speed": false
+    },
+    {
+      "id": "f21",
+      "name": "Jody Thackeray",
+      "number": 87,
+      "position": "CF",
+      "bats": "L",
+      "throws": "R",
+      "speed": true
+    },
+    {
+      "id": "f22",
+      "name": "Barney Oldenburg",
+      "number": 91,
+      "position": "DH",
+      "bats": "L",
+      "throws": "R",
+      "speed": false
+    }
+  ]
+}

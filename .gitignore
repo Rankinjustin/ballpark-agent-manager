@@ -1,0 +1,23 @@
+node_modules/
+dist/
+.vite/
+coverage/
+
+# runtime state and the local auth token
+/data/
+
+# per-machine Claude memory notes and review code snapshots
+.remember/
+.sdd2/snap/
+
+.env*
+*.log
+
+# machine-local rules (copy ballpark.local.example.json)
+ballpark.local.json
+
+# SDD workspace (kept outside the repo)
+.sdd2/
+
+# review screenshots (local only)
+docs/screenshots/

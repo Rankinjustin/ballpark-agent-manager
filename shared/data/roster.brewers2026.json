@@ -1,0 +1,194 @@
+{
+  "_source": "https://www.mlb.com/brewers/roster (MLB.com Milwaukee Brewers active roster, 21 players, fetched 2026-11-02). Positions for IF/OF assigned by hand from the listed categories; bats/throws corrected from general knowledge where the page looked wrong; speed flag = known base-stealers.",
+  "players": [
+    {
+      "id": "ashby",
+      "name": "Aaron Ashby",
+      "number": 26,
+      "position": "P",
+      "bats": "L",
+      "throws": "L",
+      "speed": false
+    },
+    {
+      "id": "drohan",
+      "name": "Shane Drohan",
+      "number": 55,
+      "position": "P",
+      "bats": "L",
+      "throws": "L",
+      "speed": false
+    },
+    {
+      "id": "gasser",
+      "name": "Robert Gasser",
+      "number": 54,
+      "position": "P",
+      "bats": "L",
+      "throws": "L",
+      "speed": false
+    },
+    {
+      "id": "hall",
+      "name": "DL Hall",
+      "number": 37,
+      "position": "P",
+      "bats": "L",
+      "throws": "L",
+      "speed": false
+    },
+    {
+      "id": "harrison",
+      "name": "Kyle Harrison",
+      "number": 52,
+      "position": "P",
+      "bats": "L",
+      "throws": "L",
+      "speed": false
+    },
+    {
+      "id": "henderson",
+      "name": "Logan Henderson",
+      "number": 43,
+      "position": "P",
+      "bats": "R",
+      "throws": "R",
+      "speed": false
+    },
+    {
+      "id": "megill",
+      "name": "Trevor Megill",
+      "number": 29,
+      "position": "P",
+      "bats": "R",
+      "throws": "R",
+      "speed": false
+    },
+    {
+      "id": "misiorowski",
+      "name": "Jacob Misiorowski",
+      "number": 32,
+      "position": "P",
+      "bats": "R",
+      "throws": "R",
+      "speed": false
+    },
+    {
+      "id": "uribe",
+      "name": "Abner Uribe",
+      "number": 45,
+      "position": "P",
+      "bats": "R",
+      "throws": "R",
+      "speed": false
+    },
+    {
+      "id": "contreras",
+      "name": "William Contreras",
+      "number": 24,
+      "position": "C",
+      "bats": "R",
+      "throws": "R",
+      "speed": false
+    },
+    {
+      "id": "sanchez",
+      "name": "Gary Sánchez",
+      "number": 99,
+      "position": "C",
+      "bats": "R",
+      "throws": "R",
+      "speed": false
+    },
+    {
+      "id": "hamilton",
+      "name": "David Hamilton",
+      "number": 6,
+      "position": "2B",
+      "bats": "L",
+      "throws": "R",
+      "speed": true
+    },
+    {
+      "id": "ortiz",
+      "name": "Joey Ortiz",
+      "number": 3,
+      "position": "SS",
+      "bats": "R",
+      "throws": "R",
+      "speed": false
+    },
+    {
+      "id": "pratt",
+      "name": "Cooper Pratt",
+      "number": 12,
+      "position": "3B",
+      "bats": "L",
+      "throws": "R",
+      "speed": false
+    },
+    {
+      "id": "turang",
+      "name": "Brice Turang",
+      "number": 2,
+      "position": "2B",
+      "bats": "L",
+      "throws": "R",
+      "speed": true
+    },
+    {
+      "id": "vaughn",
+      "name": "Andrew Vaughn",
+      "number": 28,
+      "position": "1B",
+      "bats": "R",
+      "throws": "R",
+      "speed": false
+    },
+    {
+      "id": "chourio",
+      "name": "Jackson Chourio",
+      "number": 11,
+      "position": "LF",
+      "bats": "R",
+      "throws": "R",
+      "speed": true
+    },
+    {
+      "id": "frelick",
+      "name": "Sal Frelick",
+      "number": 10,
+      "position": "RF",
+      "bats": "L",
+      "throws": "R",
+      "speed": true
+    },
+    {
+      "id": "lara",
+      "name": "Luis Lara",
+      "number": 18,
+      "position": "RF",
+      "bats": "S",
+      "throws": "R",
+      "speed": false
+    },
+    {
+      "id": "mitchell",
+      "name": "Garrett Mitchell",
+      "number": 5,
+      "position": "CF",
+      "bats": "L",
+      "throws": "R",
+      "speed": true
+    },
+    {
+      "id": "yelich",
+      "name": "Christian Yelich",
+      "number": 22,
+      "position": "DH",
+      "bats": "L",
+      "throws": "R",
+      "speed": false
+    }
+  ]
+}
