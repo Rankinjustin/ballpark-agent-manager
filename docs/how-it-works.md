@@ -93,30 +93,48 @@ The page maps status to a spot: **working** players run fielding drills, **testi
 - **Plays.** Research (read-only), Review (read-only code review of a branch or the working tree), Free task (must `submit_plan` before changing files).
   The play rules go in `play.md`, appended to Claude Code's system prompt.
 - **Hard blocks** (every job, in its `settings.json` `permissions.deny`): `git push`, `stash`, `reset`, `checkout`,
-  `switch`, `commit`; reading or editing the app's `data/token` and `data/jobs/**`; plus your `protectedDirs` and
-  `extraDeny`. A job started inside one of your `readOnlyDirs` also gets edit denies there, a shell-command guard
-  (`hooks/readonly-guard.mjs`) and permission mode `default`, so anything unusual becomes a permission question in
-  the dugout.
+  `switch`, `commit`; reading or editing the app's `data/token` and `data/jobs/**`; editing anything in the app's
+  own folder (server, hooks, MCP script); Bash/PowerShell commands that name the server (`127.0.0.1:<port>`,
+  `localhost:<port>`) or the data folder; plus your `protectedDirs` and `extraDeny`. Because prefix rules miss forms
+  like `git -C . push` or `git -c k=v commit`, every job also runs `hooks/readonly-guard.mjs --git-only` as a
+  PreToolUse hook for those git verbs. A job started inside one of your `readOnlyDirs` instead gets the full guard
+  (file writes, deletes, downloads, archive extraction, package installs and builds, git writes), edit denies there
+  and permission mode `default`, so anything unusual becomes a permission question in the dugout. The guard matches
+  command text: it is best effort, not a sandbox.
 - **Permissions.** Other jobs run in permission mode `auto` (override with `BALLPARK_PERMISSION_MODE`). Anything
   Claude Code would ask you about goes through the `permission` tool to the dugout, and you allow or deny it.
 - **Pull** stops a job (kills its process tree). **Resume** restarts a stopped job from its saved session id.
 - **Limits.** At most `maxJobs` (default 6) jobs mid-turn at once. If the server stops, its jobs are stopped too;
   on the next start they show in the trainer's room and can be resumed. A leftover process is only killed when its
   start time and command line prove it is that job's (process ids get reused).
-- **Processes.** Windows: `taskkill /T /F` and a PowerShell lookup for the orphan check. macOS/Linux: each job runs in
+- **Processes.** Jobs start without a shell. On Windows the `claude` command is looked up on `PATH` (never in the
+  job's folder); an npm `claude.cmd` shim runs as `node <its cli.js>`, since Node can't start a `.cmd` without a shell.
+  The server stops its jobs on Ctrl+C, `SIGTERM`, and when its terminal closes (`SIGHUP`).
+  Windows: `taskkill /T /F` and a PowerShell lookup for the orphan check. macOS/Linux: each job runs in
   its own process group, killed with `kill(-pid)`; the orphan check uses `ps -o lstart=,command=`.
 
 ## Security model
 
 - **Localhost only.** The server binds `127.0.0.1`. Requests whose `Host` or `Origin` is not the app's own
-  (`127.0.0.1:<port>`, `localhost:<port>`, or the Vite dev page on 5173) get 403, which blocks other web sites and
-  DNS-rebinding tricks. The hook sends no `Origin` and needs no token: it can only report events.
-- **Per-start token.** Each server start writes a new random 32-byte token to `data/token`. Every `/api/*` route
-  except the MCP routes needs it in `X-Ballpark-Token`. The page gets it injected into `index.html` by the server
-  (`npm start`) or by the Vite plugin (`npm run dev`). No CORS headers are sent, so other sites can't read the page.
+  (`127.0.0.1:<port>`, `localhost:<port>`, and in `npm run dev` only the Vite dev page on 5173) get 403, which blocks
+  other web sites and DNS-rebinding tricks. The hook sends no `Origin` and needs no token: it can only report events.
+- **Per-start token.** Each server start writes a new random 32-byte token to `data/token`, once it has the port (a
+  second start on a busy port leaves the running server's token alone). Every `/api/*` route except the MCP routes,
+  and `GET /state`, need it in `X-Ballpark-Token`; the `/ws` feed takes it as `?token=` (browsers can't set
+  WebSocket headers). With `npm start` the server injects it into `index.html` only for a real browser page load
+  (`Sec-Fetch-Mode: navigate`, `Sec-Fetch-Dest: document`, `Sec-Fetch-Site` none or same-origin), so `curl` or a
+  script fetching `/` gets the page without it. That stops casual and automated grabs, not a determined local
+  process, which can send those headers or read `data/token`. In `npm run dev` the Vite plugin injects it into every
+  page request. No CORS headers are sent, so other sites can't read the page.
 - **Per-job secrets.** A job never sees the global token. It gets its own random secret that opens only
   `/api/mcp/<its id>/*`, so it can't answer its own permission prompts, start jobs or touch other jobs. Jobs are
-  denied reading `data/token` and `data/jobs/**`.
+  denied reading `data/token` and `data/jobs/**`, editing the app folder, and shell commands that name the server
+  or the data folder.
+- **Jobs are not sandboxed.** A job runs as you, with your files, network and tools. Every rule above is Claude Code
+  permission rules plus a pattern-matching hook: defence in depth, not a boundary. A command can reach the token or
+  the server indirectly (an environment variable, a relative path, a script it writes elsewhere). Don't run
+  manager-mode jobs on untrusted repos or untrusted task text in `auto` mode. Any local program running as you can
+  read `data/token` and drive the app.
 - **Static files** (`npm start`) come only from `client/dist`: undecodable paths, `..`, backslashes, NUL and dot-files
   are refused, and nothing under `data/` is ever served.
 - **The hook is harmless when the app is off:** it times out in under half a second, prints nothing and exits 0.
@@ -130,12 +148,16 @@ The page maps status to a spot: **working** players run fielding drills, **testi
 | Tool names and a short summary of tool inputs (file name, first words of a command, search pattern, host of a URL) | yes | the latest summary per player | "doing now" |
 | Prompts | the text, to pick a purpose | first 80 characters as the label; a purpose (up to 300 characters) kept server-side only | label and goal sentence |
 | Notification text | yes | first 80 characters | "doing now" |
-| File contents, Claude's replies (watch mode) | **no** | no | no |
+| File contents, tool output, Claude's replies (watch mode) | **no**: the hook drops them before sending | no | no |
 | Manager jobs: task, stream output, questions and answers | yes | task and job state in `data/`, last feed lines | job panel |
 
-Everything that is stored or shown passes through `redact()` first: `Authorization` headers, `--token=`/`--password`/
-`--api-key`-style flags, `name_token=...`/`secret=...` pairs, passwords in URLs, and well-known key formats
-(`sk-...`, `ghp_...`, `xoxb-...`, `AKIA...`, JWTs) are replaced by a mask.
+The hook sends only the event fields the server uses and these tool-input fields: file/notebook path, path,
+pattern, query, URL, command, description, subagent type, skill and the background flag; every string is cut to 500
+characters. Everything that is stored or shown passes through `redact()` first, which masks common secret formats:
+`Authorization` and `Bearer` headers, `--token=`/`--password`/`--api-key`-style flags, `name_token=...`/`secret=...`
+and `api_key: ...`/`password: ...` pairs, `x-api-key` headers, passwords in URLs, and well-known key shapes
+(`sk-...`, `sk_live_...`, `ghp_`/`gho_`/`github_pat_...`, `glpat-...`, `npm_...`, `AIza...`, `xoxb-`/`xoxp-...`,
+`AKIA...`, JWTs). It is pattern matching: an unusual secret can slip through.
 
 **Nothing leaves the machine.** The server makes no outgoing connections; the only other programs it runs are `git`
 (branch names), `claude` (your manager jobs, which talk to Anthropic exactly like any Claude Code session you start

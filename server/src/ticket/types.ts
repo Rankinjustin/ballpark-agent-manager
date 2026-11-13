@@ -29,6 +29,8 @@ export interface BenchConfig {
    * Test command template, run through the shell with cwd = `path`. Placeholders: {package} {testDir} {report}
    * {bench} {key}. Values are validated (package, testDir) or app-made (report, bench), and are wrapped in double
    * quotes when they contain a space.
+   * Not wired up yet. When it is: every placeholder value (here and in `precheck`) must be shell-escaped for the
+   * target shell, or the command split and run with execFile; quoting on spaces alone is not enough.
    */
   command: string;
   /** Optional check run before the test for each changed file. Placeholders: {file} (bench-relative) and {bench}. */

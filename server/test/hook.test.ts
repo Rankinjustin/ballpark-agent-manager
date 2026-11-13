@@ -44,6 +44,32 @@ describe('hook script', () => {
     expect(JSON.parse(got).session_id).toBe('h1');
   });
 
+  it('sends only the fields the server reads: no tool_response, no file contents, long strings cut', async () => {
+    const got: string[] = [];
+    const s = httpServer((req, rsp) => {
+      let b = '';
+      req.on('data', (d) => (b += d));
+      req.on('end', () => { got.push(b); rsp.statusCode = 204; rsp.end(); });
+    });
+    await new Promise<void>((r) => s.listen(0, '127.0.0.1', r));
+    const url = `http://127.0.0.1:${(s.address() as any).port}/hook`;
+    const big = 'p'.repeat(2000);
+    await run(url, JSON.stringify({ hook_event_name: 'PostToolUse', session_id: 'h2', cwd: '/r', tool_name: 'Write',
+      tool_use_id: 't1', transcript_path: '/secret/transcript.jsonl',
+      tool_input: { file_path: '/r/a.ts', content: 'FILE BODY', old_string: 'OLD', new_string: 'NEW',
+        command: big, run_in_background: true, nested: { x: 1 } },
+      tool_response: { stdout: 'RESPONSE BODY' } }));
+    await run(url, JSON.stringify({ hook_event_name: 'UserPromptSubmit', session_id: 'h3', prompt: big }));
+    await run(url, 'not json at all');
+    s.close();
+    expect(got).toHaveLength(2);
+    const [tool, prompt] = got.map((g) => JSON.parse(g));
+    expect(tool).toEqual({ hook_event_name: 'PostToolUse', session_id: 'h2', cwd: '/r', tool_name: 'Write',
+      tool_use_id: 't1', tool_input: { file_path: '/r/a.ts', command: 'p'.repeat(500), run_in_background: true } });
+    expect(got[0]).not.toMatch(/FILE BODY|OLD|NEW|RESPONSE BODY|transcript/);
+    expect(prompt.prompt).toHaveLength(500);
+  });
+
   it('job env (base BALLPARK_URL, as manager.ts sets it) posts the tagged event to /hook', async () => {
     const hits: { url: string; body: string }[] = [];
     const s = httpServer((req, rsp) => {

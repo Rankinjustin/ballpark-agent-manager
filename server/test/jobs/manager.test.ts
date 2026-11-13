@@ -1,10 +1,12 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { existsSync, mkdtempSync, readFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
 import type { JobEvent } from '@bb/shared';
-import { JobManager, LimitError, splitCommand, readProcInfo, type ProcInfo } from '../../src/jobs/manager';
-import { jobSettings, type LocalConfig } from '../../src/jobs/jobFiles';
+import { JobManager, LimitError, killPid, resolveWindowsCommand, splitCommand, readProcInfo,
+  type ProcInfo } from '../../src/jobs/manager';
+import { APP_ROOT, DEFAULT_CONFIG, jobSettings, ruleRoots, shellDeny, type LocalConfig } from '../../src/jobs/jobFiles';
 
 /** Example machine rules: a monorepo whose vendor folder jobs may only read, and a protected platform folder. */
 const MONO: LocalConfig = { readOnlyDirs: ['C:\\Mono\\vendor'], protectedDirs: ['C:\\Mono\\platform'],
@@ -338,12 +340,16 @@ describe('jobSettings', () => {
     expect(deny('C:\\Mono\\vendor\\lib')).toContain(ext);
     expect(deny('c:/mono/vendor')).toContain(ext);
     expect(deny('C:\\Mono\\vendor\\lib')).toEqual(expect.arrayContaining([
-      'Edit(//C/Mono/vendor/**)', 'Write(//c/Mono/vendor/**)', 'NotebookEdit(//c/Mono/vendor/**)']));
+      'Edit(//C/Mono/vendor/**)', 'Edit(//c/Mono/vendor/**)']));
+    // Claude Code only matches Edit(path) for file changes and warns about Write/NotebookEdit path rules.
+    expect(deny('C:\\Mono\\vendor\\lib').some((r) => /^(Write|NotebookEdit)\(/.test(r))).toBe(false);
     const guard = settings('C:\\Mono\\vendor\\lib').hooks!.PreToolUse[0]!;
     expect(guard.matcher).toBe('Bash|PowerShell');
     expect(guard.hooks[0]!.command).toMatch(/^node ".*hooks\/readonly-guard\.mjs"$/);
     expect(existsSync(guard.hooks[0]!.command.match(/"(.*)"/)![1]!)).toBe(true);
-    expect(settings('C:\\Projects\\app').hooks).toBeUndefined();
+    // Elsewhere only the git-only guard (hard-blocked git verbs).
+    expect(settings('C:\\Projects\\app').hooks!.PreToolUse[0]!.hooks[0]!.command)
+      .toMatch(/^node ".*hooks\/readonly-guard\.mjs" --git-only$/);
     expect(deny('C:\\Projects\\app').some((r) => r.includes('vendor'))).toBe(false);
     expect(deny('C:\\Mono\\vendorOther').some((r) => r.includes('vendor'))).toBe(false);
     expect(deny('C:\\Mono').some((r) => r.includes('vendor'))).toBe(false);
@@ -354,7 +360,7 @@ describe('jobSettings', () => {
     expect(deny('C:\\x')).toEqual(expect.arrayContaining([
       'Bash(git push:*)', 'Bash(git stash:*)', 'Bash(git reset:*)', 'Bash(git checkout:*)', 'Bash(git switch:*)',
       'Bash(git commit:*)', 'Bash(*deploy.sh*)', 'Edit(//c/Mono/platform/**)',
-      'Write(//c/Mono/platform/**)', 'Edit(//C/Mono/platform/**)', 'Write(//C/Mono/platform/**)']));
+      'Edit(//C/Mono/platform/**)']));
     expect(deny('C:\\x', { readOnlyDirs: [], protectedDirs: [], extraDeny: [] })
       .some((r) => r.includes('Mono') || r.includes('deploy'))).toBe(false);
   });
@@ -375,5 +381,96 @@ describe('jobSettings', () => {
     // Git Bash and forward-slash forms of the data dir give the same rules.
     expect((jobSettings('C:\\x', '/c/My Apps/brewersBallpark/data/') as {
       permissions: { deny: string[] } }).permissions.deny).toContain(`Read(//C/${base}/token)`);
+  });
+
+  it('every job is denied edits of the app folder itself', () => {
+    const rules = deny('C:\\x', DEFAULT_CONFIG);
+    for (const root of ruleRoots(APP_ROOT)) {
+      expect(rules).toContain(`Edit(${root}/**)`);
+    }
+    expect(existsSync(join(APP_ROOT, 'hooks', 'readonly-guard.mjs'))).toBe(true);
+  });
+
+  it('shell commands naming the server URL or the data dir are denied (best effort)', () => {
+    const rules = (jobSettings('C:\\x', 'C:\\My Apps\\bb\\data', DEFAULT_CONFIG, 'http://127.0.0.1:4497') as {
+      permissions: { deny: string[] } }).permissions.deny;
+    for (const w of ['127.0.0.1:4497', 'localhost:4497', 'C:\\My Apps\\bb\\data', 'C:/My Apps/bb/data',
+      '/c/My Apps/bb/data']) {
+      expect(rules).toContain(`Bash(*${w}*)`);
+      expect(rules).toContain(`PowerShell(*${w}*)`);
+    }
+    expect(shellDeny('/home/sam/bb/data/', 'http://127.0.0.1:4410/')).toEqual(['Bash(*127.0.0.1:4410*)',
+      'PowerShell(*127.0.0.1:4410*)', 'Bash(*localhost:4410*)', 'PowerShell(*localhost:4410*)',
+      'Bash(*/home/sam/bb/data*)', 'PowerShell(*/home/sam/bb/data*)']);
+    expect(shellDeny(undefined, undefined)).toEqual([]);
+  });
+
+  it('a started job writes the server URL denies into its settings.json', async () => {
+    const { dataDir, start } = setup();
+    const job = start('x');
+    const rules = JSON.parse(readFileSync(join(dataDir, 'jobs', job.id, 'settings.json'), 'utf8')).permissions.deny;
+    expect(rules).toContain('Bash(*127.0.0.1:4410*)');
+  });
+});
+
+describe.runIf(process.platform === 'win32')('resolveWindowsCommand', () => {
+  const env = (dir: string) => ({ PATH: `relative;;${dir}`, PATHEXT: '.COM;.EXE;.BAT;.CMD' });
+  const dirWith = (files: Record<string, string>) => {
+    const d = mkdtempSync(join(tmpdir(), 'bb shim-'));
+    for (const [f, body] of Object.entries(files)) {
+      mkdirSync(dirname(join(d, f)), { recursive: true });
+      writeFileSync(join(d, f), body);
+    }
+    return d;
+  };
+
+  it('an npm .cmd shim runs as node <package cli.js>', () => {
+    const d = dirWith({ 'claude.cmd': '@echo off\r\n', 'node_modules/@anthropic-ai/claude-code/cli.js': '' });
+    expect(resolveWindowsCommand('claude', env(d))).toEqual([process.execPath,
+      join(d, 'node_modules', '@anthropic-ai', 'claude-code', 'cli.js')]);
+    // A full .cmd path is resolved the same way.
+    expect(resolveWindowsCommand(join(d, 'claude.cmd'), {})[0]).toBe(process.execPath);
+  });
+
+  it('a shim without the usual package folder is parsed for its %dp0% target', () => {
+    const d = dirWith({ 'claude.cmd': '@ECHO off\r\n"%_prog%"  "%dp0%\\lib\\other\\cli.mjs" %*\r\n',
+      'lib/other/cli.mjs': '' });
+    expect(resolveWindowsCommand('claude', env(d))).toEqual([process.execPath, join(d, 'lib', 'other', 'cli.mjs')]);
+  });
+
+  it('a native .exe is used as is, with its full path; .exe wins over .cmd in PATHEXT order', () => {
+    const d = dirWith({ 'claude.exe': '', 'claude.cmd': '' });
+    expect(resolveWindowsCommand('claude', env(d))).toEqual([join(d, 'claude.exe')]);
+  });
+
+  it('an unknown command or an unreadable shim fails with a BALLPARK_CLAUDE hint', () => {
+    const d = dirWith({ 'claude.cmd': '@echo off\r\n' });
+    expect(() => resolveWindowsCommand('nope-not-here', env(d))).toThrow(/BALLPARK_CLAUDE/);
+    expect(() => resolveWindowsCommand('claude', env(d))).toThrow(/BALLPARK_CLAUDE/);
+  });
+
+  it('a job whose claudeBin is a shim spawns node with the package script', async () => {
+    const d = dirWith({ 'claude.cmd': '@echo off\r\n' });
+    const pkg = join(d, 'node_modules', '@anthropic-ai', 'claude-code');
+    mkdirSync(pkg, { recursive: true });
+    copyFileSync(FAKE, join(pkg, 'cli.js'));
+    writeFileSync(join(pkg, 'package.json'), '{"type":"module"}'); // the fake is an ES module
+    const { dataDir, start } = setup({ claudeBin: join(d, 'claude.cmd') });
+    const job = start('x');
+    const run = await waitFor(() => fakeRun(dataDir, job.id));
+    expect(run.argv[0]).toBe('-p');
+  });
+});
+
+describe.runIf(process.platform === 'win32')('killPid (Windows, async)', () => {
+  it('does not hard-kill the pid after taskkill when the child has already exited', async () => {
+    const child = spawn(process.execPath, ['-e', '0']);
+    await new Promise((r) => child.once('exit', r));
+    const spy = vi.spyOn(process, 'kill');
+    try {
+      killPid(child.pid!, false, child);
+      await new Promise((r) => setTimeout(r, 1500)); // taskkill finishes (and fails: no such process)
+      expect(spy.mock.calls.filter(([pid, sig]) => pid === child.pid && sig === 'SIGKILL')).toEqual([]);
+    } finally { spy.mockRestore(); }
   });
 });

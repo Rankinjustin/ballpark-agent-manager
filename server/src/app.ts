@@ -10,14 +10,15 @@ import { DUGOUT_KINDS, Dugout, DugoutError } from './jobs/dugout';
 import type { LocalConfig } from './jobs/jobFiles';
 import { loadState, saveState } from './persist';
 import { sendStatic, staticPath } from './static';
-import { checkHeader, checkToken, createToken } from './token';
+import { checkHeader, checkSecret, checkToken, createToken } from './token';
 
 const MAX_BODY = 1024 * 1024;
 const SWEEP_MS = 60_000;
 const SAVE_DEBOUNCE_MS = 500;
 
-const UI_ORIGINS = ['http://localhost:5173', 'http://127.0.0.1:5173'];
-const UI_HOSTS = ['localhost:5173', '127.0.0.1:5173'];
+/** The Vite dev page (`npm run dev`); trusted only when this server does not serve the page itself. */
+const DEV_ORIGINS = ['http://localhost:5173', 'http://127.0.0.1:5173'];
+const DEV_HOSTS = ['localhost:5173', '127.0.0.1:5173'];
 
 class TooLarge extends Error {}
 
@@ -33,6 +34,19 @@ class HttpError extends Error {
 }
 
 const PLAYS: Play[] = ['research', 'review', 'free'];
+
+/**
+ * True for a real browser page load (typed URL, bookmark, reload): `Sec-Fetch-Mode: navigate`,
+ * `Sec-Fetch-Dest: document`, and `Sec-Fetch-Site` none or same-origin when sent. Only these get the token in
+ * index.html. This stops casual and automated grabs (curl, scripts, a fetch from a job), not a determined local
+ * process, which can send these headers itself or read `data/token`.
+ */
+function pageNavigation(req: IncomingMessage): boolean {
+  const h = req.headers;
+  const site = h['sec-fetch-site'];
+  return h['sec-fetch-mode'] === 'navigate' && h['sec-fetch-dest'] === 'document'
+    && (site === undefined || site === 'none' || site === 'same-origin');
+}
 
 function readBody(req: IncomingMessage): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -89,7 +103,8 @@ export async function createServer(
   opts: ServerOpts,
 ): Promise<{ close(): Promise<void>; port: number; token: string; jobs: JobManager }> {
   const dataDir = opts.dataDir ?? dirname(opts.stateFile);
-  const token = createToken(dataDir);
+  // Made only once the port is ours, so a second start that can't listen leaves the running server's token alone.
+  let token = '';
   try { mkdirSync(dirname(opts.stateFile), { recursive: true }); } catch { /* save will report */ }
   let state: BallparkState = loadState(opts.stateFile, opts.roster) ?? initialState(opts.roster);
   const clients = new Set<WebSocket>();
@@ -117,12 +132,14 @@ export async function createServer(
 
   let port = 0;
   // Blocks cross-site requests (Origin) and DNS rebinding (Host). Requests without Origin (the hook) pass.
+  const devHosts = opts.clientDir ? [] : DEV_HOSTS;
+  const devOrigins = opts.clientDir ? [] : DEV_ORIGINS;
   const allowed = (req: IncomingMessage): boolean => {
     const host = req.headers.host;
-    if (host !== undefined && ![...UI_HOSTS, `127.0.0.1:${port}`, `localhost:${port}`].includes(host)) return false;
+    if (host !== undefined && ![...devHosts, `127.0.0.1:${port}`, `localhost:${port}`].includes(host)) return false;
     const origin = req.headers.origin;
     if (origin === undefined) return true;
-    return [...UI_ORIGINS, `http://127.0.0.1:${port}`, `http://localhost:${port}`].includes(origin);
+    return [...devOrigins, `http://127.0.0.1:${port}`, `http://localhost:${port}`].includes(origin);
   };
 
   const send = (res: ServerResponse, code: number, body?: string) => {
@@ -242,12 +259,13 @@ export async function createServer(
         return send(res, 204);
       }
       if (req.method === 'GET' && path === '/state') {
+        if (!checkToken(req, token)) return send(res, 401, '{"error":"unauthorized"}');
         return send(res, 200, JSON.stringify(clientState(state, opts.config?.defaultCwd)));
       }
       if (opts.clientDir && (req.method === 'GET' || req.method === 'HEAD')) {
         const file = staticPath(opts.clientDir, dataDir, path);
         if (file === 'bad') return send(res, 400, '{"error":"bad path"}');
-        if (file) return sendStatic(res, file, token, req.method === 'HEAD');
+        if (file) return sendStatic(res, file, pageNavigation(req) ? token : undefined, req.method === 'HEAD');
       }
       send(res, 404, '{"error":"not found"}');
     } catch {
@@ -257,9 +275,15 @@ export async function createServer(
 
   const wss = new WebSocketServer({ noServer: true });
   http.on('upgrade', (req, socket, head) => {
-    if ((req.url ?? '').split('?')[0] !== '/ws') { socket.destroy(); return; }
+    const [wsPath, query] = (req.url ?? '').split('?');
+    if (wsPath !== '/ws') { socket.destroy(); return; }
     if (!allowed(req)) {
       socket.end('HTTP/1.1 403 Forbidden\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
+      return;
+    }
+    // The feed carries the same state as /state, so it needs the token too; a browser WebSocket can't set headers.
+    if (!checkSecret(new URLSearchParams(query ?? '').get('token') ?? undefined, token)) {
+      socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\nContent-Length: 0\r\n\r\n');
       return;
     }
     wss.handleUpgrade(req, socket, head, (ws) => {
@@ -275,6 +299,7 @@ export async function createServer(
     http.listen(opts.port, '127.0.0.1', () => resolve());
   });
   port = (http.address() as { port: number }).port;
+  token = createToken(dataDir);
   jobs = new JobManager({ dataDir, claudeBin: opts.claudeBin ?? DEFAULT_CLAUDE_BIN,
     maxJobs: opts.maxJobs ?? DEFAULT_MAX_JOBS, baseUrl: `http://127.0.0.1:${port}`, emit: onJobEvent,
     ...(opts.mcpScript ? { mcpScript: opts.mcpScript } : {}),

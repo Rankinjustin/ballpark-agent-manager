@@ -1,5 +1,6 @@
 import { execFile, spawn, spawnSync, type ChildProcess } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { extname, win32 } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import readline from 'node:readline';
 import { redact } from '@bb/shared';
@@ -60,6 +61,39 @@ export function splitCommand(cmd: string): string[] {
   return out;
 }
 
+const NOT_FOUND_HINT = 'set BALLPARK_CLAUDE to the full path of claude.exe, or to "node <path to cli.js>"';
+
+/**
+ * Windows only: turns a command into something `spawn` can run without a shell. A bare name is looked up on PATH
+ * (PATHEXT order; never the job's cwd, which Windows would otherwise search first). Node can't spawn a `.cmd`/`.bat`
+ * npm shim without a shell, so a shim becomes `node <its script>`: the package's
+ * `node_modules/@anthropic-ai/claude-code/cli.js` next to the shim, else the `%dp0%` target named in the shim.
+ * Throws with a hint about BALLPARK_CLAUDE when the command can't be found or the shim can't be read.
+ */
+export function resolveWindowsCommand(cmd: string, env: NodeJS.ProcessEnv = process.env): string[] {
+  const exts = (env.PATHEXT || '.COM;.EXE;.BAT;.CMD').split(';').filter(Boolean).map((e) => e.toLowerCase());
+  const withExts = (p: string) => (exts.includes(extname(p).toLowerCase()) ? [p] : exts.map((e) => p + e));
+  const named = /[\\/]/.test(cmd);
+  const dirs = named ? [''] : (env.PATH ?? env.Path ?? '').split(';').filter((d) => d && win32.isAbsolute(d));
+  const file = dirs.flatMap((d) => withExts(d ? win32.join(d, cmd) : cmd)).find((f) => {
+    try { return statSync(f).isFile(); } catch { return false; }
+  });
+  if (!file) throw new Error(`could not find "${cmd}" on PATH; ${NOT_FOUND_HINT}`);
+  // Absolute, so spawn (which resolves a relative path against the job's cwd) runs the file found here.
+  const found = win32.resolve(file);
+  if (!/\.(cmd|bat)$/i.test(found)) return [found];
+  const dir = win32.dirname(found);
+  const cli = win32.join(dir, 'node_modules', '@anthropic-ai', 'claude-code', 'cli.js');
+  if (existsSync(cli)) return [process.execPath, cli];
+  let target: string | undefined;
+  try {
+    const m = /"%~?dp0%?\\?([^"%]+\.(?:c?js|mjs|exe))"/i.exec(readFileSync(found, 'utf8'));
+    if (m) target = win32.join(dir, m[1]!);
+  } catch { /* reported below */ }
+  if (!target || !existsSync(target)) throw new Error(`can't run the npm shim ${found} directly; ${NOT_FOUND_HINT}`);
+  return /\.exe$/i.test(target) ? [target] : [process.execPath, target];
+}
+
 const hardKill = (pid: number) => { try { process.kill(pid, 'SIGKILL'); } catch { /* already gone */ } };
 
 /** Jobs start in their own process group on macOS/Linux (`detached`), so the whole tree can be killed at once. */
@@ -70,7 +104,7 @@ const OWN_GROUP = process.platform !== 'win32';
  * (seen under heavy load); `sync` waits for it (exit handlers, startup cleanup). macOS/Linux: SIGKILL to the job's
  * process group (`-pid`), then to the pid itself in case it is not a group leader.
  */
-function killPid(pid: number, sync: boolean): void {
+export function killPid(pid: number, sync: boolean, child?: ChildProcess): void {
   if (process.platform !== 'win32') {
     try { process.kill(-pid, 'SIGKILL'); } catch { /* no such group */ }
     hardKill(pid);
@@ -79,13 +113,15 @@ function killPid(pid: number, sync: boolean): void {
   const args = ['/PID', String(pid), '/T', '/F'];
   const opts = { windowsHide: true, stdio: 'ignore' as const };
   if (sync) { spawnSync('taskkill', args, opts); hardKill(pid); return; }
-  spawn('taskkill', args, opts).on('error', () => hardKill(pid)).on('exit', () => hardKill(pid));
+  // By the time taskkill is done the child may have exited and its pid been reused: only kill a child still running.
+  const fallback = () => { if (!child || (child.exitCode === null && child.signalCode === null)) hardKill(pid); };
+  spawn('taskkill', args, opts).on('error', fallback).on('exit', fallback);
 }
 
 /** Kills a child process and its children. */
 function killTree(p: ChildProcess, sync = false): void {
   if (p.pid === undefined || p.exitCode !== null || p.signalCode !== null) return;
-  killPid(p.pid, sync);
+  killPid(p.pid, sync, p);
 }
 
 function pidAlive(pid: number): boolean {
@@ -185,7 +221,7 @@ export class JobManager {
     const rec: JobRecord = { ...base, secret: newSecret() };
     const now = Date.now();
     const job: Job = { ...base, phase: 'starting', dugout: [], feed: [], startedAt: now, updatedAt: now };
-    writeJobFiles(this.o.dataDir, rec, this.o.mcpScript, this.o.config);
+    writeJobFiles(this.o.dataDir, rec, this.o.mcpScript, this.o.config, this.o.baseUrl);
     const entry: Entry = { rec, turnDone: false };
     this.jobs.set(id, entry);
     this.o.emit({ type: 'created', job });
@@ -213,7 +249,7 @@ export class JobManager {
     this.checkLimit();
     if (e.run) this.settle(e, e.run, true);
     e.rec.secret ??= newSecret();
-    writeJobFiles(this.o.dataDir, e.rec, this.o.mcpScript, this.o.config);
+    writeJobFiles(this.o.dataDir, e.rec, this.o.mcpScript, this.o.config, this.o.baseUrl);
     this.o.emit({ type: 'resumed', id });
     this.spawnRun(e, 'You were restarted. Continue the job where you left off.', e.rec.sessionId);
   }
@@ -342,7 +378,7 @@ export class JobManager {
   private spawnRun(e: Entry, firstMessage: string, resumeId?: string): void {
     const id = e.rec.id;
     const p = jobPaths(this.o.dataDir, id);
-    const [cmd, ...pre] = splitCommand(this.o.claudeBin);
+    const [bin, ...pre] = splitCommand(this.o.claudeBin);
     // Jobs in a read-only dir always run in default mode so edits and unknown commands reach the permission tool.
     const mode = underAny(e.rec.cwd, this.o.config?.readOnlyDirs ?? []) ? 'default' : this.mode;
     const args = [...pre, '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose',
@@ -353,8 +389,9 @@ export class JobManager {
       BALLPARK_URL: this.o.baseUrl, MCP_TOOL_TIMEOUT: '86400000' };
     let proc: ChildProcess;
     try {
-      proc = spawn(cmd!, args, { cwd: e.rec.cwd, env, shell: false, windowsHide: true, detached: OWN_GROUP,
-        stdio: ['pipe', 'pipe', 'pipe'] });
+      const [cmd, ...shim] = process.platform === 'win32' && bin ? resolveWindowsCommand(bin) : [bin!];
+      proc = spawn(cmd!, [...shim, ...args], { cwd: e.rec.cwd, env, shell: false, windowsHide: true,
+        detached: OWN_GROUP, stdio: ['pipe', 'pipe', 'pipe'] });
     } catch (err) {
       e.run = undefined;
       this.o.emit({ type: 'died', id, error: redact('could not run claude: ' + (err as Error).message) });

@@ -21,7 +21,12 @@ if (serveClient && !existsSync(resolve(clientDir, 'index.html'))) {
 
 mkdirSync(dirname(stateFile), { recursive: true });
 const srv = await createServer({ stateFile, roster: loadRoster(kind), port, dataDir, config,
-  maxJobs, ...(serveClient ? { clientDir } : {}) });
+  maxJobs, ...(serveClient ? { clientDir } : {}) }).catch((e: NodeJS.ErrnoException) => {
+  if (e?.code !== 'EADDRINUSE') throw e;
+  console.error(`Port ${port} is in use. Is the ballpark already running? `
+    + 'To use another port, set "port" in ballpark.local.json or BALLPARK_PORT.');
+  process.exit(1);
+});
 console.log(`Brewers Ballpark server on http://127.0.0.1:${srv.port} (roster ${kind}, state ${stateFile})`);
 if (serveClient) console.log(`Open http://127.0.0.1:${srv.port}/ in your browser.`);
 
@@ -37,4 +42,6 @@ const stop = () => {
 };
 process.on('SIGINT', stop);
 process.on('SIGTERM', stop);
+// Closing the terminal: POSIX sends SIGHUP; Node also raises it on Windows when the console window closes.
+process.on('SIGHUP', stop);
 if (process.platform === 'win32') process.on('SIGBREAK', stop);

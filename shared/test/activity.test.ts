@@ -65,6 +65,28 @@ describe('redact', () => {
     for (const tok of ['sk-abcdefgh12345', 'ghp_abcdefgh1234', 'xoxb-1234567890-abc', 'AKIAABCDEFGHIJKLMNOP',
       'eyJhbGciOiJIUzI1.NiJ9abc']) expect(redact('see ' + tok + ' ok')).toBe('see ' + M + ' ok');
   });
+  it('masks more provider token shapes (fake values built at runtime)', () => {
+    const r = (n: number, c = 'A') => c.repeat(n);
+    for (const tok of ['glpat-' + r(20), 'github_pat_' + r(30, 'B'), 'gho_' + r(20), 'ghu_' + r(20), 'ghs_' + r(20),
+      'ghr_' + r(20), 'sk_live_' + r(20, 'z'), 'sk_test_' + r(20, 'z'), 'rk_live_' + r(20, 'z'), 'npm_' + r(36, 'q'),
+      'AIza' + r(35, 'X'), 'xoxp-' + r(20, '1'), 'xoxa-' + r(20, '1')]) {
+      expect(redact('see ' + tok + ' ok'), tok).toBe('see ' + M + ' ok');
+    }
+    expect(redact('curl -H "Bearer ' + r(24, 'k') + '" x')).toBe('curl -H "Bearer ' + M + '" x');
+    expect(redact('curl -H "x-api-key: ' + r(12, 'v') + '" x')).toBe('curl -H "x-api-key: ' + M + ' x');
+    expect(redact('api_key: v123456')).toBe('api_key: ' + M);
+    expect(redact('token = abcdef')).toBe('token = ' + M);
+    expect(redact('{"password": "hunter2"}')).toBe('{"password": ' + M + '}');
+    expect(redact('token: ' + r(20, 'q'))).toBe('token: ' + M);
+    expect(redact('Secret:s3cr3t and more')).toBe('Secret:' + M + ' and more');
+  });
+
+  it('leaves look-alikes alone', () => {
+    for (const t of ['npm_lifecycle_event', 'npm run build', 'token counts', 'the password field', 'Bearer of news',
+      'sk_live_x', 'token: 3 left', 'Explain the token: what is it', 'secret: santa list', 'password reset flow'])
+      expect(redact(t)).toBe(t);
+  });
+
   it('leaves ordinary text alone and is applied by describeActivity', () => {
     expect(redact('Reading foo.ts')).toBe('Reading foo.ts');
     expect(d('Bash', { command: 'deploy --token abc123' })).toBe('Running deploy --token ' + M);

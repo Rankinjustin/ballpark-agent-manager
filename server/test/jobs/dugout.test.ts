@@ -32,7 +32,8 @@ async function start(extra: Partial<ServerOpts> & { dir?: string } = {}) {
   /** An MCP call for job `id` with that job's own secret (or `secret`). */
   const mcp = (id: string, method: string, rest: string, body?: unknown, secret = secretOf(dir, id)) =>
     raw(method, `/api/mcp/${id}/${rest}`, { 'x-ballpark-job-secret': secret }, body);
-  const state = async (): Promise<BallparkState> => (await fetch(base + '/state')).json();
+  const state = async (): Promise<BallparkState> =>
+    (await fetch(base + '/state', { headers: { 'x-ballpark-token': s.token } })).json();
   return { s, dir, api, mcp, raw, state };
 }
 

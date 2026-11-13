@@ -27,17 +27,18 @@ export interface LocalConfig {
 export const DEFAULT_CONFIG: LocalConfig = { readOnlyDirs: [], protectedDirs: [], extraDeny: [] };
 
 /**
- * Built-in blocks for every job: git commands that change or publish the user's checkout. Per the docs only
- * `Edit(path)` rules are matched for file writes; `Write(path)`/`NotebookEdit(path)` path rules below are kept as
- * belt and braces.
+ * Built-in blocks for every job: git commands that change or publish the user's checkout.
  */
 export const HARD_DENY = [
   'Bash(git push:*)', 'Bash(git stash:*)', 'Bash(git reset:*)', 'Bash(git checkout:*)', 'Bash(git switch:*)',
   'Bash(git commit:*)',
 ];
 
-/** The shell-command guard for read-only jobs (repo `hooks/readonly-guard.mjs`). */
+/** The shell-command guard (repo `hooks/readonly-guard.mjs`): full for read-only jobs, `--git-only` for the rest. */
 export const READONLY_GUARD = resolve(import.meta.dirname, '../../../hooks/readonly-guard.mjs');
+
+/** This app's own folder (server, hooks, MCP script): no job may edit it. */
+export const APP_ROOT = resolve(import.meta.dirname, '../../..');
 
 /** A Windows drive path (`C:\x`, `c:/x`), or on Windows also the Git Bash form `/c/x`, as a drive path. */
 function asDrivePath(p: string): string | undefined {
@@ -88,10 +89,12 @@ export function ruleRoots(p: string): string[] {
 const pathRules = (tools: string[], dir: string, sub: string) =>
   tools.flatMap((t) => ruleRoots(dir).map((r) => `${t}(${r}/${sub})`));
 
-/** Edit and Write deny rules (plus NotebookEdit when asked) for everything under each dir. */
-function dirDeny(dirs: string[], notebook: boolean): string[] {
-  const tools = notebook ? ['Edit', 'Write', 'NotebookEdit'] : ['Edit', 'Write'];
-  return dirs.flatMap((d) => pathRules(tools, d, '**'));
+/**
+ * Edit deny rules for everything under each dir. Claude Code matches only `Edit(path)` rules for file changes (they
+ * cover Write and NotebookEdit too) and warns about `Write(path)`/`NotebookEdit(path)` rules, so none are emitted.
+ */
+function dirDeny(dirs: string[]): string[] {
+  return dirs.flatMap((d) => pathRules(['Edit'], d, '**'));
 }
 
 /**
@@ -103,15 +106,38 @@ export function dataDirDeny(dataDir: string): string[] {
 }
 
 /**
- * The job's settings.json: hard blocks, the config's protected dirs and extra denies, the data-dir denies, plus, when
- * the job runs inside a read-only dir, edit denies there and a PreToolUse hook that blocks file-changing shell commands.
+ * Best-effort Bash/PowerShell denies for commands that name the server (`127.0.0.1:<port>`, `localhost:<port>`) or
+ * the data dir (as written natively, with forward slashes, and in the Git Bash `/c/...` form). A command can still
+ * reach either indirectly (env vars, relative paths): jobs are not sandboxed.
  */
-export function jobSettings(cwd: string, dataDir?: string, config: LocalConfig = DEFAULT_CONFIG): object {
-  const deny = [...HARD_DENY, ...config.extraDeny, ...dirDeny(config.protectedDirs, false),
-    ...(dataDir ? dataDirDeny(dataDir) : [])];
-  if (!underAny(cwd, config.readOnlyDirs)) return { permissions: { deny } };
-  deny.push(...dirDeny(config.readOnlyDirs, true));
-  const command = `node "${READONLY_GUARD.replace(/\\/g, '/')}"`;
+export function shellDeny(dataDir: string | undefined, baseUrl: string | undefined): string[] {
+  const words: string[] = [];
+  const port = baseUrl ? /:(\d+)\/*$/.exec(baseUrl)?.[1] : undefined;
+  if (port) words.push(`127.0.0.1:${port}`, `localhost:${port}`);
+  const w = dataDir === undefined ? undefined : asDrivePath(dataDir);
+  if (w !== undefined) {
+    const abs = win32.resolve(w).replace(/\\+$/, '');
+    const fwd = abs.replace(/\\/g, '/');
+    words.push(abs, fwd, '/' + fwd[0]!.toLowerCase() + fwd.slice(2));
+  } else if (dataDir !== undefined && posix.isAbsolute(dataDir)) {
+    words.push(posix.resolve(dataDir).replace(/\/+$/, ''));
+  }
+  return [...new Set(words)].flatMap((x) => [`Bash(*${x}*)`, `PowerShell(*${x}*)`]);
+}
+
+/**
+ * The job's settings.json: hard blocks, edit denies on this app's own folder, the config's protected dirs and extra
+ * denies, the data-dir and server-URL denies, and a PreToolUse shell guard. A job inside a read-only dir also gets
+ * edit denies there and the full guard (file-changing commands); every other job gets the guard in `--git-only` mode,
+ * which catches the hard-blocked git verbs in forms the prefix rules miss (`git -C . push`, `git -c k=v commit`).
+ */
+export function jobSettings(cwd: string, dataDir?: string, config: LocalConfig = DEFAULT_CONFIG,
+  baseUrl?: string): object {
+  const deny = [...HARD_DENY, ...config.extraDeny, ...dirDeny([APP_ROOT]),
+    ...dirDeny(config.protectedDirs), ...(dataDir ? dataDirDeny(dataDir) : []), ...shellDeny(dataDir, baseUrl)];
+  const readOnly = underAny(cwd, config.readOnlyDirs);
+  if (readOnly) deny.push(...dirDeny(config.readOnlyDirs));
+  const command = `node "${READONLY_GUARD.replace(/\\/g, '/')}"${readOnly ? '' : ' --git-only'}`;
   return { permissions: { deny },
     hooks: { PreToolUse: [{ matcher: 'Bash|PowerShell', hooks: [{ type: 'command', command }] }] } };
 }
@@ -140,11 +166,11 @@ export const DEFAULT_MCP_SCRIPT = resolve(import.meta.dirname, '../../../mcp/dis
 
 /** Writes mcp.json, settings.json, play.md and job.json for a job; returns their paths. */
 export function writeJobFiles(dataDir: string, rec: JobRecord, mcpScript = DEFAULT_MCP_SCRIPT,
-  config: LocalConfig = DEFAULT_CONFIG): JobPaths {
+  config: LocalConfig = DEFAULT_CONFIG, baseUrl?: string): JobPaths {
   const p = jobPaths(dataDir, rec.id);
   mkdirSync(p.dir, { recursive: true });
   writeFileSync(p.mcp, JSON.stringify({ mcpServers: { ballpark: { command: 'node', args: [mcpScript] } } }, null, 2));
-  writeFileSync(p.settings, JSON.stringify(jobSettings(rec.cwd, dataDir, config), null, 2));
+  writeFileSync(p.settings, JSON.stringify(jobSettings(rec.cwd, dataDir, config, baseUrl), null, 2));
   writeFileSync(p.play, playPrompt(rec.play, rec.task));
   saveJobRecord(dataDir, rec);
   return p;

@@ -8,10 +8,22 @@ export function redact(text: string): string {
     .replace(/Authorization:\s*\S+(\s+\S+)?/gi, 'Authorization: ' + MASK)
     .replace(/(--?(?:[\w-]*-)?(?:token|password|passwd|pwd|secret|api[-_]?key|auth[\w-]*)[=\s]+)\S+/gi, '$1' + MASK)
     .replace(/(\b\w*(?:token|secret|password|passwd|key)\w*=)\S+/gi, '$1' + MASK)
+    .replace(/(\bapi[_-]?key["']?\s*[:=]\s*)(?!•••)\S+/gi, '$1' + MASK)
+    .replace(/(\b(?:token|secret|password|passwd)["']?\s*=\s*)(?!•••)\S+/gi, '$1' + MASK)
+    // `name: value` is common in prose ("token: 3 left", "secret: santa list"), so after a colon only a quoted value,
+    // one with a digit or symbol (4+ chars), or a long run (16+ chars) is masked.
+    .replace(/(\b(?:token|secret|password|passwd)["']?\s*:\s*)(?!•••)(?:"[^"]*"|'[^']*'|(?=[\w.~+/=-]*[\d.~+/=-])[\w.~+/=-]{4,}|[\w.~+/=-]{16,})/gi,
+      '$1' + MASK)
+    .replace(/\bBearer\s+[A-Za-z0-9._~+/=-]{8,}/gi, 'Bearer ' + MASK)
     .replace(/:\/\/[^/\s:@]+:[^@\s]+@/g, '://' + MASK + '@')
     .replace(/\bsk-[A-Za-z0-9_-]{8,}/g, MASK)
-    .replace(/\bghp_[A-Za-z0-9]{8,}/g, MASK)
-    .replace(/\bxox[bp]-[A-Za-z0-9-]{8,}/g, MASK)
+    .replace(/\b[sr]k_(?:live|test)_[A-Za-z0-9]{8,}/g, MASK)
+    .replace(/\bgh[pousr]_[A-Za-z0-9]{8,}/g, MASK)
+    .replace(/\bgithub_pat_[A-Za-z0-9_]{8,}/g, MASK)
+    .replace(/\bglpat-[A-Za-z0-9_-]{8,}/g, MASK)
+    .replace(/\bnpm_[A-Za-z0-9]{36}\b/g, MASK)
+    .replace(/\bAIza[0-9A-Za-z_-]{35}/g, MASK)
+    .replace(/\bxox[abprs]-[A-Za-z0-9-]{8,}/g, MASK)
     .replace(/\bAKIA[0-9A-Z]{12,}/g, MASK)
     .replace(/\beyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]+/g, MASK);
 }

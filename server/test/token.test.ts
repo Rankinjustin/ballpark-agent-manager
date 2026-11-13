@@ -47,12 +47,22 @@ describe('token', () => {
     expect(readFileSync(join(a.dir, 'token'), 'utf8').trim()).toBe(b.s.token);
   });
 
-  it('/hook and /state still work without a token', async () => {
-    const { base } = await start();
+  it('/hook works without a token; /state needs it', async () => {
+    const { base, s } = await start();
     const ev = { hook_event_name: 'UserPromptSubmit', session_id: 's1', prompt: 'x' };
     const r = await fetch(base + '/hook', { method: 'POST', body: JSON.stringify(ev) });
     expect(r.status).toBe(204);
-    expect((await fetch(base + '/state')).status).toBe(200);
+    expect((await fetch(base + '/state')).status).toBe(401);
+    expect((await fetch(base + '/state', { headers: { 'x-ballpark-token': s.token } })).status).toBe(200);
+  });
+
+  it('a second server on a busy port fails with EADDRINUSE and leaves the running server token alone', async () => {
+    const a = await start();
+    const before = readFileSync(join(a.dir, 'token'), 'utf8');
+    await expect(createServer({ stateFile: join(a.dir, 'state.json'), dataDir: a.dir,
+      roster: loadRoster('brewers2026'), port: a.s.port })).rejects.toMatchObject({ code: 'EADDRINUSE' });
+    expect(readFileSync(join(a.dir, 'token'), 'utf8')).toBe(before);
+    expect((await jobs(a.base, before)).status).not.toBe(401);
   });
 });
 

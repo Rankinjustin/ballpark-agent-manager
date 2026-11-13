@@ -6,7 +6,14 @@ player next to it. You can see at a glance who is working, who is running tests,
 done. You can also hand a player a job from the dugout ("manager mode"), and the app runs it as a headless Claude
 Code session.
 
+![The ballpark with demo sessions on the field](docs/ballpark.png)
+
 It runs only on your own computer. Nothing is sent anywhere except to a small server on `127.0.0.1`.
+
+> **Before you install:** setup adds a hook to your **user-level** Claude Code settings, so *every* Claude Code
+> session on this computer reports to the ballpark (only to `127.0.0.1`, and only while the server runs; if it
+> isn't running the hook does nothing). A backup of your settings is made first, and `npm run hook:uninstall`
+> removes only the Ballpark entries. See [The hook](#the-hook).
 
 It works with any project, in any folder or language, on Windows, macOS and Linux. It does not care what you are
 building: the app only listens to what Claude Code reports about itself.
@@ -21,14 +28,15 @@ building: the app only listens to what Claude Code reports about itself.
 ## Quick start
 
 ```
-git clone <this repo> brewersBallpark
-cd brewersBallpark
+git clone https://github.com/Rankinjustin/ballpark-agent-manager.git
+cd ballpark-agent-manager
 npm run setup      # installs packages, builds the helper tools, installs the Claude Code hook
 npm start          # builds the page and starts the server
 ```
 
-Then open **http://127.0.0.1:4410/** and start (or keep using) Claude Code in any terminal, in any project. A player
-walks onto the field for each session.
+Then open **http://127.0.0.1:4410/** (type it into the address bar or use a bookmark: the page only gets its access
+token on a direct page load, not when opened from a link on another site) and start (or keep using) Claude Code in
+any terminal, in any project. A player walks onto the field for each session.
 
 `npm run setup` asks nothing and changes one file outside this folder: your user-level Claude Code settings
 (`~/.claude/settings.json`, or `%USERPROFILE%\.claude\settings.json` on Windows). It makes a backup first (see
@@ -87,13 +95,16 @@ The full table of events and what each one changes is in [docs/how-it-works.md](
 
 - **Read:** event names, session ids, the working folder and its git branch, tool names, short summaries of tool
   inputs (a file name, the first words of a command or search), the first words of your prompts, and Claude Code's
-  notification text. File contents and Claude's replies are never read in watch mode.
-- **Redacted:** anything that looks like a secret (tokens, passwords, API keys, `Authorization` headers, URLs with a
-  password) is masked before it is stored or shown.
+  notification text. The hook script drops file contents, tool output and everything else the server doesn't use
+  (and cuts long text to 500 characters) before it sends the event, so file contents and Claude's replies never
+  reach the server in watch mode.
+- **Redacted:** common secret formats (tokens, passwords, API keys, `Authorization`/`Bearer` headers, URLs with a
+  password, well-known provider key shapes) are masked before anything is stored or shown. This is pattern matching,
+  so an unusual secret can slip through.
 - **Kept:** the field state is saved to `data/state.json` in this folder, so the field survives a restart. Sessions
   silent for 30 minutes leave the field.
 - **Nothing leaves your machine.** The server only listens on `127.0.0.1`, refuses requests from other web sites,
-  and needs a fresh random token (made on every start) for anything that changes something.
+  and needs a fresh random token (made on every start) for the live state and for anything that changes something.
 
 ## Manager mode: handing a player a job
 
@@ -102,7 +113,8 @@ press Start. The server then:
 
 1. starts `claude -p` (headless Claude Code) in that folder with your normal settings, its output streamed back as
    JSON lines, plus a small rules file for the play and a few hard blocks (no `git push`, `commit`, `reset`,
-   `stash`, `checkout`, `switch`; no reading the app's own token or other jobs' files);
+   `stash`, `checkout`, `switch`; no reading the app's own token or other jobs' files; no editing this app's
+   folder; no shell commands that name the app's address or data folder);
 2. gives the job the **ballpark tools** (an MCP server in `mcp/`): `ask_manager` for questions, `submit_plan` to
    get a plan approved, `report_step` for progress, and `permission` for any action Claude Code would normally ask
    you about. Each of these walks the player back to the dugout and waits for your answer there;
@@ -114,6 +126,12 @@ press Start. The server then:
 At most 6 jobs work at once (change it with `maxJobs`). Jobs use your Claude Code subscription like any other
 session. Details: [docs/how-it-works.md](docs/how-it-works.md#manager-mode).
 
+> **Jobs are not sandboxed.** A job runs as you, with your files, network and tools. The blocks above are Claude Code
+> permission rules plus a best-effort shell-command guard: defence in depth, not a security boundary, and a
+> determined command can get around them. Don't run manager-mode jobs on untrusted repos (or with untrusted task
+> text) in the default `auto` permission mode. Any program running as you can also read `data/token` and drive the
+> app, just as it could read your other files.
+
 ## Your own settings: `ballpark.local.json`
 
 Optional. Copy `ballpark.local.example.json` to `ballpark.local.json` (it is git-ignored, so it stays on your
@@ -122,7 +140,7 @@ machine) and keep only the keys you need:
 | Key | What it does | Default |
 |---|---|---|
 | `defaultCwd` | Folder the job form starts with | your home folder |
-| `readOnlyDirs` | Folders where jobs may look but not change anything. A job started inside one gets edit blocks there, a guard that blocks file-changing shell commands, and asks you (in the dugout) before anything Claude Code would normally prompt for | none |
+| `readOnlyDirs` | Folders where jobs may look but not change anything. A job started inside one gets edit blocks there, a best-effort guard that blocks file-changing shell commands, and asks you (in the dugout) before anything Claude Code would normally prompt for | none |
 | `protectedDirs` | Folders no job may edit | none |
 | `extraDeny` | Extra Claude Code permission rules every job is denied, e.g. `"Bash(*deploy.sh*)"` | none |
 | `roster` | `"brewers2026"` (real 2026 Brewers names) or `"fictional"` | `brewers2026` |
@@ -185,11 +203,22 @@ deselect.
   `npm run hook:install` again.
 - **"No built client" when starting.** Run `npm start` (it builds the page) rather than `npm run serve -w server`.
 - **A job fails right away.** Check that `claude` runs in a terminal and is logged in. Set `BALLPARK_CLAUDE` to the
-  full path of the `claude` program if it is not on your `PATH`.
-- **Buttons fail with "unauthorized" after a server restart.** Reload the page: its token changes on every start.
+  full path of the `claude` program if it is not on your `PATH`. On Windows the app finds `claude.exe` or the npm
+  `claude.cmd` on your `PATH` itself (an npm install runs as `node <its cli.js>`); if it reports it can't, set
+  `BALLPARK_CLAUDE` to the full path of `claude.exe`, or to `node "<npm folder>\node_modules\@anthropic-ai\claude-code\cli.js"`.
+- **The field stops updating, or buttons fail with "unauthorized", after a server restart.** Reload the page: its
+  token changes on every start. If it still doesn't connect, type the address into the address bar instead of
+  following a link (a page opened from another site gets no token).
+- **"Port 4410 is in use" on start.** The ballpark is probably already running (open its page). To run a second
+  one, set `port` in `ballpark.local.json` or `BALLPARK_PORT`.
 
 ## Credits
 
 Roster source: MLB.com Milwaukee Brewers active roster, fetched 2026-11-02 (see `_source` in
 `shared/data/roster.brewers2026.json`). The app uses no team logos or photos. Use `"roster": "fictional"` for made-up
-names.
+names. This is an unofficial fan project, not affiliated with or endorsed by Major League Baseball or the Milwaukee
+Brewers.
+
+## License
+
+[MIT](LICENSE).

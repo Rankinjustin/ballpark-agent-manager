@@ -5,16 +5,19 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 
 const GUARD = resolve(__dirname, '../../../hooks/readonly-guard.mjs');
-const runRaw = (input: string, script = GUARD) =>
-  spawnSync(process.execPath, [script], { input, encoding: 'utf8' });
-const run = (command: unknown, tool = 'Bash') =>
-  runRaw(JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: tool, tool_input: { command } }));
+const runRaw = (input: string, script = GUARD, args: string[] = []) =>
+  spawnSync(process.execPath, [script, ...args], { input, encoding: 'utf8' });
+const run = (command: unknown, tool = 'Bash', args: string[] = []) =>
+  runRaw(JSON.stringify({ hook_event_name: 'PreToolUse', tool_name: tool, tool_input: { command } }), GUARD, args);
 
 describe('readonly-guard hook', () => {
   it.each([
     'git log --oneline -5', 'git diff HEAD~1', 'git status', 'rg foo', 'ls -la', 'grep -rn add src',
     'git log --grep add', 'cat a.ts 2>&1', 'echo err >&2', 'ls 1>&2', 'cat a 2>&1 | head',
     'Get-ChildItem | Select-Object Name', 'node --version', 'python script_check.py --help', 'find . -name "*.ts"',
+    'cat README.md', 'git worktree list', 'git show HEAD', 'rg -n sc src', 'Get-Content a.txt', 'tar -tf a.tar',
+    'tar tvf a.tar', 'curl -s https://example.com', 'curl -I https://example.com', 'npm test', 'npm run test',
+    'npm ls', 'pip list', '[IO.File]::ReadAllText("a")', 'ls ni', 'git log --author am',
   ])('allows %s', (cmd) => {
     const r = run(cmd);
     expect(r.status, r.stderr).toBe(0);
@@ -41,10 +44,45 @@ describe('readonly-guard hook', () => {
     // in-place edits and one-liners
     'sed -i s/a/b/ f.ts', 'find . -name x -delete', 'node -e "require(1)"', 'python -c "open(1)"',
     'python3 -c "x"', 'cmd /c del a', 'perl -e "unlink 1"', 'ruby -e "x"', 'ls; rm a', 'find . -name x | xargs rm',
+    // downloads, PowerShell aliases and .NET writes, archives, installs and builds, more git
+    'curl -o out.html https://x', 'curl --output out.html https://x', 'curl -sSLo f https://x', 'curl -O https://x/f',
+    'curl --output=f https://x', 'wget https://x/f', 'wget -O f https://x', 'Invoke-WebRequest https://x -OutFile f',
+    'sc a.txt x', 'ac a.txt x', 'ni a.txt', 'ri a', 'mi a b', 'cpi a b', 'rni a b', 'si Env:X y', 'ls; sc a x',
+    'Set-Item a b', '[IO.File]::WriteAllText("a", "b")', '[System.IO.File]::Delete("a")',
+    '[System.IO.Directory]::CreateDirectory("d")', 'New-Object System.IO.StreamWriter("a")', 'Expand-Archive a.zip',
+    'git worktree add ../x', 'git revert HEAD', 'git am p.patch', 'git init', 'git -C . push', 'git -c k=v commit -m x',
+    'tar -xf a.tar', 'tar xzf a.tgz', 'tar -czf out.tgz src', 'tar --extract -f a.tar', 'unzip a.zip',
+    'npm run build', 'npm install', 'npm i left-pad', 'npm ci', 'pnpm add x', 'yarn install', 'pip install x',
+    'pip3 install x', 'python -m pip install x',
   ])('blocks %s', (cmd) => {
     const r = run(cmd);
     expect(r.status).toBe(2);
     expect(r.stderr).toMatch(/Blocked/);
+  });
+
+  describe('--git-only (every other job)', () => {
+    it.each(['git push', 'git -C . push', 'git -c user.name=x commit -m y', 'git.exe stash', 'cd x && git reset --hard',
+      'git checkout main', 'git switch dev', 'GIT Commit -m x', 'git --no-pager -C repo push origin',
+    ])('blocks %s', (cmd) => {
+      const r = run(cmd, 'Bash', ['--git-only']);
+      expect(r.status).toBe(2);
+      expect(r.stderr).toMatch(/Blocked .*may not push/);
+    });
+    it.each(['git status', 'git log', 'git add .', 'git diff', 'rm -rf build', 'echo x > a.txt', 'npm install',
+      'git worktree list', 'rg "git push" docs', 'grep -rn "git commit" .'])('allows %s', (cmd) => {
+      const r = run(cmd, 'Bash', ['--git-only']);
+      expect(r.status, r.stderr).toBe(0);
+    });
+    it('still fails closed on bad input', () => {
+      expect(runRaw('not json', GUARD, ['--git-only']).status).toBe(2);
+    });
+    it('stays fast on a long git option list (no exponential backtracking)', () => {
+      const opts = Array.from({ length: 40 }, (_, i) => `--x${i}`).join(' ');
+      const t0 = Date.now();
+      const r = run(`git ${opts} log; git -C . push`, 'Bash', ['--git-only']);
+      expect(r.status).toBe(2);
+      expect(Date.now() - t0).toBeLessThan(3000);
+    });
   });
 
   it('checks the PowerShell tool too', () => {

@@ -30,14 +30,15 @@ export function staticPath(clientDir: string, dataDir: string, urlPath: string):
 
 /**
  * Sends a built client file. index.html gets the per-start token as `window.__BALLPARK_TOKEN__` (what the Vite
- * plugin does in dev) and is never cached, since the token changes on every server start.
+ * plugin does in dev) and is never cached, since the token changes on every server start. With `token` undefined
+ * (not a browser page load) the page is sent without any token.
  */
-export function sendStatic(res: ServerResponse, file: string, token: string, head: boolean): void {
+export function sendStatic(res: ServerResponse, file: string, token: string | undefined, head: boolean): void {
   const ext = extname(file).toLowerCase();
   let body = readFileSync(file);
   res.setHeader('x-content-type-options', 'nosniff');
   if (ext === '.html') {
-    const tag = `<script>window.__BALLPARK_TOKEN__=${JSON.stringify(token)}</script>`;
+    const tag = token === undefined ? '' : `<script>window.__BALLPARK_TOKEN__=${JSON.stringify(token)}</script>`;
     // Drop a token baked in by an old build, so only the live one is on the page.
     const html = body.toString('utf8').replace(/<script>window\.__BALLPARK_TOKEN__=[^<]*<\/script>/g, '');
     const at = /<head[^>]*>/i.exec(html);

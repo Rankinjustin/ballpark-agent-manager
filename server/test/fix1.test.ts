@@ -74,14 +74,14 @@ describe('goalMemo is never sent to clients', () => {
     srv = await createServer({ stateFile: join(mkdtempSync(join(tmpdir(), 'bb-w-')), 's.json'),
       roster: loadRoster('brewers2026'), port: 0 });
     const base = `http://127.0.0.1:${srv.port}`;
-    const ws = new WebSocket(base.replace('http', 'ws') + '/ws');
+    const ws = new WebSocket(base.replace('http', 'ws') + '/ws?token=' + srv.token);
     const msgs: string[] = [];
     ws.on('message', (d) => msgs.push(String(d)));
     await new Promise((r) => ws.once('open', r));
     await fetch(base + '/hook', { method: 'POST', body: JSON.stringify({ hook_event_name: 'UserPromptSubmit',
       session_id: 's', prompt: 'a secret-ish long prompt' }) });
     await new Promise((r) => setTimeout(r, 100));
-    const st = await (await fetch(base + '/state')).json();
+    const st = await (await fetch(base + '/state', { headers: { 'x-ballpark-token': srv.token } })).json();
     expect(st.assignments[0].goal).toBeDefined();
     expect(st.goalMemo).toBeUndefined();
     expect(msgs.length).toBeGreaterThan(1);

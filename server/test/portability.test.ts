@@ -6,7 +6,7 @@ import { spawn } from 'node:child_process';
 import { createServer as createHttpServer, request } from 'node:http';
 import { loadRoster, type HookEvent, type RosterEntry } from '@bb/shared';
 import { loadLocalConfig, runSettings } from '../src/config';
-import { DEFAULT_CONFIG, jobSettings, ruleRoots, underAny, type LocalConfig } from '../src/jobs/jobFiles';
+import { APP_ROOT, DEFAULT_CONFIG, jobSettings, ruleRoots, underAny, type LocalConfig } from '../src/jobs/jobFiles';
 import { applyHookEvent, initialState } from '../src/state';
 import { createServer } from '../src/app';
 
@@ -49,11 +49,15 @@ describe('ballpark.local.json', () => {
 });
 
 describe('job rules on any OS', () => {
-  it('with no config, jobs get only the built-in git blocks and the data-dir denies', () => {
+  it('with no config, jobs get the built-in git blocks, app-folder edit denies and the data-dir denies', () => {
     const rules = deny('C:\\Projects\\app', undefined, 'C:\\bb\\data');
-    expect(rules.filter((r) => r.startsWith('Bash('))).toEqual(['Bash(git push:*)', 'Bash(git stash:*)',
+    expect(rules.filter((r) => r.startsWith('Bash(git'))).toEqual(['Bash(git push:*)', 'Bash(git stash:*)',
       'Bash(git reset:*)', 'Bash(git checkout:*)', 'Bash(git switch:*)', 'Bash(git commit:*)']);
-    expect(rules.every((r) => r.startsWith('Bash(') || r.includes('/bb/data/'))).toBe(true);
+    const app = ruleRoots(APP_ROOT);
+    const dataWords = ['C:\\bb\\data', 'C:/bb/data', '/c/bb/data'];
+    expect(rules.every((r) => r.startsWith('Bash(git') || r.includes('/bb/data/')
+      || dataWords.some((w) => r === `Bash(*${w}*)` || r === `PowerShell(*${w}*)`)
+      || app.some((root) => r.endsWith(`(${root}/**)`)))).toBe(true);
   });
 
   it('POSIX absolute paths use the //abs/path rule form', () => {
@@ -63,8 +67,8 @@ describe('job rules on any OS', () => {
     const cfg: LocalConfig = { readOnlyDirs: ['/home/sam/mono/vendor'], protectedDirs: ['/srv/platform'],
       extraDeny: ['Bash(*deploy.sh*)'] };
     const rules = deny('/home/sam/mono/vendor/lib', cfg, '/home/sam/brewersBallpark/data');
-    expect(rules).toEqual(expect.arrayContaining(['Edit(//srv/platform/**)', 'Write(//srv/platform/**)',
-      'Edit(//home/sam/mono/vendor/**)', 'NotebookEdit(//home/sam/mono/vendor/**)', 'Bash(*deploy.sh*)',
+    expect(rules).toEqual(expect.arrayContaining(['Edit(//srv/platform/**)',
+      'Edit(//home/sam/mono/vendor/**)', 'Bash(*deploy.sh*)',
       'Read(//home/sam/brewersBallpark/data/token)', 'Read(//home/sam/brewersBallpark/data/jobs/**)']));
     expect((jobSettings('/home/sam/mono/vendor/lib', undefined, cfg) as { hooks?: unknown }).hooks).toBeDefined();
     expect(underAny('/home/sam/mono/vendorX', cfg.readOnlyDirs)).toBe(false);
@@ -131,9 +135,9 @@ describe('npm start: the server serves the built client', () => {
     return { base: `http://127.0.0.1:${srv.port}`, port: srv.port };
   };
   /** Raw GET so the path goes out exactly as written (fetch normalizes `..`). */
-  const raw = (port: number, path: string) =>
+  const raw = (port: number, path: string, headers: Record<string, string> = {}) =>
     new Promise<{ status: number; body: string }>((done, fail) => {
-      const r = request({ host: '127.0.0.1', port, path }, (res) => {
+      const r = request({ host: '127.0.0.1', port, path, headers }, (res) => {
         let body = '';
         res.on('data', (c) => { body += c; });
         res.on('end', () => done({ status: res.statusCode ?? 0, body }));
@@ -142,19 +146,45 @@ describe('npm start: the server serves the built client', () => {
       r.end();
     });
 
-  it('GET / is index.html with the token injected; assets are served', async () => {
-    const { base } = await start();
+  /** The Sec-Fetch headers a browser sends when the user opens the page. */
+  const NAV = { 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document', 'sec-fetch-site': 'none' };
+
+  it('GET / is index.html with the token injected for a browser page load; assets are served', async () => {
+    const { base, port } = await start();
     const r = await fetch(base + '/');
     expect(r.status).toBe(200);
     expect(r.headers.get('content-type')).toMatch(/text\/html/);
     expect(r.headers.get('cache-control')).toBe('no-store');
-    const html = await r.text();
-    expect(html).toContain(`window.__BALLPARK_TOKEN__=${JSON.stringify(srv!.token)}`);
-    expect(html.indexOf('__BALLPARK_TOKEN__')).toBeLessThan(html.indexOf('<title>'));
-    expect(html).not.toContain('stale');
+    const page = await raw(port, '/', NAV);
+    expect(page.body).toContain(`window.__BALLPARK_TOKEN__=${JSON.stringify(srv!.token)}`);
+    expect(page.body.indexOf('__BALLPARK_TOKEN__')).toBeLessThan(page.body.indexOf('<title>'));
+    expect(page.body).not.toContain('stale');
+    expect((await raw(port, '/', { ...NAV, 'sec-fetch-site': 'same-origin' })).body).toContain(srv!.token);
+    expect((await raw(port, '/', { 'sec-fetch-mode': 'navigate', 'sec-fetch-dest': 'document' })).body)
+      .toContain(srv!.token);
     const js = await fetch(base + '/assets/app.js');
     expect(js.status).toBe(200);
     expect(js.headers.get('content-type')).toMatch(/javascript/);
+  });
+
+  it('GET / without browser navigation headers gets the page without any token', async () => {
+    const { port } = await start();
+    for (const headers of [{}, { ...NAV, 'sec-fetch-site': 'cross-site' }, { ...NAV, 'sec-fetch-mode': 'cors' },
+      { ...NAV, 'sec-fetch-dest': 'empty' }, { ...NAV, 'sec-fetch-site': 'same-site' }]) {
+      const r = await raw(port, '/', headers);
+      expect(r.status).toBe(200);
+      expect(r.body, JSON.stringify(headers)).not.toContain('__BALLPARK_TOKEN__');
+      expect(r.body).not.toContain(srv!.token);
+      expect(r.body).toContain('<title>x</title>');
+    }
+    expect((await raw(port, '/index.html')).body).not.toContain(srv!.token);
+  });
+
+  it('serving the page itself, the Vite dev origin and host (5173) are refused', async () => {
+    const { base, port } = await start();
+    expect((await fetch(base + '/', { headers: { origin: 'http://localhost:5173' } })).status).toBe(403);
+    expect((await raw(port, '/', { host: '127.0.0.1:5173' })).status).toBe(403);
+    expect((await raw(port, '/', { host: `127.0.0.1:${port}` })).status).toBe(200);
   });
 
   it('same-origin page requests pass the Origin/Host guard; others do not', async () => {

@@ -27,10 +27,10 @@ describe('/hook with a slow branch lookup', () => {
     expect((await post({ hook_event_name: 'PreToolUse', session_id: 's', cwd: '/r', tool_name: 'Edit',
       tool_input: { file_path: '/r/priceLabel.ts' } })).status).toBe(204);
     expect(Date.now() - t0).toBeLessThan(1000);
-    let s = await (await fetch(base + '/state')).json();
+    let s = await (await fetch(base + '/state', { headers: { 'x-ballpark-token': srv.token } })).json();
     expect(s.assignments[0].goal).toBe('Fixing priceLabel.ts');
     release('feature/WEB-42');
-    s = await (await fetch(base + '/state')).json();
+    s = await (await fetch(base + '/state', { headers: { 'x-ballpark-token': srv.token } })).json();
     expect(s.assignments[0].goal).toBe('Fixing priceLabel.ts for WEB-42');
   });
 });
