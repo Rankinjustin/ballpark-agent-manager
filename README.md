@@ -219,6 +219,11 @@ Roster source: MLB.com Milwaukee Brewers active roster, fetched 2026-11-02 (see 
 names. This is an unofficial fan project, not affiliated with or endorsed by Major League Baseball or the Milwaukee
 Brewers.
 
+## Status and what's next
+
+Watch mode and the Research, Review and Free-task plays are done. The Work-a-ticket play is not built yet; see
+[docs/NEXT.md](docs/NEXT.md) for the plan and the known gaps.
+
 ## License
 
 [MIT](LICENSE).

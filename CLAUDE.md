@@ -1,0 +1,57 @@
+# Brewers Ballpark: notes for Claude
+
+A local web app that shows every Claude Code session on this computer as a baseball player in a 3D ballpark
+("watch mode"), and can hand players headless `claude -p` jobs from the dugout ("manager mode"). Start with
+`README.md` (what it does, setup) and `docs/how-it-works.md` (architecture, security model). **What to work on next
+is in `docs/NEXT.md`.**
+
+## Layout
+
+npm workspaces, TypeScript everywhere, Node >= 22, vitest.
+
+| Folder | What it is |
+|---|---|
+| `shared/` | Types (`types.ts`), roster, drills, goal sentences (`goal.ts`), activity text + secret redaction (`activity.ts`), test-command detection |
+| `server/` | HTTP + WebSocket server on 127.0.0.1 (`app.ts`), hook-event reducer (`state.ts`), persistence, token, hook installer, config (`config.ts`) |
+| `server/src/jobs/` | Manager mode: spawns/kills `claude -p` (`manager.ts`), per-job settings and deny rules (`jobFiles.ts`), plays (`plays.ts`), dugout questions/permissions (`dugout.ts`) |
+| `server/src/ticket/` | Unwired groundwork for the Work-a-ticket play (Plan 3); see `docs/NEXT.md` |
+| `client/` | React + React Three Fiber page: `scene/` (stadium, players, drills), `ui/` (panels, job form) |
+| `mcp/` | The `ballpark` MCP server jobs talk to (`ask_manager`, `submit_plan`, `report_step`, `permission`) |
+| `hooks/` | `ballpark-hook.mjs` (installed into the user's Claude Code settings), `readonly-guard.mjs` (job shell guard) |
+| `docs/` | `design.md` (product design), `plan*.md` (finished plans 1, 2, 2b), `history/` (build ledger and task briefs) |
+
+## Commands
+
+- `npm test` and `npm run typecheck` from the root run every workspace. Both must pass before calling work done.
+  One workspace: `npm test -w server`.
+- `npm run dev`: server with auto-reload on 4410 + Vite page on http://localhost:5173. `npm start`: built page on 4410.
+- `npm run demo` posts fake sessions to a running server (`BALLPARK_URL` picks the server).
+
+## Rules for working here
+
+- **Never run `npm run setup` or `npm run hook:install` from a scratch clone or test folder.** They rewrite the hook in
+  the user's real `~/.claude/settings.json` to point at that folder. Ask before running them at all.
+- **Throwaway servers:** use `BALLPARK_PORT=<other port>` and `BALLPARK_DATA=<scratch folder>` so the user's running
+  ballpark and its `data/` (token, state, jobs) are untouched. Stop every process you start.
+- **Portability check before a release:** clone into an empty folder, `npm ci`, `npm run typecheck`, `npm test`,
+  `BALLPARK_PORT=4499 npm start`, load the page. A file ignored by mistake only shows up this way.
+- **Keep the repo generic.** It is public. Examples in code, tests and docs use made-up tickets, paths and names
+  (`ABC-123`, `C:\Projects\...`, `/home/you/...`). Machine-specific rules belong in the git-ignored
+  `ballpark.local.json` (see `ballpark.local.example.json`), never in tracked files.
+- Ignored and local-only: `data/`, `ballpark.local.json`, `docs/screenshots/`, `.sdd2/`, `.remember/`.
+- Write tests with the change. Keep diffs small and in the existing style; plays and config are data, not one-offs.
+
+## Things that have bitten before
+
+- Claude Code only honours `Edit(path)` permission rules for file changes (they cover Write and NotebookEdit) and
+  prints a warning for `Write(path)`/`NotebookEdit(path)` rules. Emit Edit rules only.
+- The UI token changes on every server start. The page gets it only on a real browser navigation (`Sec-Fetch-*`
+  headers) and reloads itself when the server refuses it. `/state` and `/ws` need it; `/hook` does not.
+- The hook must never slow or break a Claude Code session: it is async, exits within ~0.5 s, prints nothing, and
+  sends only the fields the server reads (no file contents or tool output).
+- Regexes in `readonly-guard.mjs` run on every job command: keep them linear-time (no ambiguous repeats like
+  `(--?\S+\s+)*`) and anchor command matches so quoted text isn't blocked.
+- Headless Chrome/Edge could not render the WebGL scene for screenshots on the Windows dev machine; take
+  screenshots from a real browser window.
+- On Windows, npm-installed Claude Code is a `claude.cmd` shim that `spawn` can't run directly;
+  `resolveWindowsCommand` in `manager.ts` handles it.
