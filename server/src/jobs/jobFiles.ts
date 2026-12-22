@@ -34,6 +34,9 @@ export const HARD_DENY = [
   'Bash(git commit:*)',
 ];
 
+/** The player's own ballpark tools: without this, `default` mode asks permission to ask a question. */
+const PLAYER_TOOLS = ['ask_manager', 'submit_plan', 'report_step'].map((t) => `mcp__ballpark__${t}`);
+
 /** The shell-command guard (repo `hooks/readonly-guard.mjs`): full for read-only jobs, `--git-only` for the rest. */
 export const READONLY_GUARD = resolve(import.meta.dirname, '../../../hooks/readonly-guard.mjs');
 
@@ -138,7 +141,7 @@ export function jobSettings(cwd: string, dataDir?: string, config: LocalConfig =
   const readOnly = underAny(cwd, config.readOnlyDirs);
   if (readOnly) deny.push(...dirDeny(config.readOnlyDirs));
   const command = `node "${READONLY_GUARD.replace(/\\/g, '/')}"${readOnly ? '' : ' --git-only'}`;
-  return { permissions: { deny },
+  return { permissions: { allow: PLAYER_TOOLS, deny },
     hooks: { PreToolUse: [{ matcher: 'Bash|PowerShell', hooks: [{ type: 'command', command }] }] } };
 }
 

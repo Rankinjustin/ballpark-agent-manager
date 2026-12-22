@@ -3,7 +3,7 @@
 Status: Approved (2026-12-22). Follows [plan.md](plan.md). One task at a time, in order. Each ends with `npm test` and
 `npm run typecheck` passing and one local commit on the `manager` branch. Nothing is pushed until the owner asks.
 
-- [ ] **1. Make the field tell the truth.** A player leaves "testing" when its tests end. A message to a finished player
+- [x] **1. Make the field tell the truth.** A player leaves "testing" when its tests end. A message to a finished player
       puts it back to working. Safe is refused mid-turn. The ballpark's own tools never ask for permission.
       *Done when:* tests reproduce both field bugs from the trial and pass. (part of A15)
 - [ ] **2. Goal and lineup state.** Types, reducer, saving and loading.

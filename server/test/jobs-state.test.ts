@@ -63,6 +63,24 @@ describe('job reducer', () => {
     expect(s.jobs[0]!.feed.join('\n')).toContain('redo it');
     expect(asg(s, 'job:j1')!.status).toBe('working');
   });
+  it('a job player leaves testing when the test run ends', () => {
+    const tool = (name: string, tool_use_id: string, command: string) =>
+      ev(name, 'q', { ballpark_job: 'j1', tool_name: 'Bash', tool_use_id, tool_input: { command } });
+    let s = applyHookEvent(withJob(), tool('PreToolUse', 't1', 'npm test'), NOW);
+    expect(asg(s, 'job:j1')!.status).toBe('testing');
+    s = applyHookEvent(s, tool('PostToolUse', 't1', 'npm test'), NOW);
+    expect(asg(s, 'job:j1')!.status).toBe('working');
+    // A late async hook never revives a finished player.
+    s = applyJobEvent(s, { type: 'finished', id: 'j1', result: 'ok' }, NOW);
+    s = applyHookEvent(s, tool('PostToolUse', 't2', 'ls'), NOW);
+    expect(asg(s, 'job:j1')!.status).toBe('done');
+  });
+  it('a finished player that starts another turn is working again', () => {
+    let s = applyJobEvent(withJob(), { type: 'finished', id: 'j1', result: 'ok' }, NOW);
+    s = applyJobEvent(s, { type: 'working', id: 'j1' }, NOW);
+    expect(s.jobs[0]!.phase).toBe('running');
+    expect(asg(s, 'job:j1')!.status).toBe('working');
+  });
   it('died -> error', () => {
     const s = applyJobEvent(withJob(), { type: 'died', id: 'j1', error: 'boom' }, NOW);
     expect(s.jobs[0]).toMatchObject({ phase: 'trainer', error: 'boom' });

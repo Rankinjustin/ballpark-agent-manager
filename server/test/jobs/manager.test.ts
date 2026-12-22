@@ -94,6 +94,20 @@ describe('JobManager', () => {
     expect(of(events, 'died', job.id)).toHaveLength(0);
   });
 
+  it('safe is refused mid-turn; a turn that starts after the result is reported as working', async () => {
+    const { m, events, start } = setup();
+    const busy = start('HANG');
+    expect(() => m.safe(busy.id)).toThrow(/still working/);
+    const job = start('look around');
+    await waitFor(() => of(events, 'finished', job.id)[0]);
+    // A message that landed as the turn ended: Claude Code runs it as another turn on its own.
+    m.procOf(job.id)!.stdin!.write(JSON.stringify({ type: 'user', message: { role: 'user', content: 'late' } }) + '\n');
+    await waitFor(() => of(events, 'finished', job.id)[1]);
+    expect(of(events, 'working', job.id)).toHaveLength(1);
+    m.safe(job.id);
+    expect(of(events, 'safe', job.id)).toHaveLength(1);
+  });
+
   it('result with is_error → died', async () => {
     const { events, start } = setup();
     const job = start('please FAIL');

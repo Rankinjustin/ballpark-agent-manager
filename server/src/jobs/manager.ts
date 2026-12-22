@@ -232,8 +232,14 @@ export class JobManager {
   talk(id: string, text: string): void {
     const e = this.live(id);
     if (e.turnDone) this.checkLimit();
-    e.turnDone = false;
+    this.turnStarted(e);
     e.run!.proc.stdin!.write(userMessage(text));
+  }
+
+  private turnStarted(e: Entry): void {
+    if (!e.turnDone) return;
+    e.turnDone = false;
+    this.o.emit({ type: 'working', id: e.rec.id });
   }
 
   pull(id: string): void {
@@ -264,6 +270,7 @@ export class JobManager {
   safe(id: string): void {
     const e = this.entry(id);
     const run = e.run;
+    if (run && !run.settled && !e.turnDone) throw new Error('player is still working');
     if (run) {
       this.settle(e, run, false);
       run.proc.stdin?.end();
@@ -421,6 +428,8 @@ export class JobManager {
     readline.createInterface({ input: proc.stdout! }).on('line', (line) => {
       if (run.settled) return;
       const r = parseStreamLine(line);
+      // A message that landed as the turn ended makes Claude Code run one more turn on its own.
+      if (r.sessionId || r.feed) this.turnStarted(e);
       if (r.sessionId) {
         e.rec.sessionId = r.sessionId;
         try { saveJobRecord(this.o.dataDir, e.rec); } catch { /* resume falls back to memory */ }

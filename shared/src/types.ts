@@ -64,6 +64,8 @@ export type JobEvent =
   | { type: 'finished'; id: string; result: string } | { type: 'died'; id: string; error: string }
   | { type: 'safe'; id: string } | { type: 'out'; id: string; feedback: string } | { type: 'pulled'; id: string }
   | { type: 'resumed'; id: string }
+  /** A finished player started another turn (a message reached him). */
+  | { type: 'working'; id: string }
   /** The ticket's branch/worktree changed (set up, WIP saved, worktree removed). */
   | { type: 'ticket'; id: string; ticket: TicketInfo }
   /** A test turn was queued, started or finished: upsert into `job.tests` by `run.id`. */

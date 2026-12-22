@@ -255,7 +255,10 @@ function enrich(s: BallparkState, ev: HookEvent, now: number, deps: HookDeps): B
   } else if (name === 'PostToolUse' || name === 'PostToolUseFailure') {
     if (m.testing && !m.testing.bg && m.testing.id === ev.tool_use_id) delete m.testing;
   }
-  if ((name === 'PreToolUse' || name === 'PostToolUse' || name === 'PostToolUseFailure') && m.testing) p.status = 'testing';
+  if (name === 'PreToolUse' || name === 'PostToolUse' || name === 'PostToolUseFailure') {
+    if (m.testing) p.status = 'testing';
+    else if (cur.status === 'testing') p.status = 'working';
+  }
 
   memos[key] = m;
   const next = { ...cur, ...p };
@@ -336,6 +339,7 @@ export function applyJobEvent(s: BallparkState, ev: JobEvent, now: number): Ball
       return setJob(s, ev.id, { dugout, phase }, now);
     }
     case 'finished': return setJob(s, ev.id, { result: ev.result, phase: 'umpire' }, now);
+    case 'working': return setJob(s, ev.id, { phase: 'running' }, now);
     case 'died': return setJob(s, ev.id, { error: ev.error, phase: 'trainer' }, now);
     case 'safe': return setJob(s, ev.id, { phase: 'safe' }, now);
     case 'out':
