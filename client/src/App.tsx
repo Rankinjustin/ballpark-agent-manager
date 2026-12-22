@@ -5,12 +5,13 @@ import { Ballpark } from './scene/Ballpark';
 import { STATUS_COLOR } from './scene/PlayerFigure';
 import { placements } from './scene/layout';
 import { SidePanel } from './ui/SidePanel';
+import { TeamPanel } from './ui/TeamPanel';
 import { HoverTip } from './ui/HoverTip';
 import { firstOpenDugoutPlayer, openDugoutCount } from './ui/jobView';
 import { useBallpark, useConnection } from './store';
 
 const LEGEND: [PlayerStatus, string][] = [
-  ['idle', 'Idle'], ['working', 'Working'], ['waiting', 'Waiting on you'], ['testing', 'Testing'],
+  ['idle', 'Idle'], ['working', 'Working'], ['waiting', 'Waiting'], ['testing', 'Testing'],
   ['done', 'Done'], ['error', 'Error'],
 ];
 
@@ -25,7 +26,11 @@ function Hud() {
   const testing = count((t) => t === 'cage' || t === 'bullpen');
   const dugout = count((t) => t === 'dugout' || t === 'manager');
   const open = openDugoutCount(state);
-  const goToDugout = () => { const id = state && firstOpenDugoutPlayer(state); if (id) select(id); };
+  const openTeam = useBallpark((s) => s.setTeamOpen);
+  const goToDugout = () => {
+    const id = state && firstOpenDugoutPlayer(state);
+    if (id) select(id); else openTeam(true);
+  };
   return (
     <>
       <div className="hud-title">
@@ -73,6 +78,7 @@ export function App() {
         <Ballpark />
       </Canvas>
       <Hud />
+      <TeamPanel />
       <SidePanel />
       <HoverTip />
     </>

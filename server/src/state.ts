@@ -327,7 +327,8 @@ export function applyJobEvent(s: BallparkState, ev: JobEvent, now: number): Ball
   const cur = s.jobs.find((j) => j.id === ev.id);
   if (!cur) return s;
   switch (ev.type) {
-    case 'session': return setJob(s, ev.id, { sessionId: ev.sessionId }, now);
+    case 'session':
+      return setJob(s, ev.id, { sessionId: ev.sessionId, ...(cur.phase === 'starting' ? { phase: 'running' as const } : {}) }, now);
     case 'feed': return setJob(s, ev.id, { feed: pushFeed(cur.feed, ev.line) }, now);
     case 'step': return setJob(s, ev.id, { step: ev.step }, now);
     case 'dugout':

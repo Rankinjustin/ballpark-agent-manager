@@ -130,8 +130,8 @@ export class Team {
   private restart(): void {
     const g = this.goal!;
     const { error: _e, ...rest } = g;
-    const first = ['[server] You were restarted. Call read_goal to see where things stand, resume players that stopped, '
-      + 'and go on.', ...g.queue].join('\n\n');
+    const first = ['[owner] I restarted you. Call read_goal to see where things stand, resume every player that stopped '
+      + 'or broke down, and go on.', ...g.queue].join('\n\n');
     const before = g.phase;
     this.o.setGoal({ ...rest, phase: before === 'review' ? 'review' : 'active', busy: true, queue: [] });
     try {

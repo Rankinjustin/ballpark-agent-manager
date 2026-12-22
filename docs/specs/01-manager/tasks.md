@@ -20,7 +20,7 @@ Status: Approved (2026-12-22). Follows [plan.md](plan.md). One task at a time, i
       *Done when:* a full goal runs with fake agents, from request to accepted.
 - [x] **7. Checks.** Run the approved command, report the result, block Safe on a failed or missing check.
       *Done when:* a failing check stops Safe in a test. (part of A5)
-- [ ] **8. First real run.** Two players and the real `claude`, through the routes, before building the page.
+- [x] **8. First real run.** Two players and the real `claude`, through the routes, before building the page.
       *Done when:* A1, A3, A4, A5, A6 and A13 are recorded. Problems are fixed here, not after the page is built.
 - [ ] **9. The panel.** Goal box, chat, lineup, owner's items, report, Stop everyone.
       *Done when:* a goal can be run start to finish from the page.

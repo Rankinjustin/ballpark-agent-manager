@@ -1,20 +1,21 @@
 // The dugout conversation: a job's open questions, plans and permission prompts, each with its answer controls.
 import { useState } from 'react';
 import type { DugoutItem, Job } from '@bb/shared';
-import { openItems } from './jobView';
+import { useBallpark } from '../store';
+import { openItems, ownerItems } from './jobView';
 import { useAction } from './useAction';
 
 const KIND_LABEL: Record<DugoutItem['kind'], string> = {
   question: 'Question', plan: 'Plan for approval', permission: 'Permission',
 };
 
-function Item({ job, item }: { job: Job; item: DugoutItem }) {
+export function DugoutItemCard({ job, item, who }: { job: Job; item: DugoutItem; who?: string }) {
   const [text, setText] = useState('');
   const { busy, error, run } = useAction();
   const answer = (a: string) => run(`/api/jobs/${job.id}/dugout/${item.id}/answer`, { answer: a });
   return (
     <div className={`dg-item ${item.kind}`}>
-      <div className="dg-kind">{KIND_LABEL[item.kind]}</div>
+      <div className="dg-kind">{KIND_LABEL[item.kind]}{who ? ` · ${who}` : ''}</div>
       <div className="dg-text">{item.text}</div>
       {item.kind === 'permission' ? (
         <div className="jp-row">
@@ -40,12 +41,14 @@ function Item({ job, item }: { job: Job; item: DugoutItem }) {
 }
 
 export function DugoutPanel({ job }: { job: Job }) {
-  const items = openItems(job);
-  if (!items.length) return null;
+  const state = useBallpark((s) => s.state);
+  if (!state || !openItems(job).length) return null;
+  const items = ownerItems(state, job);
   return (
     <section className="dg" aria-label="Dugout">
       <div className="jp-title">In the dugout with the skipper</div>
-      {items.map((d) => <Item key={d.id} job={job} item={d} />)}
+      {items.map((d) => <DugoutItemCard key={d.id} job={job} item={d} />)}
+      {items.length < openItems(job).length && <div className="jp-dim">The manager is answering this.</div>}
     </section>
   );
 }
