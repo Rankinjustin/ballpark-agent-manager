@@ -56,6 +56,7 @@ export function lineupStatus(l: LineupJob, job: Job | undefined): string {
   if (!job) return !l.approved ? 'new' : l.assigned ? 'waiting its turn' : 'approved';
   if (job.phase === 'umpire') return l.lastCheck ? `check ${l.lastCheck.state}` : 'finished, being checked';
   if (job.phase === 'safe') return l.check ? 'safe, check passed' : 'safe';
+  if (job.phase === 'trainer' && job.error === 'stopped by the owner') return 'stopped';
   return { starting: 'working', running: 'working', dugout: 'talking', trainer: 'broke down', pulled: 'pulled' }[job.phase];
 }
 

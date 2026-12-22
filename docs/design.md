@@ -1,6 +1,8 @@
 # Brewers Ballpark — Design
 
-Status: Draft
+Status: the look, watch mode and hand-started jobs below are built. The head agent that runs the team is specified in
+[specs/01-manager](specs/01-manager/spec.md), and the project's rules are in [constitution.md](constitution.md). Where this
+page says you are the manager, that now holds only for jobs you hand out yourself.
 
 ## 1. What this is and why
 
@@ -103,7 +105,6 @@ Jobs aren't free-form by default. Each job runs from a **play**, a scripted work
 | **Research** | read-only investigation, then a report. No file changes. |
 | **Review** | read-only review of a branch or the working tree, then a report. |
 | **Free task** | anything you type; the player must submit a plan and get it approved before changing files |
-| **Work a ticket** | not started (see section 8) |
 
 Plays are data (not hard-coded one-offs), so more can be added later.
 
@@ -139,10 +140,10 @@ Real 2026 Brewers names and numbers are fine because the app only runs on your P
 official team logos or photos of players. A single setting swaps the roster for **look-alike fictional players**
 (navy/gold, uniform numbers, made-up names). That's needed if the app is ever shared or published.
 
-## 8. Plan 3 (not started)
+## 8. The manager
 
-Plan 3 (not started): Work-a-ticket jobs on their own branches with tests run in an isolated checkout. The earlier
-design was tied to one machine's setup and needs a generic redesign.
+Built: see [specs/01-manager](specs/01-manager/spec.md). The old "work a ticket" idea is dropped as a feature of its own; a
+ticket is just one way to describe a goal. Worktrees and local commits per job are the next candidate spec.
 
 ## 9. How it's built
 
@@ -168,8 +169,5 @@ design was tied to one machine's setup and needs a generic redesign.
 1. Ballpark scene + roster + drills, driven by fake events (so the look can be judged early).
 2. Watch mode (hooks), so real sessions show up.
 3. Manager mode with the Research, Review and Free-task plays.
-4. Plan 3: Work-a-ticket (needs a generic redesign).
+4. The manager agent (specs/01-manager).
 5. Trainer's room/resume, Talk, Pull, the likeness swap, and polish.
-
-**Later (not v1):** the manager as a lead agent that splits a batch of tasks across the roster, like AgentCraft's
-lead or Agent HQ's managers.

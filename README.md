@@ -3,8 +3,8 @@
 A 3D ballpark in your browser that shows what your Claude Code sessions are doing. Every Claude Code session on
 your computer becomes a baseball player on the field, and every helper agent (subagent) it starts becomes another
 player next to it. You can see at a glance who is working, who is running tests, who is waiting for you, and who is
-done. You can also hand a player a job from the dugout ("manager mode"), and the app runs it as a headless Claude
-Code session.
+done. You can also give the **manager**, a head agent, a goal: it splits up the work, hands it to players, checks their
+results and reports back. Or hand a player a single job yourself.
 
 ![The ballpark with demo sessions on the field](docs/ballpark.png)
 
@@ -106,7 +106,30 @@ The full table of events and what each one changes is in [docs/how-it-works.md](
 - **Nothing leaves your machine.** The server only listens on `127.0.0.1`, refuses requests from other web sites,
   and needs a fresh random token (made on every start) for the live state and for anything that changes something.
 
-## Manager mode: handing a player a job
+## The manager: give a goal, get a team
+
+Open the page and type a goal in the **Manager** panel (or click the manager by the dugout). The manager is a head
+agent, a Claude Code session of its own, that runs the players for you:
+
+1. It looks at the projects and shows you a **lineup**: the jobs, their folders, what waits for what, and one check
+   command per job (usually the project's tests). Nothing starts until you approve it.
+2. It hands the jobs to players, who practice on the field while they work. It answers their questions and decides on
+   their plans.
+3. When a player finishes, it reads the changes and has the server run the approved check. A failed check goes back to
+   the player. The server refuses to accept a job whose check hasn't passed.
+4. It reports back, saying what was checked and what wasn't. You **accept** it or **send it back**.
+
+You still decide every permission prompt, and anything the manager can't. You can chat with it at any time, and **Stop
+everyone** stops the manager and all its players; you can resume them later. If the manager breaks down, the players'
+questions come to you until you resume it.
+
+The manager only has tools to read files and run its team. One goal runs at a time. It uses Sonnet unless you set
+`managerModel`. Every agent uses your Claude subscription, so a goal with several players uses several times as much.
+
+> **A check runs project code on your computer,** including code a player just wrote, exactly as you approved the
+> command. See the sandbox warning below.
+
+## Handing a player a job yourself
 
 Click a player in the dugout, pick a play (Research, Review or Free task), type the job and a working folder, and
 press Start. The server then:
@@ -117,7 +140,8 @@ press Start. The server then:
    folder; no shell commands that name the app's address or data folder);
 2. gives the job the **ballpark tools** (an MCP server in `mcp/`): `ask_manager` for questions, `submit_plan` to
    get a plan approved, `report_step` for progress, and `permission` for any action Claude Code would normally ask
-   you about. Each of these walks the player back to the dugout and waits for your answer there;
+   you about. Each of these walks the player back to the dugout and waits for your answer there (in a goal, the
+   manager answers questions and plans, and you decide permissions);
 3. gives each job its **own secret**, which only opens that job's own ballpark routes. A job can never answer its own
    permission prompt or steer another job;
 4. when the job finishes, the player walks to the umpire: you call him *safe* (done) or *out* (with feedback, and he
@@ -145,7 +169,8 @@ machine) and keep only the keys you need:
 | `extraDeny` | Extra Claude Code permission rules every job is denied, e.g. `"Bash(*deploy.sh*)"` | none |
 | `roster` | `"brewers2026"` (real 2026 Brewers names) or `"fictional"` | `brewers2026` |
 | `port` | Server port (the hook script and the dev page read it too) | `4410` |
-| `maxJobs` | Most manager jobs working at once | `6` |
+| `maxJobs` | Most players working at once on jobs from the app (the manager doesn't count) | `6` |
+| `managerModel` | Model of the manager agent, e.g. `"opus"` | `sonnet` |
 
 Example: a large monorepo whose vendor folder jobs may read but never change:
 

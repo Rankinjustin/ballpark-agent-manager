@@ -175,6 +175,7 @@ canvas { display: block; }
 .tm-job { padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.2); }
 .tm-job.new { border-color: var(--gold); background: rgba(255, 197, 47, 0.08); }
 .tm-job > * + * { margin-top: 5px; }
+.team .sp-cwd, .team .dg-text, .team .ump-report { overflow-wrap: anywhere; word-break: normal; }
 .tm-job summary { cursor: pointer; display: flex; justify-content: space-between; gap: 8px; }
 .tm-job summary span { opacity: 0.8; white-space: nowrap; }
 .tm-job code { font-family: Consolas, monospace; word-break: break-all; color: var(--gold); }

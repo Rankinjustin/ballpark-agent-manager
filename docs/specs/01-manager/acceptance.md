@@ -1,0 +1,28 @@
+# Acceptance 01: The manager
+
+Checked 2026-12-22 on Windows with Claude Code 2.1.356 and Sonnet for every agent. "Real" means real `claude` sessions
+through the app's own routes, with a script standing in for the owner. "Test" means `server/test/team/team.test.ts`.
+
+| Check | Result | How |
+|---|---|---|
+| A1 two-folder goal, two players at once | Pass | Real: accepted after about 100 seconds |
+| A2 nothing starts before approval | Pass | Test and real |
+| A3 the manager answers what it knows | Pass | Real: it gave the default name without asking the owner |
+| A4 an owner's decision is passed up; the other player goes on | Pass | Real, read from the log: the other player worked and ran tests while the question was open |
+| A5 a failing check is sent back | Pass | Real: failed check, sent back once, then passed. Test: Safe is refused until it passes |
+| A6 chat reply within 10 s, also during a check | Pass | Real: 1.4 seconds, with a check running |
+| A7 no permissions, no other jobs | Pass | Test |
+| A8 wakes with every player slot taken | Pass | Test, with a cap of two instead of six |
+| A9 one editing job per folder | Pass | Test, including hand-started jobs |
+| A10 manager killed, then resumed | Pass | Real: same goal, question still open. That open questions move to the owner is tested in the page logic |
+| A11 server restart | Pass | Real: resumed and finished correctly afterwards |
+| A12 Stop everyone leaves nothing running | Pass | Real: no agent processes left after 2.5 seconds |
+| A13 the report separates checked from reported | Pass | Real, in every report; the server also adds which checks passed |
+| A14 jobs wait for other jobs | Pass | Test |
+| A15 the field shows the truth | Partly | Statuses, places, the manager's bubble and clicking him were checked in a headless browser with slow software drawing. Smooth movement on a real screen still needs the owner's eye |
+| A16 existing jobs work without a manager | Pass | Existing tests, with fake agents |
+
+A whole goal was also run by clicking through the page: goal, question, approval, report, accept.
+
+**Not checked:** macOS and Linux, more than two real players at once, goals that run for hours, and a real run of the
+Research, Review and Free task jobs after this change.

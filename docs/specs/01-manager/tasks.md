@@ -22,11 +22,11 @@ Status: Approved (2026-12-22). Follows [plan.md](plan.md). One task at a time, i
       *Done when:* a failing check stops Safe in a test. (part of A5)
 - [x] **8. First real run.** Two players and the real `claude`, through the routes, before building the page.
       *Done when:* A1, A3, A4, A5, A6 and A13 are recorded. Problems are fixed here, not after the page is built.
-- [ ] **9. The panel.** Goal box, chat, lineup, owner's items, report, Stop everyone.
+- [x] **9. The panel.** Goal box, chat, lineup, owner's items, report, Stop everyone.
       *Done when:* a goal can be run start to finish from the page.
-- [ ] **10. The manager on the field.** Click to open the panel, and a speech bubble when the owner is needed.
-      *Done when:* A15 is checked by eye in a real browser.
-- [ ] **11. Full check and docs.** Every acceptance item recorded in `acceptance.md`, including a crash (A10), a
+- [x] **10. The manager on the field.** Click to open the panel, and a speech bubble when the owner is needed.
+      *Done when:* A15 is checked by eye in a real browser. (Done headless; the owner's look on a real screen is open.)
+- [x] **11. Full check and docs.** Every acceptance item recorded in `acceptance.md`, including a crash (A10), a
       restart (A11), Stop everyone (A12) and the existing jobs (A16). Update `README.md`, `CLAUDE.md`,
       `docs/design.md`, `docs/NEXT.md` and `docs/how-it-works.md`.
       *Done when:* A1 to A16 are recorded, with anything unverified said plainly.

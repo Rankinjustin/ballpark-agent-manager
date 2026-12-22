@@ -14,9 +14,10 @@ npm workspaces, TypeScript everywhere, Node >= 22, vitest.
 | `shared/` | Types (`types.ts`), roster, drills, goal sentences (`goal.ts`), activity text + secret redaction (`activity.ts`), test-command detection |
 | `server/` | HTTP + WebSocket server on 127.0.0.1 (`app.ts`), hook-event reducer (`state.ts`), persistence, token, hook installer, config (`config.ts`) |
 | `server/src/jobs/` | Manager mode: spawns/kills `claude -p` (`manager.ts`), per-job settings and deny rules (`jobFiles.ts`), plays (`plays.ts`), dugout questions/permissions (`dugout.ts`) |
+| `server/src/team/` | The manager agent's goal: `team.ts` (owner actions, manager tools, messages), `rules.ts` (lineup and folder limits), `check.ts` (runs approved check commands) |
 | `server/src/ticket/` | Unwired groundwork for the Work-a-ticket play (Plan 3); see `docs/NEXT.md` |
 | `client/` | React + React Three Fiber page: `scene/` (stadium, players, drills), `ui/` (panels, job form) |
-| `mcp/` | The `ballpark` MCP server jobs talk to (`ask_manager`, `submit_plan`, `report_step`, `permission`) |
+| `mcp/` | `index.ts`: the players' MCP server (`ask_manager`, `submit_plan`, `report_step`, `permission`); `manager.ts`: the manager agent's tools |
 | `hooks/` | `ballpark-hook.mjs` (installed into the user's Claude Code settings), `readonly-guard.mjs` (job shell guard) |
 | `docs/` | `design.md` (product design), `plan*.md` (finished plans 1, 2, 2b), `history/` (build ledger and task briefs) |
 
@@ -27,7 +28,15 @@ npm workspaces, TypeScript everywhere, Node >= 22, vitest.
 - `npm run dev`: server with auto-reload on 4410 + Vite page on http://localhost:5173. `npm start`: built page on 4410.
 - `npm run demo` posts fake sessions to a running server (`BALLPARK_URL` picks the server).
 
+## Who is who
+
+The **owner** is the person. The **manager** is the head agent of a goal. **Players** are worker agents. In older code
+`source: 'manager'` and "manager job" mean any job the app runs, also ones the owner starts by hand.
+
 ## Rules for working here
+
+- **`docs/constitution.md` applies to every change.** New features start with a spec in `docs/specs/`, approved by the
+  owner before code.
 
 - **Never run `npm run setup` or `npm run hook:install` from a scratch clone or test folder.** They rewrite the hook in
   the user's real `~/.claude/settings.json` to point at that folder. Ask before running them at all.
@@ -49,6 +58,8 @@ npm workspaces, TypeScript everywhere, Node >= 22, vitest.
   headers) and reloads itself when the server refuses it. `/state` and `/ws` need it; `/hook` does not.
 - The hook must never slow or break a Claude Code session: it is async, exits within ~0.5 s, prints nothing, and
   sends only the fields the server reads (no file contents or tool output).
+- `JobManager` calls emit their events synchronously, before they return. Code that reacts to an event must not start or
+  stop jobs based on state the caller hasn't saved yet (one assignment once started 21 agents this way).
 - Regexes in `readonly-guard.mjs` run on every job command: keep them linear-time (no ambiguous repeats like
   `(--?\S+\s+)*`) and anchor command matches so quoted text isn't blocked.
 - Headless Chrome/Edge could not render the WebGL scene for screenshots on the Windows dev machine; take
