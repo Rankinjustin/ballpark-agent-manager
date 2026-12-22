@@ -51,6 +51,8 @@ export interface TestRun { id: string; jobId: string; playerId: string; station:
   /** Path of the TEST_RESULTS.md copy the player can read (in the job's worktree). */
   report?: string }
 export interface Job { id: string; playerId: string; play: Play; task: string; cwd: string; sessionId?: string;
+  /** Id of the team goal this job belongs to; the manager agent runs it. Unset for jobs the owner starts by hand. */
+  goal?: string;
   phase: JobPhase; step?: string; dugout: DugoutItem[]; feed: string[]; result?: string; error?: string;
   startedAt: number; updatedAt: number;
   /** Work-a-ticket jobs only, once the branch and worktree are ready. */
@@ -66,12 +68,52 @@ export type JobEvent =
   | { type: 'resumed'; id: string }
   /** A finished player started another turn (a message reached him). */
   | { type: 'working'; id: string }
+  /** Plain text the manager agent wrote (players' text only goes to the feed). */
+  | { type: 'said'; id: string; text: string }
   /** The ticket's branch/worktree changed (set up, WIP saved, worktree removed). */
   | { type: 'ticket'; id: string; ticket: TicketInfo }
   /** A test turn was queued, started or finished: upsert into `job.tests` by `run.id`. */
   | { type: 'test'; id: string; run: TestRun };
+/** A run of a job's check command, done by the server. */
+export interface CheckRun { state: 'running' | 'passed' | 'failed'; /** Redacted end of the output. */ output: string }
+/** One job of the manager's lineup. `after` holds the keys of jobs that must be safe first. */
+export interface LineupJob { key: string; title: string; folder: string; task: string; play: 'research' | 'review' | 'free';
+  after: string[]; check?: string;
+  /** The owner approved exactly this content. */
+  approved: boolean;
+  /** The manager assigned it; the server starts it as soon as nothing blocks it. */
+  assigned?: boolean;
+  jobId?: string;
+  /** Times the manager sent it back. */
+  outs: number;
+  /** Latest check of the job's current result; cleared when the player works on. */
+  lastCheck?: CheckRun }
+export interface TeamNote { id: string; from: 'owner' | 'manager'; text: string; at: number;
+  /** A question from the manager that the owner has not answered yet. */
+  open?: boolean }
+export type TeamPhase = 'active' | 'review' | 'accepted' | 'broken' | 'stopped';
+/** The owner's goal and the manager agent that runs it. One at a time. */
+export interface TeamGoal { id: string; text: string; cwd: string; phase: TeamPhase;
+  /** Job-runner id and Claude session of the manager agent. */
+  managerId: string; sessionId?: string;
+  /** The manager is mid-turn. */
+  busy: boolean;
+  lineup: LineupJob[];
+  /** Goes up with every lineup change, so the owner approves the lineup they saw. */
+  lineupVersion: number;
+  notes: TeamNote[]; report?: string; error?: string;
+  /** Messages for the manager that are not written to its session yet. */
+  queue: string[];
+  startedAt: number; updatedAt: number }
+
+/** True when an open dugout item is the manager agent's to answer; everything else is the owner's. */
+export function forManager(goal: TeamGoal | undefined, job: Pick<Job, 'goal'>, item: Pick<DugoutItem, 'kind'>): boolean {
+  return item.kind !== 'permission' && !!goal && job.goal === goal.id && (goal.phase === 'active' || goal.phase === 'review');
+}
+
 export interface BallparkState { roster: RosterEntry[]; assignments: Assignment[]; unassigned: { id: string; updatedAt: number }[];
   jobs: Job[];
+  goal?: TeamGoal;
   /** Recently stopped subagent child keys; late async tool events for them are ignored. */
   stoppedChildren?: { key: string; until: number }[];
   goalMemo?: Record<string, GoalMemo>;

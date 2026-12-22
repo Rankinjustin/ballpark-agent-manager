@@ -31,7 +31,7 @@ console.log(`Brewers Ballpark server on http://127.0.0.1:${srv.port} (roster ${k
 if (serveClient) console.log(`Open http://127.0.0.1:${srv.port}/ in your browser.`);
 
 // Job processes must never outlive the server: kill them synchronously on any exit path.
-const killAll = () => { try { srv.jobs.killAllSync(); } catch (e) { console.error('killAllSync failed', e); } };
+const killAll = () => { try { srv.killAllSync(); } catch (e) { console.error('killAllSync failed', e); } };
 process.on('exit', killAll);
 let stopping = false;
 const stop = () => {

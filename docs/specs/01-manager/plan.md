@@ -11,11 +11,12 @@ manager's own tools, the rules the server enforces, and one panel on the page.
 ## Design
 
 **1. The goal is new state.** `BallparkState` gets one optional `goal`: its text, phase, the manager's session, the
-lineup, the chat, what is waiting on the owner, and the final report. A pure reducer in `server/src/goal/` changes it,
-like the one for jobs. It is saved with the rest of the state.
+lineup, the chat, what is waiting on the owner, and the final report. `server/src/team/` owns it. It is saved with the
+rest of the state.
 
-Goal phases: `planning` -> `lineup` (waiting for the owner) -> `working` -> `review` (owner accepts or sends back) ->
-`accepted`. It can also be `broken` (the manager died) or `stopped`; both can be resumed.
+Goal phases: `active` -> `review` (owner accepts or sends back) -> `accepted`. It can also be `broken` (the manager
+died) or `stopped`; both can be resumed. Each lineup job carries its own approval, so new jobs can wait for the owner
+while approved ones go on.
 
 **2. The manager runs in the existing job runner.** `JobManager` gets a role on its record: player or manager. The
 manager role changes four things: its command-line tools and model, its instructions, it doesn't count toward the cap,
@@ -34,7 +35,7 @@ secret. Every tool returns at once.
 Messages are saved until written, so none is lost if the manager is down. Player text is marked as coming from a
 player, so it can't pass for the owner.
 
-**5. Each dugout item knows who it is for.** Questions and plans from a goal's players go to the manager. Permissions,
+**5. The goal decides who answers a dugout item.** Questions and plans from a goal's players go to the manager. Permissions,
 and everything from jobs the owner started by hand, go to the owner. If the manager is broken, its open items switch to
 the owner.
 

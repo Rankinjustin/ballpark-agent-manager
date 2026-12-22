@@ -95,7 +95,7 @@ describe('ballpark MCP server', () => {
     const stopApp = fakeApp({ permission: '__stopped__' });
     const s = await connect(await listen(stopApp.server), stopApp.server);
     const r3 = await s.callTool({ name: 'permission', arguments: { tool_name: 'Bash', input: { command: 'ls' } } });
-    expect(JSON.parse(textOf(r3))).toEqual({ behavior: 'deny', message: 'Job stopped by the manager.' });
+    expect(JSON.parse(textOf(r3))).toEqual({ behavior: 'deny', message: 'This job was stopped.' });
   });
 
   it('submit_plan returns approved', async () => {
@@ -112,7 +112,7 @@ describe('ballpark MCP server', () => {
     expect(textOf(await client.callTool({ name: 'report_step', arguments: { step: 'Reading' } }))).toBe('ok');
     expect(app.seen.find((s) => s.url === '/api/mcp/job1/step')?.body).toEqual({ step: 'Reading' });
     expect(textOf(await client.callTool({ name: 'ask_manager', arguments: { question: 'q' } })))
-      .toBe('Job stopped by the manager.');
+      .toBe('This job was stopped.');
   });
 
   it.each([401, 403, 404])('a %i from the server means the job is stopped', async (status) => {
@@ -121,15 +121,15 @@ describe('ballpark MCP server', () => {
       const client = await connect(await listen(app.server), app.server);
       const q = await client.callTool({ name: 'ask_manager', arguments: { question: 'q' } });
       expect(q.isError).toBeFalsy();
-      expect(textOf(q)).toBe('Job stopped by the manager.');
+      expect(textOf(q)).toBe('This job was stopped.');
       const p = await client.callTool({ name: 'permission', arguments: { tool_name: 'Bash', input: { command: 'ls' } } });
-      expect(JSON.parse(textOf(p))).toEqual({ behavior: 'deny', message: 'Job stopped by the manager.' });
+      expect(JSON.parse(textOf(p))).toEqual({ behavior: 'deny', message: 'This job was stopped.' });
     }
     const app = fakeApp({}, { status, route: 'step' });
     const client = await connect(await listen(app.server), app.server);
     const r = await client.callTool({ name: 'report_step', arguments: { step: 's' } });
     expect(r.isError).toBeFalsy();
-    expect(textOf(r)).toBe('Job stopped by the manager.');
+    expect(textOf(r)).toBe('This job was stopped.');
   });
 
   it('retries a refused connection until the server comes up', async () => {

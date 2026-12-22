@@ -6,19 +6,19 @@ Status: Approved (2026-12-22). Follows [plan.md](plan.md). One task at a time, i
 - [x] **1. Make the field tell the truth.** A player leaves "testing" when its tests end. A message to a finished player
       puts it back to working. Safe is refused mid-turn. The ballpark's own tools never ask for permission.
       *Done when:* tests reproduce both field bugs from the trial and pass. (part of A15)
-- [ ] **2. Goal and lineup state.** Types, reducer, saving and loading.
+- [x] **2. Goal and lineup state.** Types, reducer, saving and loading.
       *Done when:* a goal survives a server restart in a test. (part of A11)
-- [ ] **3. The rules.** Approved lineup, waiting jobs, folder conflicts, cap, per-goal limits.
+- [x] **3. The rules.** Approved lineup, waiting jobs, folder conflicts, cap, per-goal limits.
       *Done when:* each refusal is tested through the real routes. (A2, A9, A14)
-- [ ] **4. The manager's session.** The manager role in the job runner, its secret, its model setting, resume.
+- [x] **4. The manager's session.** The manager role in the job runner, its secret, its model setting, resume.
       *Done when:* the fake manager starts, dies and resumes on the same goal, and wakes with six players waiting. (A8)
-- [ ] **5. The manager's tools and new wording.** The second MCP server, "owner" and "manager" used correctly
+- [x] **5. The manager's tools and new wording.** The second MCP server, "owner" and "manager" used correctly
       everywhere, and the three plan answers.
       *Done when:* the manager is refused on permissions and on other jobs, in a test. (A7)
-- [ ] **6. Messages and routing.** Waking the manager, sending items to the right person, handing them to the owner when
+- [x] **6. Messages and routing.** Waking the manager, sending items to the right person, handing them to the owner when
       the manager breaks.
       *Done when:* a full goal runs with fake agents, from request to accepted.
-- [ ] **7. Checks.** Run the approved command, report the result, block Safe on a failed or missing check.
+- [x] **7. Checks.** Run the approved command, report the result, block Safe on a failed or missing check.
       *Done when:* a failing check stops Safe in a test. (part of A5)
 - [ ] **8. First real run.** Two players and the real `claude`, through the routes, before building the page.
       *Done when:* A1, A3, A4, A5, A6 and A13 are recorded. Problems are fixed here, not after the page is built.

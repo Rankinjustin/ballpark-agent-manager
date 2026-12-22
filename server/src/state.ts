@@ -339,6 +339,7 @@ export function applyJobEvent(s: BallparkState, ev: JobEvent, now: number): Ball
       return setJob(s, ev.id, { dugout, phase }, now);
     }
     case 'finished': return setJob(s, ev.id, { result: ev.result, phase: 'umpire' }, now);
+    case 'said': return s; // manager agent only; handled by the team
     case 'working': return setJob(s, ev.id, { phase: 'running' }, now);
     case 'died': return setJob(s, ev.id, { error: ev.error, phase: 'trainer' }, now);
     case 'safe': return setJob(s, ev.id, { phase: 'safe' }, now);

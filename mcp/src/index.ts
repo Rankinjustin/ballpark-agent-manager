@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Ballpark MCP server (stdio). A job's `claude` process starts it from the job's mcp.json; it relays the player's
-// questions, plans, steps and permission prompts to the ballpark server and waits for the manager's (the user's) answers.
+// questions, plans, steps and permission prompts to the ballpark server and waits for the answers. Questions and plans go
+// to the manager agent when the job belongs to a goal, else to the owner; permission prompts always go to the owner.
 // Stdout carries MCP frames only: every log line goes to stderr.
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
@@ -20,7 +21,7 @@ const REQUEST_TIMEOUT_MS = 40_000;
 const BACKOFF_MIN_MS = Number(process.env.BALLPARK_MCP_BACKOFF_MS) || 500;
 const BACKOFF_MAX_MS = 10_000;
 const STOPPED = '__stopped__';
-const STOPPED_TEXT = 'Job stopped by the manager.';
+const STOPPED_TEXT = 'This job was stopped.';
 
 const log = (msg: string) => process.stderr.write(`[ballpark-mcp ${JOB}] ${msg}\n`);
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -99,7 +100,7 @@ export function summarize(toolName: string, input: Record<string, unknown>): str
 const server = new McpServer({ name: 'ballpark', version: '0.1.0' });
 
 server.registerTool('ask_manager', {
-  description: 'Ask the manager (the user running the ballpark) a question and wait for the answer. Use this for every question; '
+  description: 'Ask the manager, who runs the team, a question and wait for the answer. Use this for every question; '
     + 'never ask in plain text.',
   inputSchema: { question: z.string().min(1) },
 }, async ({ question }) => {
@@ -108,7 +109,8 @@ server.registerTool('ask_manager', {
 });
 
 server.registerTool('submit_plan', {
-  description: 'Submit your plan to the manager before changing anything. Returns "approved" or feedback from the manager.',
+  description: 'Submit your plan to the manager before changing anything. Returns "approved", '
+    + '"approved with changes: ..." (go ahead and apply them), or what has to change (revise the plan and submit it again).',
   inputSchema: { plan: z.string().min(1) },
 }, async ({ plan }) => {
   const a = await askAndWait('plan', plan);
@@ -130,7 +132,7 @@ server.registerTool('report_step', {
 });
 
 server.registerTool('permission', {
-  description: 'Permission prompt handler (used by --permission-prompt-tool). Asks the manager to allow or deny.',
+  description: 'Permission prompt handler (used by --permission-prompt-tool). Asks the owner to allow or deny.',
   inputSchema: {
     tool_name: z.string(),
     input: z.record(z.string(), z.unknown()),
@@ -142,7 +144,7 @@ server.registerTool('permission', {
   const result = allow ? { behavior: 'allow', updatedInput: input }
     : { behavior: 'deny',
       message: a === STOPPED ? STOPPED_TEXT
-        : /^\s*deny\s*$/i.test(a) ? 'The manager denied this action.' : `The manager denied this action: ${a}` };
+        : /^\s*deny\s*$/i.test(a) ? 'The owner denied this action.' : `The owner denied this action: ${a}` };
   return text(JSON.stringify(result));
 });
 

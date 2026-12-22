@@ -1,12 +1,14 @@
 import { createServer as createHttpServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { mkdirSync, statSync } from 'node:fs';
-import { dirname, isAbsolute, resolve } from 'node:path';
+import { mkdirSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
-import type { BallparkState, DugoutItem, HookEvent, JobEvent, Play, RosterEntry } from '@bb/shared';
+import type { BallparkState, DugoutItem, HookEvent, JobEvent, Play, RosterEntry, TeamGoal } from '@bb/shared';
 import { applyHookEvent, applyJobEvent, initialState, isPlayerFree, refreshGoals, sweepStale } from './state';
 import { createGitInfo, type GitInfo } from './gitInfo';
 import { DEFAULT_CLAUDE_BIN, DEFAULT_MAX_JOBS, JobManager, LimitError } from './jobs/manager';
 import { DUGOUT_KINDS, Dugout, DugoutError } from './jobs/dugout';
+import { Team } from './team/team';
+import { folderHolder, localFolder } from './team/rules';
 import type { LocalConfig } from './jobs/jobFiles';
 import { loadState, saveState } from './persist';
 import { sendStatic, staticPath } from './static';
@@ -92,6 +94,8 @@ export interface ServerOpts { stateFile: string; roster: RosterEntry[]; port: nu
   claudeBin?: string; maxJobs?: number; mcpScript?: string; permissionMode?: string;
   /** Long-poll period of the MCP `wait` route (ms), default 25 s. */
   waitMs?: number;
+  /** Time limit of a check command (tests), default 10 min. */
+  checkMs?: number;
   /** Machine-local safety rules and default working folder, from `ballpark.local.json`. */
   config?: LocalConfig;
   /** Built client folder (`client/dist`) to serve on this port (`npm start`); unset in dev, where Vite serves it. */
@@ -101,7 +105,7 @@ export interface ServerOpts { stateFile: string; roster: RosterEntry[]; port: nu
 
 export async function createServer(
   opts: ServerOpts,
-): Promise<{ close(): Promise<void>; port: number; token: string; jobs: JobManager }> {
+): Promise<{ close(): Promise<void>; port: number; token: string; jobs: JobManager; killAllSync(): void }> {
   const dataDir = opts.dataDir ?? dirname(opts.stateFile);
   // Made only once the port is ours, so a second start that can't listen leaves the running server's token alone.
   let token = '';
@@ -151,41 +155,72 @@ export async function createServer(
   // Every job change: state, then broadcast + save, then the dugout (which may answer open items on `pulled`).
   let jobs: JobManager | undefined;
   const dugout = new Dugout({ state: () => state, emit: (ev) => onJobEvent(ev), waitMs: opts.waitMs });
+  const team = new Team({ state: () => state, dugout, checkMs: opts.checkMs,
+    setGoal: (goal: TeamGoal) => { state = { ...state, goal }; changed(); },
+    jobs: () => { if (!jobs) throw new HttpError(503, 'starting up'); return jobs; } });
   function onJobEvent(ev: JobEvent): void {
+    // The manager agent runs in the job runner too, but its events belong to the goal, not to a player.
+    if (state.goal && 'id' in ev && ev.id === state.goal.managerId) { team.onManagerEvent(ev); return; }
     state = applyJobEvent(state, ev, Date.now());
     changed();
     dugout.onJobEvent(ev);
+    if (jobs) team.onJobEvent(ev);
   }
 
   /** Runs a JobManager call; LimitError and "not running" are 409, an unknown job 404. */
   const manage = <T>(f: (m: JobManager) => T): T => {
     if (!jobs) throw new HttpError(503, 'starting up');
     try { return f(jobs); } catch (e) {
+      if (e instanceof HttpError || e instanceof DugoutError) throw e;
       if (e instanceof LimitError) throw new HttpError(409, e.message);
       const msg = (e as Error).message;
       throw new HttpError(msg.startsWith('unknown job') ? 404 : 409, msg);
     }
   };
 
-  /** The job and MCP routes; false when the path is not one of them. */
+  const folder = (raw: string): string => {
+    try { return localFolder(raw); } catch (e) { throw new HttpError(400, (e as Error).message); }
+  };
+
+  /** The job, goal and MCP routes; false when the path is not one of them. */
   const jobRoutes = async (req: IncomingMessage, res: ServerResponse, path: string): Promise<boolean> => {
     const ok = (body: unknown = { ok: true }) => send(res, 200, JSON.stringify(body));
     if (req.method === 'POST' && path === '/api/jobs') {
       const b = await readJson(req, res);
       const playerId = str(b, 'playerId');
       const task = str(b, 'task');
-      const rawCwd = str(b, 'cwd');
-      // Absolute local folders only: no relative paths and no UNC or device paths (\\server, //server, \\?\).
-      if (!isAbsolute(rawCwd) || /^[\\/]{2}/.test(rawCwd)) throw new HttpError(400, 'cwd must be an absolute folder');
-      const cwd = resolve(rawCwd);
+      const cwd = folder(str(b, 'cwd'));
       const play = b.play as Play;
       if (!PLAYS.includes(play)) throw new HttpError(400, 'bad play');
-      let dir = false;
-      try { dir = statSync(cwd).isDirectory(); } catch { /* reported below */ }
-      if (!dir) throw new HttpError(400, 'cwd is not a folder');
       // Checked before spawning: a busy or unknown player never gets a process.
       if (!isPlayerFree(state, playerId)) throw new HttpError(409, 'player busy');
+      if (play === 'free' && folderHolder(state, cwd)) throw new HttpError(409, 'another player is still working in that folder');
       ok(manage((m) => m.start({ playerId, play, task, cwd })));
+      return true;
+    }
+    if (req.method === 'POST' && path === '/api/goal') {
+      const b = await readJson(req, res);
+      const text = str(b, 'text');
+      const cwd = folder(str(b, 'cwd'));
+      ok(manage(() => team.start(text, cwd)));
+      return true;
+    }
+    const act = /^\/api\/goal\/(approve|say|accept|back|stop|resume)$/.exec(path)?.[1];
+    if (req.method === 'POST' && act) {
+      const b = await readJson(req, res);
+      manage(() => {
+        if (act === 'approve') team.approve(b.version);
+        else if (act === 'say') team.say(str(b, 'text'), b.note === undefined ? undefined : str(b, 'note'));
+        else if (act === 'back') team.sendBack(str(b, 'feedback'));
+        else team[act as 'accept' | 'stop' | 'resume']();
+      });
+      ok();
+      return true;
+    }
+    const tool = /^\/api\/mcp\/([\w-]+)\/team\/(\w+)$/.exec(path);
+    if (req.method === 'POST' && tool) {
+      const b = await readJson(req, res);
+      ok({ text: manage(() => team.tool(tool[1]!, tool[2]!, b)) });
       return true;
     }
     let m = /^\/api\/jobs\/([\w-]+)\/(talk|pull|resume|safe|out)$/.exec(path);
@@ -315,10 +350,12 @@ export async function createServer(
     port,
     token,
     jobs: manager,
+    killAllSync() { team.killChecks(true); manager.killAllSync(); },
     async close() {
       closed = true;
       clearInterval(sweeper);
       dugout.close();
+      team.killChecks(true);
       manager.dispose();
       clearTimeout(saveTimer);
       save();

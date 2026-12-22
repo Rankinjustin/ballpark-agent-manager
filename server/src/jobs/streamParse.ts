@@ -14,7 +14,9 @@ type Block = { type?: string; text?: unknown; name?: unknown };
  * Reads one stdout line of `claude --output-format stream-json --verbose`:
  * `system`/`init` carries `session_id`, `assistant` carries content blocks, `result` ends a turn.
  */
-export function parseStreamLine(line: string): { sessionId?: string; feed?: string; result?: string; error?: string } {
+export function parseStreamLine(line: string): { sessionId?: string; feed?: string; result?: string; error?: string;
+  /** Full text blocks of an assistant message. */
+  said?: string } {
   let m: Record<string, any>;
   try { m = JSON.parse(line); } catch { return {}; }
   if (!m || typeof m !== 'object') return {};
@@ -26,7 +28,8 @@ export function parseStreamLine(line: string): { sessionId?: string; feed?: stri
       if (b.type === 'tool_use' && typeof b.name === 'string') return [b.name];
       return [];
     });
-    return parts.length ? { feed: feedLine(parts.join(' · ')) } : {};
+    const said = blocks.flatMap((b) => (b.type === 'text' && typeof b.text === 'string' && b.text.trim() ? [b.text] : []));
+    return parts.length ? { feed: feedLine(parts.join(' · ')), ...(said.length ? { said: said.join('\n') } : {}) } : {};
   }
   if (m.type === 'result') {
     const text = typeof m.result === 'string' ? m.result : '';

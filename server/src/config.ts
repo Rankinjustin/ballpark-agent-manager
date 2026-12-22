@@ -4,7 +4,7 @@ import { isAbsolute, win32 } from 'node:path';
 import { DEFAULT_CONFIG, type LocalConfig } from './jobs/jobFiles';
 
 const LIST_KEYS = ['readOnlyDirs', 'protectedDirs', 'extraDeny'] as const;
-const KEYS: readonly string[] = [...LIST_KEYS, 'defaultCwd', 'roster', 'port', 'maxJobs'];
+const KEYS: readonly string[] = [...LIST_KEYS, 'defaultCwd', 'roster', 'port', 'maxJobs', 'managerModel'];
 const ROSTERS = ['brewers2026', 'fictional'] as const;
 
 const absolute = (p: string) => isAbsolute(p) || win32.isAbsolute(p);
@@ -47,6 +47,11 @@ export function loadLocalConfig(file: string): LocalConfig {
     const n = o.port as number;
     if (!Number.isInteger(n) || n < 0 || n > 65535) fail('"port" must be a whole number 0-65535');
     cfg.port = n;
+  }
+  if (o.managerModel !== undefined) {
+    // No spaces or leading dash: it becomes a command-line argument.
+    if (typeof o.managerModel !== 'string' || !/^\w[\w.[\]-]*$/.test(o.managerModel)) fail('"managerModel" must be a model name');
+    cfg.managerModel = o.managerModel as string;
   }
   if (o.maxJobs !== undefined) {
     const n = o.maxJobs as number;

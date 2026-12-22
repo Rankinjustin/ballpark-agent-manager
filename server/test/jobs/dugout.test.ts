@@ -255,7 +255,7 @@ describe('real MCP server against the real routes', () => {
       expect(p).toMatchObject({ kind: 'permission', text: 'Bash: ls' });
       await api('POST', `/api/jobs/${id}/pull`);
       expect(JSON.parse(((await perm).content as { text: string }[])[0]!.text))
-        .toEqual({ behavior: 'deny', message: 'Job stopped by the manager.' });
+        .toEqual({ behavior: 'deny', message: 'This job was stopped.' });
     } finally {
       await client.close();
     }
