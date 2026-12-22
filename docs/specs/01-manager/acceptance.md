@@ -5,10 +5,10 @@ through the app's own routes, with a script standing in for the owner. "Test" me
 
 | Check | Result | How |
 |---|---|---|
-| A1 two-folder goal, two players at once | Pass | Real: accepted after about 100 seconds |
+| A1 two-folder goal, two players at once | Pass | Real: accepted after 100 to 135 seconds |
 | A2 nothing starts before approval | Pass | Test and real |
 | A3 the manager answers what it knows | Pass | Real: it gave the default name without asking the owner |
-| A4 an owner's decision is passed up; the other player goes on | Pass | Real, read from the log: the other player worked and ran tests while the question was open |
+| A4 an owner's decision is passed up; the other player goes on | Pass | Real: the other player worked while the question was open |
 | A5 a failing check is sent back | Pass | Real: failed check, sent back once, then passed. Test: Safe is refused until it passes |
 | A6 chat reply within 10 s, also during a check | Pass | Real: 1.4 seconds, with a check running |
 | A7 no permissions, no other jobs | Pass | Test |
@@ -35,9 +35,12 @@ hadn't handled when it died were lost; a waiting job could stay stuck after a re
 program; accepted work could be pulled; jobs that never started couldn't be dropped; and a lineup that changed while the
 owner was reading it could be approved in one click. Safe now also ends the player's process at once (existing tests).
 
+All the real runs in the table were repeated after these fixes and passed.
+
 Known limits, left as they are:
 
 - The shell guard for research and review jobs is best effort, not a sandbox.
+- A player that asks something after its turn ended shows as working until someone talks to it. Not seen with real agents.
 - On Windows, a program that a check leaves in the background isn't killed.
 - A job started in a folder above one of `readOnlyDirs` can edit inside it. That is the documented rule, but the manager
   now picks folders, so look at them when approving a lineup.

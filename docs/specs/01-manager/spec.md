@@ -51,6 +51,8 @@ player page) are the next spec. Worktrees and local commits come after that.
 - **Manager tools:** propose a lineup, assign a job, answer a player, talk to a player, call safe, call out, pull,
   resume, run a job's check, ask the owner, report the goal. All of them return at once; decisions and check results
   arrive later as messages, so the manager is always free to answer the owner.
+- **Changing the lineup:** a new proposal replaces the jobs that haven't started; an empty one drops them. If the lineup
+  changes while the owner is reading it, the owner has to look again before Approve works.
 - **Order:** a job in the lineup can name jobs it waits for. It can start only when those are safe. Jobs beyond the cap
   on working players wait their turn.
 - **Checks:** each job in the lineup can name one check command, such as the project's tests. The owner approves it as
@@ -74,7 +76,10 @@ player page) are the next spec. Worktrees and local commits come after that.
 - It can't loosen permissions. Players keep today's hard blocks, including no push and no commit.
 - A job that edits is refused while another editing job is active in the same folder, or in one above or below it. A
   job is active until it is called safe or pulled, because "out" can send a finished player back to work.
+- A research or review job gets no edit tools, and its shell commands go through the read-only guard (best effort), so
+  it can share a folder with an editing job.
 - A job can't start before the jobs it waits for are safe.
+- Safe ends the player's process at once, so nothing edits a folder after it is released. Safe work can't be pulled.
 - The manager can't read the app's token or job files, the same as players today.
 - The manager does not count toward the cap on working players (default 6). Otherwise six players waiting on it would
   block it from waking.
@@ -98,23 +103,23 @@ player page) are the next spec. Worktrees and local commits come after that.
 
 Checked with the real `claude` unless marked (test).
 
-- [ ] A1. A two-folder goal runs from request to accepted report, with both players working at the same time.
-- [ ] A2. No job starts before the lineup is approved, even if the manager tries. (test)
-- [ ] A3. The manager answers a question it knows without interrupting the owner.
-- [ ] A4. The manager passes an owner's decision up, and the other player keeps working meanwhile.
-- [ ] A5. A result with a failing check is sent back, not accepted.
-- [ ] A6. The owner gets a chat reply within 10 seconds while the manager waits on players or on a running check.
-- [ ] A7. The manager is refused when it answers a permission prompt or touches another goal's job. (test)
-- [ ] A8. With six players waiting on it, the manager still wakes and answers. (test)
-- [ ] A9. A second editing job in the same or a nested folder is refused. (test)
-- [ ] A10. After the manager is killed, open questions reach the owner, and resuming continues the same goal.
-- [ ] A11. After a server restart, the goal, lineup and jobs are intact and can be resumed.
-- [ ] A12. Stop everyone leaves no agent processes running.
-- [ ] A13. The final report separates what the manager checked from what players only reported.
-- [ ] A14. A job that waits for another can't start until that one is safe. (test)
+- [x] A1. A two-folder goal runs from request to accepted report, with both players working at the same time.
+- [x] A2. No job starts before the lineup is approved, even if the manager tries. (test)
+- [x] A3. The manager answers a question it knows without interrupting the owner.
+- [x] A4. The manager passes an owner's decision up, and the other player keeps working meanwhile.
+- [x] A5. A result with a failing check is sent back, not accepted.
+- [x] A6. The owner gets a chat reply within 10 seconds while the manager waits on players or on a running check.
+- [x] A7. The manager is refused when it answers a permission prompt or touches another goal's job. (test)
+- [x] A8. With six players waiting on it, the manager still wakes and answers. (test)
+- [x] A9. A second editing job in the same or a nested folder is refused. (test)
+- [x] A10. After the manager is killed, open questions reach the owner, and resuming continues the same goal.
+- [x] A11. After a server restart, the goal, lineup and jobs are intact and can be resumed.
+- [x] A12. Stop everyone leaves no agent processes running.
+- [x] A13. The final report separates what the manager checked from what players only reported.
+- [x] A14. A job that waits for another can't start until that one is safe. (test)
 - [ ] A15. On the field, working players practice, testing players bat or throw in the bullpen and stop when the tests
       end, waiting players are in the dugout, and the manager is visible there without taking a player's spot.
-- [ ] A16. The existing Research, Review and Free task jobs still work without a manager. (test)
+- [x] A16. The existing Research, Review and Free task jobs still work without a manager. (test)
 
 ## Not in this spec
 
