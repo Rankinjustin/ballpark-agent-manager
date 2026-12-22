@@ -40,7 +40,6 @@ export class LimitError extends Error {
 const STDERR_KEEP = 2000;
 
 const newSecret = () => randomBytes(32).toString('hex');
-const SAFE_KILL_MS = 10_000;
 
 /**
  * Splits `claudeBin` into program + args without a shell. Double quotes group words; unquoted, the longest run
@@ -298,8 +297,8 @@ export class JobManager {
     if (run && !run.settled && !e.turnDone) throw new Error('player is still working');
     if (run) {
       this.settle(e, run, false);
-      run.proc.stdin?.end();
-      setTimeout(() => killTree(run.proc), SAFE_KILL_MS).unref();
+      // At once: a message that landed as his turn ended could start another turn after the folder is released.
+      killTree(run.proc);
     }
     this.o.emit({ type: 'safe', id });
   }

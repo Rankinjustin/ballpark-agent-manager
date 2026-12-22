@@ -38,7 +38,7 @@ tool('propose_lineup', 'Show the owner the jobs you want to hand out. Send the w
     play: z.enum(['free', 'research', 'review']).default('free').describe('free may change files; the others are read-only'),
     after: z.array(z.string()).default([]).describe('Keys of jobs that must be safe first'),
     check: z.string().optional().describe('One command the server runs in the folder to check the result, e.g. npm test'),
-  })),
+  })).describe('Jobs that have started stay as they are; the rest of the lineup becomes this list. Empty drops the rest.'),
 });
 tool('assign_job', 'Hand an approved job to a player. It starts when the jobs it waits for are safe and a player is free.', { job });
 tool('answer_player', 'Answer a player\'s question.', { job, item, answer: z.string() });

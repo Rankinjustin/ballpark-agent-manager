@@ -136,16 +136,19 @@ export function shellDeny(dataDir: string | undefined, baseUrl: string | undefin
 /**
  * The job's settings.json: hard blocks, edit denies on this app's own folder, the config's protected dirs and extra
  * denies, the data-dir and server-URL denies, and a PreToolUse shell guard. A job inside a read-only dir also gets
- * edit denies there and the full guard (file-changing commands); every other job gets the guard in `--git-only` mode,
+ * edit denies there and the full guard (file-changing commands); a research or review job gets no edit tools and the
+ * full guard, because it may share a folder with an editing job; every other job gets the guard in `--git-only` mode,
  * which catches the hard-blocked git verbs in forms the prefix rules miss (`git -C . push`, `git -c k=v commit`).
  */
 export function jobSettings(cwd: string, dataDir?: string, config: LocalConfig = DEFAULT_CONFIG,
-  baseUrl?: string): { permissions: { allow: string[]; deny: string[] }; hooks: object } {
+  baseUrl?: string, play?: Play): { permissions: { allow: string[]; deny: string[] }; hooks: object } {
   const deny = [...HARD_DENY, ...config.extraDeny, ...dirDeny([APP_ROOT]),
     ...dirDeny(config.protectedDirs), ...(dataDir ? dataDirDeny(dataDir) : []), ...shellDeny(dataDir, baseUrl)];
   const readOnly = underAny(cwd, config.readOnlyDirs);
   if (readOnly) deny.push(...dirDeny(config.readOnlyDirs));
-  const command = `node "${READONLY_GUARD.replace(/\\/g, '/')}"${readOnly ? '' : ' --git-only'}`;
+  const looksOnly = play === 'research' || play === 'review';
+  if (looksOnly) deny.push('Edit', 'Write', 'NotebookEdit');
+  const command = `node "${READONLY_GUARD.replace(/\\/g, '/')}"${readOnly || looksOnly ? '' : ' --git-only'}`;
   return { permissions: { allow: PLAYER_TOOLS, deny },
     hooks: { PreToolUse: [{ matcher: 'Bash|PowerShell', hooks: [{ type: 'command', command }] }] } };
 }
@@ -183,7 +186,7 @@ export function writeJobFiles(dataDir: string, rec: JobRecord, mcpScript = DEFAU
   const boss = rec.role === 'manager';
   writeFileSync(p.mcp, JSON.stringify({ mcpServers: boss ? { manager: { command: 'node', args: [MANAGER_MCP_SCRIPT] } }
     : { ballpark: { command: 'node', args: [mcpScript] } } }, null, 2));
-  const settings = jobSettings(rec.cwd, dataDir, config, baseUrl);
+  const settings = jobSettings(rec.cwd, dataDir, config, baseUrl, rec.play);
   if (boss) settings.permissions.allow = ['mcp__manager', ...MANAGER_TOOLS];
   writeFileSync(p.settings, JSON.stringify(settings, null, 2));
   writeFileSync(p.play, boss ? MANAGER_PROMPT : playPrompt(rec.play, rec.task));

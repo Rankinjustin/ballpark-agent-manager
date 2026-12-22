@@ -26,3 +26,18 @@ A whole goal was also run by clicking through the page: goal, question, approval
 
 **Not checked:** macOS and Linux, more than two real players at once, goals that run for hours, and a real run of the
 Research, Review and Free task jobs after this change.
+
+## After an independent review
+
+Fixed, each with a test or a run in the page: research and review jobs could edit files in a folder another player held
+(a real research player was refused both the Write tool and a shell redirect afterwards); owner messages the manager
+hadn't handled when it died were lost; a waiting job could stay stuck after a resume; a check could hang on a background
+program; accepted work could be pulled; jobs that never started couldn't be dropped; and a lineup that changed while the
+owner was reading it could be approved in one click. Safe now also ends the player's process at once (existing tests).
+
+Known limits, left as they are:
+
+- The shell guard for research and review jobs is best effort, not a sandbox.
+- On Windows, a program that a check leaves in the background isn't killed.
+- A job started in a folder above one of `readOnlyDirs` can edit inside it. That is the documented rule, but the manager
+  now picks folders, so look at them when approving a lineup.

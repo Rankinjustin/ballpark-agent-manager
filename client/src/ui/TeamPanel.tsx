@@ -61,7 +61,7 @@ function Job({ state, goal, l }: { state: BallparkState; goal: TeamGoal; l: Line
   const waits = l.after.map((k) => goal.lineup.find((x) => x.key === k)?.title ?? k);
   return (
     <details className={l.approved ? 'tm-job' : 'tm-job new'} open={!l.approved}>
-      <summary><b>{l.title}</b><span>{lineupStatus(l, job)}</span></summary>
+      <summary><b>{l.title}{l.play !== 'free' && ` (${l.play}, read-only)`}</b><span>{lineupStatus(l, job)}</span></summary>
       {player && (onField
         ? <button className="sp-helper" onClick={() => select(player.id)}>#{player.number} {player.name}</button>
         : <div className="jp-dim">#{player.number} {player.name}</div>)}
@@ -77,17 +77,25 @@ function Job({ state, goal, l }: { state: BallparkState; goal: TeamGoal; l: Line
 
 function Lineup({ state, goal }: { state: BallparkState; goal: TeamGoal }) {
   const { busy, error, run } = useAction();
+  // The version the owner is reading: a lineup that changes meanwhile must be looked at before it can be approved.
+  const [seen, setSeen] = useState<number | undefined>(undefined);
+  const open = goal.lineup.some((l) => !l.approved);
+  useEffect(() => {
+    setSeen((s) => (open ? s ?? goal.lineupVersion : undefined));
+  }, [open, goal.lineupVersion]);
+  const changed = seen !== undefined && seen !== goal.lineupVersion;
   if (!goal.lineup.length) return null;
-  const fresh = goal.lineup.some((l) => !l.approved);
   const live = goal.phase === 'active';
   return (
     <section className="dg" aria-label="Lineup">
-      <div className="jp-title">{fresh && live ? 'Lineup for your approval' : 'Lineup'}</div>
+      <div className="jp-title">{open && live ? 'Lineup for your approval' : 'Lineup'}</div>
       {goal.lineup.map((l) => <Job key={l.key} state={state} goal={goal} l={l} />)}
-      {fresh && live && (
+      {open && live && (
         <>
+          {changed && <div className="tm-warn" role="alert">The manager changed this lineup while you were reading it.</div>}
           <button className="jp-btn primary" disabled={busy}
-            onClick={() => void run('/api/goal/approve', { version: goal.lineupVersion })}>Approve lineup</button>
+            onClick={() => { if (changed) setSeen(goal.lineupVersion); else void run('/api/goal/approve', { version: goal.lineupVersion }); }}>
+            {changed ? "I've read the new lineup" : 'Approve lineup'}</button>
           <div className="jp-dim">Want changes? Tell the manager below.</div>
         </>
       )}

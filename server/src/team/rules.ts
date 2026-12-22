@@ -46,7 +46,8 @@ const text = (v: unknown, what: string, max = TASK_MAX): string => {
  * approval only when nothing about it changed.
  */
 export function mergeLineup(old: LineupJob[], proposed: unknown): LineupJob[] {
-  if (!Array.isArray(proposed) || !proposed.length) throw new Error('the lineup has no jobs');
+  // An empty proposal drops the jobs that have not started.
+  if (!Array.isArray(proposed) || (!proposed.length && !old.length)) throw new Error('the lineup has no jobs');
   const started = old.filter((j) => j.jobId);
   const fresh = proposed.map((p: Record<string, unknown>): LineupJob => {
     const key = text(p?.key, 'key', 40);

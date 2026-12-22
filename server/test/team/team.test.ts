@@ -7,6 +7,7 @@ import { join, resolve } from 'node:path';
 import { loadRoster } from '@bb/shared';
 import type { BallparkState } from '@bb/shared';
 import { createServer, type ServerOpts } from '../../src/app';
+import { runCheck } from '../../src/team/check';
 
 vi.setConfig({ testTimeout: 30_000 });
 const FAKE = resolve(__dirname, '../fixtures/fake-claude.mjs');
@@ -211,6 +212,29 @@ describe('a goal', () => {
     expect((await u.jobOf('a'))!.phase).toBe('running');
   });
 
+  it('loses nothing while the manager is down: the owner\'s answer and a job that became possible', async () => {
+    const t = await setup();
+    await t.begin();
+    await t.lineup([lj('a', { task: 'quick' }), lj('b', { after: ['a'] }), lj('c')]);
+    await t.tool('assign_job', { job: 'b' });
+    await t.tool('assign_job', { job: 'a' });
+    await until(async () => (await t.jobOf('a'))!.phase === 'umpire' && (await t.goal()).sessionId, 'a finished');
+    await t.tool('ask_owner', { question: 'which database?' });
+    // HANG: the manager took the answer but dies before acting on it.
+    await t.api('/api/goal/say', { text: 'HANG use postgres', note: (await t.goal()).notes.find((n) => n.open)!.id });
+    t.s.jobs.procOf((await t.goal()).managerId)!.kill('SIGKILL');
+    await until(async () => (await t.goal()).phase === 'broken', 'manager broken');
+    await t.api(`/api/jobs/${(await t.jobOf('a'))!.id}/safe`);
+    expect(await t.jobOf('b')).toBeUndefined();
+    expect((await t.api('/api/goal/resume')).status).toBe(200);
+    expect((await t.jobOf('b'))?.phase).toMatch(/starting|running/);
+    expect((await t.tool('read_goal')).body.text).toContain('use postgres');
+    // Accepted work can't be pulled, and jobs that never started can be dropped.
+    expect((await t.tool('pull_player', { job: 'a' })).body.error).toMatch(/already safe/);
+    await t.tool('propose_lineup', { jobs: [] });
+    expect((await t.goal()).lineup.map((l) => l.key)).toEqual(['a', 'b']);
+  });
+
   it('gives the manager read tools only and its own MCP server', async () => {
     const t = await setup({ config: { readOnlyDirs: [], protectedDirs: [], extraDeny: [], managerModel: 'opus' } });
     await t.begin();
@@ -236,5 +260,12 @@ describe('a goal', () => {
     await t.tool('run_check', { job: 'a' });
     await until(async () => (await t.goal()).lineup[0]!.lastCheck?.state === 'failed', 'check stopped');
     expect((await t.goal()).lineup[0]!.lastCheck!.output).toMatch(/stopped after/);
+  });
+
+  it('ends a check whose command left a program running in the background', async () => {
+    const js = "require('child_process').spawn(process.execPath,['-e','setTimeout(()=>{},8000)'],{stdio:'inherit',detached:true}).unref()";
+    const t0 = Date.now();
+    expect((await runCheck(`node -e "${js}"`, folder()).done).passed).toBe(true);
+    expect(Date.now() - t0).toBeLessThan(6000);
   });
 });

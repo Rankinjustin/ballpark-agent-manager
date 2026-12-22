@@ -344,6 +344,8 @@ export async function createServer(
   const sweeper = setInterval(() => {
     const next = sweepStale(state, Date.now());
     if (next !== state) { state = next; changed(); }
+    // A terminal session that left may have freed a player.
+    team.startWaiting();
   }, SWEEP_MS);
 
   return {

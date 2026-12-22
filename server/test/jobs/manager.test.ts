@@ -350,6 +350,14 @@ describe('jobSettings', () => {
   const settings = (cwd: string) => jobSettings(cwd, undefined, MONO) as {
     permissions: { deny: string[] }; hooks?: { PreToolUse: { matcher: string; hooks: { command: string }[] }[] } };
 
+  it('research and review jobs get no edit tools and the full shell guard', () => {
+    for (const play of ['research', 'review', 'free'] as const) {
+      const s = JSON.stringify(jobSettings('C:\\x', undefined, MONO, undefined, play));
+      expect(s.includes('"Write"')).toBe(play !== 'free');
+      expect(s.includes('--git-only')).toBe(play === 'free');
+    }
+  });
+
   it('job settings deny edits under a readOnlyDirs folder and allow elsewhere', () => {
     expect(deny('C:\\Mono\\vendor\\lib')).toContain(ext);
     expect(deny('c:/mono/vendor')).toContain(ext);

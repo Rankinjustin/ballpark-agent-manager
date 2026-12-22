@@ -10,6 +10,7 @@ import { MAX_OUTS, blocker, localFolder, mergeLineup } from './rules';
 
 const NOTES_MAX = 200;
 const NOTE_LEN = 20_000;
+const CHAT_KEPT = 20;
 const newId = () => randomBytes(6).toString('hex');
 const running = (g: TeamGoal | undefined): boolean => g?.phase === 'active' || g?.phase === 'review';
 
@@ -130,7 +131,7 @@ export class Team {
   private restart(): void {
     const g = this.goal!;
     const { error: _e, ...rest } = g;
-    const first = ['[owner] I restarted you. Call read_goal to see where things stand, resume every player that stopped '
+    const first = ['[owner] I restarted you. Call read_goal to see where things stand and what I told you (you may not have seen the last of it), resume every player that stopped '
       + 'or broke down, and go on.', ...g.queue].join('\n\n');
     const before = g.phase;
     this.o.setGoal({ ...rest, phase: before === 'review' ? 'review' : 'active', busy: true, queue: [] });
@@ -142,6 +143,7 @@ export class Team {
       this.set({ phase: before, busy: false, queue: g.queue, ...(g.error ? { error: g.error } : {}) });
       throw e;
     }
+    this.startWaiting();
   }
 
   /** After a server restart a goal in review has no manager process until the owner writes. */
@@ -220,7 +222,9 @@ export class Team {
         jobs.safe(job.id);
         return 'Safe.';
       }
-      case 'pull_player': jobs.pull(job.id); return 'Pulled. Propose a new lineup if the work is still needed.';
+      case 'pull_player':
+        if (job.phase === 'safe' || job.phase === 'pulled') throw new Error(`${l.key} is already ${job.phase}`);
+        jobs.pull(job.id); return 'Pulled. Propose a new lineup if the work is still needed.';
       case 'resume_player':
         if (job.phase !== 'trainer') throw new Error(`${l.key} is not in the trainer's room`);
         jobs.resume(job.id);
@@ -269,7 +273,7 @@ export class Team {
   }
 
   /** Starts every assigned job that has become possible. */
-  private startWaiting(): void {
+  startWaiting(): void {
     if (this.goal?.phase !== 'active' || this.starting) return;
     for (const l of this.goal.lineup) {
       if (!l.assigned || l.jobId) continue;
@@ -355,6 +359,8 @@ export class Team {
           openItems: j?.dugout.filter((d) => d.answer === undefined)
             .map((d) => ({ item: d.id, kind: d.kind, text: d.text, ...(d.kind === 'permission' ? { waitsFor: 'the owner' } : {}) })) };
       }),
+      // Messages the manager had not handled when it went down are only here.
+      chat: g.notes.slice(-CHAT_KEPT).map((n) => ({ from: n.from, text: n.text })),
       unansweredQuestionsToOwner: g.notes.filter((n) => n.open).map((n) => n.text) }, null, 1);
   }
 

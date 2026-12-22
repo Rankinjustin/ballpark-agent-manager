@@ -83,9 +83,11 @@ A goal lives in the field state (`goal` in `data/state.json`): its text, the lin
   belongs to someone else; the job's check hasn't passed (Safe); the job was sent back three times; or the lineup has
   more than 12 jobs. The owner approves a numbered version, so a lineup that changed meanwhile isn't approved unseen.
 - **One editing job per folder.** A job holds its folder, and everything above and below it, until it is safe or pulled.
-  This also applies to jobs you start by hand. An assigned job that is blocked starts by itself when it can.
+  This also applies to jobs you start by hand. Research and review jobs may share a folder: they get no edit tools, and
+  the shell guard blocks the usual file-changing commands (best effort). An assigned job that is blocked starts by itself when it can.
 - **Checks** run the approved command through the shell in the job's folder, only while its player is finished, for at
-  most 10 minutes. They get none of the app's secrets. If the player goes back to work, the result is dropped.
+  most 10 minutes. A program that a check leaves running in the background is killed on macOS and Linux, but not on
+  Windows. They get none of the app's secrets. If the player goes back to work, the result is dropped.
 - **Stop everyone** kills the manager, its players and its checks. Players that were working go to the trainer's room;
   finished ones keep their result. After a server restart the goal shows as broken down until you resume it.
 
