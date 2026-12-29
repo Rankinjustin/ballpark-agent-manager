@@ -5,17 +5,12 @@ export interface BallparkStore {
   state: BallparkState | null;
   selected: string | null;
   select(id: string | null): void;
-  /** The manager's panel is showing. */
-  teamOpen: boolean;
-  setTeamOpen(open: boolean): void;
 }
 
 export const useBallpark = create<BallparkStore>()((set) => ({
   state: null,
   selected: null,
   select: (id) => set({ selected: id }),
-  teamOpen: true,
-  setTeamOpen: (teamOpen) => set({ teamOpen }),
 }));
 
 // Dev-only handle for screenshot and end-to-end scripts (select a player, read the state).

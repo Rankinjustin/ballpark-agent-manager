@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import type { BallparkState, Job, RosterEntry, TeamGoal } from '@bb/shared';
+import type { BallparkState, Job, RosterEntry } from '@bb/shared';
 import { initialState } from './state';
 
 const isStr = (v: unknown): boolean => v === undefined || typeof v === 'string';
@@ -19,14 +19,6 @@ function validMemo(m: unknown): boolean {
   });
 }
 
-/** The saved goal, or undefined when it is not usable. Its manager and checks died with the server. */
-function loadGoal(g: TeamGoal | undefined): TeamGoal | undefined {
-  if (!g || typeof g.id !== 'string' || typeof g.managerId !== 'string' || typeof g.phase !== 'string'
-    || !Array.isArray(g.lineup) || !Array.isArray(g.notes) || !Array.isArray(g.queue)) return undefined;
-  const lineup = g.lineup.map((j) => (j.lastCheck?.state === 'running' ? { ...j, lastCheck: undefined } : j));
-  return { ...g, lineup, busy: false, ...(g.phase === 'active' ? { phase: 'broken' as const, error: 'server restarted' } : {}) };
-}
-
 export function loadState(file: string, roster: RosterEntry[]): BallparkState {
   if (!existsSync(file)) return initialState(roster);
   try {
@@ -44,9 +36,8 @@ export function loadState(file: string, roster: RosterEntry[]): BallparkState {
         ? { ...j, phase: 'trainer', error: 'server restarted' } : j));
     // Jobs that were mid-run when the server stopped show their player as errored.
     const dead = new Set(jobs.filter((j) => j.error === 'server restarted').map((j) => 'job:' + j.id));
-    const goal = loadGoal(p.goal);
     return {
-      roster, unassigned: p.unassigned, jobs, ...(goal ? { goal } : {}),
+      roster, unassigned: p.unassigned, jobs,
       ...(validMemo(p.goalMemo) ? { goalMemo: p.goalMemo } : {}),
       assignments: assignments.map((a) => (dead.has(a.sessionId) ? { ...a, status: 'error' as const } : a)),
     };

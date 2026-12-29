@@ -38,7 +38,7 @@ describe('parseStreamLine', () => {
 });
 
 describe('playPrompt', () => {
-  const tail = 'You are a player in the Brewers Ballpark. Use ask_manager for any question for the manager, who runs the team; never guess. '
+  const tail = 'You are a player in the Brewers Ballpark. Use ask_manager for any question: the person you work for answers it. Never guess. '
     + 'Call report_step at each step. When finished, give a final report that states plainly what is unverified. '
     + 'Only end your turn when the job is done. Ask questions only through ask_manager, never in plain text.';
   it('every play ends with the ballpark rules', () => {

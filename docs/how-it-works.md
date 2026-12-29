@@ -66,30 +66,10 @@ The page shows the goal, or the latest activity when there is no goal yet.
 The page maps status to a spot: **working** players run fielding drills, **testing** players take batting practice
 (pitchers throw in the bullpen), and **idle**, **waiting**, **done** and **error** players sit in the dugout.
 
-## The manager and its team
+## One editing job per folder
 
-A goal lives in the field state (`goal` in `data/state.json`): its text, the lineup, the chat, the report and its phase
-(`active`, `review`, `accepted`, `broken`, `stopped`). `server/src/team/team.ts` owns it.
-
-- **The manager agent** is a job of the same job runner as the players, with a different role: its own instructions, its
-  own MCP server (`mcp/src/manager.ts`), only the built-in tools Read, Grep and Glob, no MCP servers of yours, and no
-  permission prompts (anything not allowed is refused). It has no player on the field and doesn't count toward
-  `maxJobs`, so it can always be woken.
-- **Messages wake it.** Its session stays open. When a player asks, finishes or breaks, a check ends, or the owner
-  writes, the server sends it a message. A player's words are quoted line by line, so they can't pass for the owner's.
-  Messages wait in the goal's queue while the manager is down.
-- **The server decides, not the prompt.** Every tool call is a POST to `/api/mcp/<manager id>/team/<tool>` with the
-  manager's own secret. It is refused when: the job isn't in an approved lineup; the item is a permission; the job
-  belongs to someone else; the job's check hasn't passed (Safe); the job was sent back three times; or the lineup has
-  more than 12 jobs. The owner approves a numbered version, so a lineup that changed meanwhile isn't approved unseen.
-- **One editing job per folder.** A job holds its folder, and everything above and below it, until it is safe or pulled.
-  This also applies to jobs you start by hand. Research and review jobs may share a folder: they get no edit tools, and
-  the shell guard blocks the usual file-changing commands (best effort). An assigned job that is blocked starts by itself when it can.
-- **Checks** run the approved command through the shell in the job's folder, only while its player is finished, for at
-  most 10 minutes. A program that a check leaves running in the background is killed on macOS and Linux, but not on
-  Windows. They get none of the app's secrets. If the player goes back to work, the result is dropped.
-- **Stop everyone** kills the manager, its players and its checks. Players that were working go to the trainer's room;
-  finished ones keep their result. After a server restart the goal shows as broken down until you resume it.
+A Free task job holds its folder, and everything above and below it, until it is safe or pulled. Research and review jobs may
+share a folder: they get no edit tools, and the shell guard blocks the usual file-changing commands (best effort).
 
 ## Manager mode: one job
 

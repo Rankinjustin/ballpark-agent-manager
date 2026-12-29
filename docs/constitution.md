@@ -1,14 +1,14 @@
 # Constitution
 
-Status: Approved (2026-12-22)
+Status: Approved (2026-12-22), changed with spec 02 (2026-12-29)
 
 The rules every spec, plan and change in this project must follow. If a feature needs to break one, change this page
 first, on purpose, with the owner's approval.
 
 ## What this is
 
-A ballpark where one head agent (the **manager**) runs a team of coding agents (the **players**) for one person (the
-**owner**). It works for any project on the owner's computer.
+A ballpark where one person (the **owner**) runs a team of coding agents (the **players**). Players report back to the owner
+through the **manager**, a figure on the field. It works for any project on the owner's computer.
 
 ## Principles
 
@@ -17,8 +17,8 @@ A ballpark where one head agent (the **manager**) runs a team of coding agents (
 2. **The field tells the truth.** What a player is doing on the field is what its agent is really doing: practicing
    means working, batting practice or the bullpen means testing, the dugout means waiting or done, the trainer's room
    means it broke. The field never shows progress that isn't happening.
-3. **The owner is in charge.** The owner approves the lineup before work starts, decides permissions, and accepts the
-   final result. The owner can talk to anyone, change the lineup, or stop everything at any moment.
+3. **The owner is in charge.** The owner starts jobs, decides permissions and accepts results. The owner can talk to anyone
+   or stop everything at any moment.
 4. **The server enforces limits, not the prompt.** Anything an agent must not do is refused by the server or by
    Claude Code's permission rules. Asking an agent nicely is never the only protection.
 5. **Reports are honest.** Every report says what was checked, by whom, and what was not. "Done" is never claimed for
@@ -26,7 +26,7 @@ A ballpark where one head agent (the **manager**) runs a team of coding agents (
 6. **Nothing leaves the computer on its own.** No push, merge, pull request or tracker update from the app. The server
    listens only on `127.0.0.1`.
 7. **Agents don't collide.** Two players never edit the same folder, or one inside the other, at the same time.
-8. **Nothing is lost.** Goals, lineups, jobs and open questions survive a restart. A dead agent is shown and can be
+8. **Nothing is lost.** Jobs, cards and waiting messages survive a restart. A dead agent is shown and can be
    resumed.
 9. **No project is special.** Project rules come from that project's own files and the git-ignored local config. The
    app and this public repo contain no client names, private paths or real ticket numbers.

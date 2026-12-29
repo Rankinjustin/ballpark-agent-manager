@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, posix, resolve, win32 } from 'node:path';
 import type { Play } from '@bb/shared';
-import { MANAGER_PROMPT, playPrompt } from './plays';
+import { playPrompt } from './plays';
 
 /**
  * Machine-local settings from `ballpark.local.json` (see `server/src/config.ts`). All lists default to empty, so a
@@ -20,8 +20,6 @@ export interface LocalConfig {
   roster?: 'brewers2026' | 'fictional';
   /** Server port, default 4410 (env BALLPARK_PORT wins). The hook script also reads BALLPARK_URL. */
   port?: number;
-  /** Model of the manager agent, default `sonnet`. */
-  managerModel?: string;
   /** Most manager jobs working at once, default 6 (env BALLPARK_MAX_JOBS wins). */
   maxJobs?: number;
 }
@@ -38,9 +36,6 @@ export const HARD_DENY = [
 
 /** The player's own ballpark tools: without this, `default` mode asks permission to ask a question. */
 const PLAYER_TOOLS = ['ask_manager', 'submit_plan', 'report_step'].map((t) => `mcp__ballpark__${t}`);
-
-/** The only built-in tools the manager agent gets: it reads, players do the work. */
-export const MANAGER_TOOLS = ['Read', 'Grep', 'Glob'];
 
 /** The shell-command guard (repo `hooks/readonly-guard.mjs`): full for read-only jobs, `--git-only` for the rest. */
 export const READONLY_GUARD = resolve(import.meta.dirname, '../../../hooks/readonly-guard.mjs');
@@ -155,8 +150,6 @@ export function jobSettings(cwd: string, dataDir?: string, config: LocalConfig =
 
 /** The job record kept on disk so a job can be resumed after a server restart. */
 export interface JobRecord { id: string; playerId: string; play: Play; task: string; cwd: string; sessionId?: string;
-  /** `manager`: the head agent of a goal. It has no player, its own tools, and doesn't count toward `maxJobs`. */
-  role?: 'manager';
   /** The job's own MCP secret (env BALLPARK_JOB_SECRET); kept on disk so a resume reuses it. Never in state. */
   secret?: string;
   /** Pid of the job's claude process while it runs unsettled; used to clean up orphans after a restart. */
@@ -176,20 +169,15 @@ export function jobPaths(dataDir: string, id: string): JobPaths {
 
 /** The ballpark MCP server built by the `mcp` workspace (Task 4). */
 export const DEFAULT_MCP_SCRIPT = resolve(import.meta.dirname, '../../../mcp/dist/index.js');
-const MANAGER_MCP_SCRIPT = resolve(import.meta.dirname, '../../../mcp/dist/manager.js');
 
 /** Writes mcp.json, settings.json, play.md and job.json for a job; returns their paths. */
 export function writeJobFiles(dataDir: string, rec: JobRecord, mcpScript = DEFAULT_MCP_SCRIPT,
   config: LocalConfig = DEFAULT_CONFIG, baseUrl?: string): JobPaths {
   const p = jobPaths(dataDir, rec.id);
   mkdirSync(p.dir, { recursive: true });
-  const boss = rec.role === 'manager';
-  writeFileSync(p.mcp, JSON.stringify({ mcpServers: boss ? { manager: { command: 'node', args: [MANAGER_MCP_SCRIPT] } }
-    : { ballpark: { command: 'node', args: [mcpScript] } } }, null, 2));
-  const settings = jobSettings(rec.cwd, dataDir, config, baseUrl, rec.play);
-  if (boss) settings.permissions.allow = ['mcp__manager', ...MANAGER_TOOLS];
-  writeFileSync(p.settings, JSON.stringify(settings, null, 2));
-  writeFileSync(p.play, boss ? MANAGER_PROMPT : playPrompt(rec.play, rec.task));
+  writeFileSync(p.mcp, JSON.stringify({ mcpServers: { ballpark: { command: 'node', args: [mcpScript] } } }, null, 2));
+  writeFileSync(p.settings, JSON.stringify(jobSettings(rec.cwd, dataDir, config, baseUrl, rec.play), null, 2));
+  writeFileSync(p.play, playPrompt(rec.play, rec.task));
   saveJobRecord(dataDir, rec);
   return p;
 }

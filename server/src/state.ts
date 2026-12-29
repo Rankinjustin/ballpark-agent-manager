@@ -340,7 +340,6 @@ export function applyJobEvent(s: BallparkState, ev: JobEvent, now: number): Ball
       return setJob(s, ev.id, { dugout, phase }, now);
     }
     case 'finished': return setJob(s, ev.id, { result: ev.result, phase: 'umpire' }, now);
-    case 'said': return s; // manager agent only; handled by the team
     case 'working': return setJob(s, ev.id, { phase: 'running' }, now);
     case 'died': return setJob(s, ev.id, { error: ev.error, phase: 'trainer' }, now);
     case 'safe': return setJob(s, ev.id, { phase: 'safe' }, now);
@@ -350,13 +349,6 @@ export function applyJobEvent(s: BallparkState, ev: JobEvent, now: number): Ball
     case 'resumed': {
       const { error: _e, ...rest } = cur;
       return setJob({ ...s, jobs: s.jobs.map((j) => (j.id === ev.id ? rest : j)) }, ev.id, { phase: 'running' }, now);
-    }
-    // Plan 3 Task C adds the player's testing status for test turns.
-    case 'ticket': return setJob(s, ev.id, { ticket: ev.ticket }, now);
-    case 'test': {
-      const tests = cur.tests ?? [];
-      const has = tests.some((t) => t.id === ev.run.id);
-      return setJob(s, ev.id, { tests: has ? tests.map((t) => (t.id === ev.run.id ? ev.run : t)) : [...tests, ev.run] }, now);
     }
   }
 }

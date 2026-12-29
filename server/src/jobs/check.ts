@@ -1,7 +1,7 @@
-// Runs a job's owner-approved check command and keeps the end of its output.
+// Runs a project's check command and keeps the end of its output.
 import { spawn } from 'node:child_process';
 import { redact } from '@bb/shared';
-import { childEnv, killPid } from '../jobs/manager';
+import { childEnv, killPid } from './manager';
 
 const KEEP = 4000;
 export const CHECK_MS = 10 * 60_000;
@@ -10,7 +10,7 @@ const DRAIN_MS = 1000;
 
 export interface RunningCheck { done: Promise<{ passed: boolean; output: string }>; kill(sync?: boolean): void }
 
-/** The command goes to the shell exactly as approved. It gets no ballpark secrets. */
+/** The command goes to the shell exactly as the owner wrote it. It gets no ballpark secrets. */
 export function runCheck(command: string, cwd: string, timeoutMs = CHECK_MS): RunningCheck {
   const proc = spawn(command, { cwd, env: childEnv(process.env), shell: true, windowsHide: true,
     detached: process.platform !== 'win32', stdio: ['ignore', 'pipe', 'pipe'] });

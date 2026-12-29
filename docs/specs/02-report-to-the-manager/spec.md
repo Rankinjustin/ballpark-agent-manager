@@ -106,6 +106,7 @@ Research, Review and Free task jobs stay.
   back to the owner through the **manager**, a figure on the field."
 - **Principle 3:** "The owner is in charge. The owner starts jobs, decides permissions and accepts results. The owner can talk to
   anyone or stop everything at any moment." Lineup approval goes away.
+- **Principle 8:** "Jobs, cards and waiting messages survive a restart" instead of goals and lineups.
 - **The hook rule in `CLAUDE.md`:** the watching hook still never slows a session. Two new hooks may wait for the owner: one in
   the background after a turn, one beside a permission prompt. The hook also starts sending Claude's final replies to the app.
 

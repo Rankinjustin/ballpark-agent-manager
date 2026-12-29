@@ -1,6 +1,5 @@
 // Pure view logic for manager jobs: which buttons a job's panel shows, dugout counts, helper badges.
-import { forManager } from '@bb/shared';
-import type { Assignment, BallparkState, DugoutItem, Job, LineupJob, TeamGoal } from '@bb/shared';
+import type { Assignment, BallparkState, DugoutItem, Job } from '@bb/shared';
 
 export type JobAction = 'talk' | 'pull' | 'answer' | 'safe' | 'out' | 'resume';
 
@@ -19,57 +18,21 @@ export function jobActions(job: Job): JobAction[] {
   return ACTIONS[job.phase];
 }
 
-/** Dugout items still waiting for an answer, from the manager agent or the owner. Only a job in the dugout phase can be waiting. */
+/** Dugout items still waiting for the owner's answer. Only a job in the dugout phase can be waiting. */
 export function openItems(job: Job): DugoutItem[] {
   return job.phase === 'dugout' ? job.dugout.filter((d) => d.answer === undefined) : [];
 }
 
-type Jobs = Pick<BallparkState, 'jobs' | 'goal'>;
-
-/** The open items of a job that the owner has to answer; the rest are the manager agent's. */
-export function ownerItems(state: Jobs, job: Job): DugoutItem[] {
-  return openItems(job).filter((d) => !forManager(state.goal, job, d));
-}
-
-/** What the manager needs from the owner right now, as his speech bubble; undefined when nothing. */
-export function goalWaits(goal: TeamGoal | undefined): string | undefined {
-  if (!goal) return undefined;
-  if (goal.phase === 'broken') return "I'm hurt, Boss!";
-  if (goal.phase === 'review') return 'All done, Boss!';
-  if (goal.phase !== 'active') return undefined;
-  if (goal.notes.some((n) => n.open)) return 'Question, Boss?';
-  return goal.lineup.some((l) => !l.approved) ? 'Lineup OK?' : undefined;
-}
-
-export function phaseText(goal: TeamGoal): string {
-  switch (goal.phase) {
-    case 'review': return 'Finished: your call';
-    case 'accepted': return 'Goal accepted';
-    case 'broken': return 'The manager broke down';
-    case 'stopped': return 'Stopped';
-    default: return goalWaits(goal) ? 'Waiting for you' : goal.lineup.length ? 'Working' : 'Planning';
-  }
-}
-
-/** Where a lineup job stands, in a few words. */
-export function lineupStatus(l: LineupJob, job: Job | undefined): string {
-  if (!job) return !l.approved ? 'new' : l.assigned ? 'waiting its turn' : 'approved';
-  if (job.phase === 'umpire') return l.lastCheck ? `check ${l.lastCheck.state}` : 'finished, being checked';
-  if (job.phase === 'safe') return l.check ? 'safe, check passed' : 'safe';
-  if (job.phase === 'trainer' && job.error === 'stopped by the owner') return 'stopped';
-  return { starting: 'working', running: 'working', dugout: 'talking', trainer: 'broke down', pulled: 'pulled' }[job.phase];
-}
-
-/** Everything waiting on the owner: dugout items plus the manager's own request. */
-export function openDugoutCount(state: Jobs | null | undefined): number {
-  return (state?.jobs ?? []).reduce((n, j) => n + ownerItems(state!, j).length, goalWaits(state?.goal) ? 1 : 0);
+/** How many dugout items wait on the owner. */
+export function openDugoutCount(state: Pick<BallparkState, 'jobs'> | null | undefined): number {
+  return (state?.jobs ?? []).reduce((n, j) => n + openItems(j).length, 0);
 }
 
 /** The player whose oldest open dugout item has waited longest (where the HUD count flies to). */
-export function firstOpenDugoutPlayer(state: Jobs): string | undefined {
+export function firstOpenDugoutPlayer(state: Pick<BallparkState, 'jobs'>): string | undefined {
   let best: { at: number; playerId: string } | undefined;
   for (const j of state.jobs) {
-    for (const d of ownerItems(state, j)) if (!best || d.createdAt < best.at) best = { at: d.createdAt, playerId: j.playerId };
+    for (const d of openItems(j)) if (!best || d.createdAt < best.at) best = { at: d.createdAt, playerId: j.playerId };
   }
   return best?.playerId;
 }

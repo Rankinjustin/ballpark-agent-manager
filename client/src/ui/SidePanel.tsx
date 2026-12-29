@@ -12,7 +12,7 @@ import { DugoutPanel } from './DugoutPanel';
 import { UmpirePanel } from './UmpirePanel';
 import { useAction } from './useAction';
 
-const PLAY_LABEL: Record<Play, string> = { research: 'Research', review: 'Review', free: 'Free task', ticket: 'Work a ticket' };
+const PLAY_LABEL: Record<Play, string> = { research: 'Research', review: 'Review', free: 'Free task' };
 const FEED_LINES = 50;
 
 /** The live feed (last 50 lines, kept scrolled to the bottom), Talk and Pull, plus the trainer's room. */

@@ -166,22 +166,3 @@ canvas { display: block; }
   padding: 8px 10px; border-radius: 8px; background: rgba(255, 59, 59, 0.12); border: 1px solid #ff3b3b;
   font-family: Consolas, monospace; font-size: 12px;
 }
-
-/* The manager's panel, left of the field under the title. */
-.side-panel.team { left: 14px; right: auto; top: 112px; width: 350px; max-height: calc(100vh - 172px); font-size: 13px; }
-.team > * + * { margin-top: 10px; }
-.tm-open { position: fixed; left: 14px; top: 112px; z-index: 110; }
-.tm-phase { font-size: 16px; font-weight: 800; color: #fff; padding-right: 20px; }
-.tm-job { padding: 6px 10px; border-radius: 8px; border: 1px solid rgba(255, 255, 255, 0.2); }
-.tm-job.new { border-color: var(--gold); background: rgba(255, 197, 47, 0.08); }
-.tm-job > * + * { margin-top: 5px; }
-.team .sp-cwd, .team .dg-text, .team .ump-report { overflow-wrap: anywhere; word-break: normal; }
-.tm-job summary { cursor: pointer; display: flex; justify-content: space-between; gap: 8px; }
-.tm-job summary span { opacity: 0.8; white-space: nowrap; }
-.tm-job code { font-family: Consolas, monospace; word-break: break-all; color: var(--gold); }
-.tm-job pre { white-space: pre-wrap; }
-.tm-warn { color: #ffb020; }
-.tm-chat { max-height: 220px; overflow: auto; margin-top: 6px; padding: 6px 8px; border-radius: 6px; background: rgba(0, 0, 0, 0.3); }
-.tm-note { white-space: pre-wrap; word-break: break-word; padding: 3px 0; }
-.tm-note b { color: var(--gold); }
-.tm-note.owner b { color: #9cc3ff; }

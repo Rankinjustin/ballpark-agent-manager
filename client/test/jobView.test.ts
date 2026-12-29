@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Assignment, BallparkState, DugoutItem, Job, RosterEntry, TeamGoal } from '@bb/shared';
-import { firstOpenDugoutPlayer, goalWaits, helperBadge, jobActions, jobForPlayer, openDugoutCount, openItems, ownerItems,
-  startErrorText, tipPosition }
+import type { Assignment, BallparkState, DugoutItem, Job, RosterEntry } from '@bb/shared';
+import { firstOpenDugoutPlayer, helperBadge, jobActions, jobForPlayer, openDugoutCount, openItems, startErrorText, tipPosition }
   from '../src/ui/jobView';
 
 const roster = [
@@ -57,20 +56,6 @@ describe('dugout helpers', () => {
     ] };
     expect(firstOpenDugoutPlayer(state)).toBe('b');
     expect(firstOpenDugoutPlayer({ ...state, jobs: [] })).toBeUndefined();
-  });
-
-  it('a goal\'s questions are the manager\'s, permissions the owner\'s, and all are the owner\'s once the manager is down', () => {
-    const goal = { id: 'g', phase: 'active', notes: [], lineup: [] } as unknown as TeamGoal;
-    const perm: DugoutItem = { ...item('p'), kind: 'permission' };
-    const j = job('dugout', { goal: 'g', dugout: [item('q'), perm] });
-    const state = (over: Partial<TeamGoal> = {}): BallparkState =>
-      ({ roster, assignments: [], unassigned: [], jobs: [j], goal: { ...goal, ...over } });
-    expect(ownerItems(state(), j)).toEqual([perm]);
-    expect(openDugoutCount(state())).toBe(1);
-    expect(ownerItems(state({ phase: 'broken' }), j)).toHaveLength(2);
-    expect(openDugoutCount(state({ phase: 'broken' }))).toBe(3);
-    expect(goalWaits(goal)).toBeUndefined();
-    expect(goalWaits({ ...goal, notes: [{ id: 'n', from: 'manager', text: '?', at: 0, open: true }] })).toBe('Question, Boss?');
   });
 
   it('jobForPlayer finds the manager job behind a player', () => {

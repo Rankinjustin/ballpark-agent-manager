@@ -6,7 +6,7 @@ import readline from 'node:readline';
 import { redact } from '@bb/shared';
 import type { Job, JobEvent, Play } from '@bb/shared';
 import { parseStreamLine, feedLine } from './streamParse';
-import { MANAGER_TOOLS, jobPaths, listJobRecords, loadJobRecord, saveJobRecord, underAny, writeJobFiles,
+import { jobPaths, listJobRecords, loadJobRecord, saveJobRecord, underAny, writeJobFiles,
   type JobRecord, type LocalConfig } from './jobFiles';
 
 export { parseStreamLine } from './streamParse';
@@ -213,28 +213,19 @@ export class JobManager {
     this.watchdog.unref();
   }
 
-  start(req: { playerId: string; play: Play; task: string; cwd: string; goal?: string }): Job {
+  start(req: { playerId: string; play: Play; task: string; cwd: string }): Job {
     this.checkLimit();
     const id = randomBytes(6).toString('hex');
     const base = { id, playerId: req.playerId, play: req.play, task: req.task, cwd: req.cwd };
     const rec: JobRecord = { ...base, secret: newSecret() };
     const now = Date.now();
-    const job: Job = { ...base, ...(req.goal ? { goal: req.goal } : {}), phase: 'starting', dugout: [], feed: [], startedAt: now, updatedAt: now };
+    const job: Job = { ...base, phase: 'starting', dugout: [], feed: [], startedAt: now, updatedAt: now };
     writeJobFiles(this.o.dataDir, rec, this.o.mcpScript, this.o.config, this.o.baseUrl);
     const entry: Entry = { rec, turnDone: false };
     this.jobs.set(id, entry);
     this.o.emit({ type: 'created', job });
     this.spawnRun(entry, req.task);
     return job;
-  }
-
-  /** Starts a goal's manager agent under an id the caller made (its events can arrive before this returns). */
-  startManager(id: string, cwd: string, firstMessage: string): void {
-    const rec: JobRecord = { id, playerId: '', play: 'research', task: '', cwd, role: 'manager', secret: newSecret() };
-    writeJobFiles(this.o.dataDir, rec, this.o.mcpScript, this.o.config, this.o.baseUrl);
-    const entry: Entry = { rec, turnDone: false };
-    this.jobs.set(id, entry);
-    this.spawnRun(entry, firstMessage);
   }
 
   /** True while the job's process can take a message. */
@@ -255,7 +246,7 @@ export class JobManager {
 
   talk(id: string, text: string): void {
     const e = this.live(id);
-    if (e.turnDone) this.checkLimit(e);
+    if (e.turnDone) this.checkLimit();
     this.turnStarted(e);
     e.run!.proc.stdin!.write(userMessage(text));
   }
@@ -276,7 +267,7 @@ export class JobManager {
     const e = this.entry(id);
     if (!e.rec.sessionId) throw new Error('job has no session to resume');
     if (e.run && !e.run.settled && alive(e.run.proc)) throw new Error('job is still running');
-    this.checkLimit(e);
+    this.checkLimit();
     if (e.run) this.settle(e, e.run, true);
     e.rec.secret ??= newSecret();
     writeJobFiles(this.o.dataDir, e.rec, this.o.mcpScript, this.o.config, this.o.baseUrl);
@@ -288,7 +279,7 @@ export class JobManager {
     const e = this.live(id);
     if (e.turnDone) this.checkLimit();
     this.o.emit({ type: 'out', id, feedback });
-    this.talk(id, 'The umpire called you out. The manager\'s feedback: ' + feedback);
+    this.talk(id, 'You were sent back to work. Feedback: ' + feedback);
   }
 
   safe(id: string): void {
@@ -382,10 +373,9 @@ export class JobManager {
   }
 
   /** Jobs with a process mid-turn (running or waiting in the dugout); a finished turn awaits the umpire. */
-  private checkLimit(starting?: Entry): void {
-    if (starting?.rec.role === 'manager') return;
+  private checkLimit(): void {
     let n = 0;
-    for (const e of this.jobs.values()) if (e.rec.role !== 'manager' && e.run && !e.run.settled && !e.turnDone) n++;
+    for (const e of this.jobs.values()) if (e.run && !e.run.settled && !e.turnDone) n++;
     if (n >= this.o.maxJobs) throw new LimitError(this.o.maxJobs);
   }
 
@@ -414,11 +404,7 @@ export class JobManager {
     // Jobs in a read-only dir always run in default mode so edits and unknown commands reach the permission tool.
     const mode = underAny(e.rec.cwd, this.o.config?.readOnlyDirs ?? []) ? 'default' : this.mode;
     const args = [...pre, '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose',
-      // Without a prompt tool, Claude Code refuses whatever the manager agent's settings don't allow.
-      ...(e.rec.role === 'manager'
-        ? ['--permission-mode', 'default', '--model', this.o.config?.managerModel ?? 'sonnet',
-          '--tools', MANAGER_TOOLS.join(','), '--strict-mcp-config']
-        : ['--permission-mode', mode, '--permission-prompt-tool', 'mcp__ballpark__permission']),
+      '--permission-mode', mode, '--permission-prompt-tool', 'mcp__ballpark__permission',
       '--mcp-config', p.mcp, '--settings', p.settings, '--append-system-prompt-file', p.play,
       ...(resumeId ? ['--resume', resumeId] : [])];
     const env = { ...childEnv(process.env), BALLPARK_JOB: id, BALLPARK_JOB_SECRET: e.rec.secret ?? '',
@@ -465,7 +451,6 @@ export class JobManager {
         this.o.emit({ type: 'session', id, sessionId: r.sessionId });
       }
       if (r.feed) this.o.emit({ type: 'feed', id, line: r.feed });
-      if (r.said && e.rec.role === 'manager') this.o.emit({ type: 'said', id, text: redact(r.said) });
       if (r.error !== undefined) this.die(e, run, r.error);
       else if (r.result !== undefined) {
         e.turnDone = true;

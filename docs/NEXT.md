@@ -1,6 +1,6 @@
 # Where the project stands, and what's next
 
-Last updated 2026-12-22. Read `CLAUDE.md` first for layout and rules.
+Last updated 2026-12-29. Read `CLAUDE.md` first for layout and rules.
 
 ## Done
 
@@ -15,20 +15,14 @@ Last updated 2026-12-22. Read `CLAUDE.md` first for layout and rules.
 
 The build log with every decision is in `docs/history/progress.md`.
 
-- **The manager** (`docs/specs/01-manager/`): a head agent that turns the owner's goal into a lineup, runs the players,
-  checks their work and reports. What was verified, and what was not, is in `acceptance.md` there.
+- **The AI manager** (`docs/specs/01-manager/`) was built, then taken out again by spec 02.
 
 ## Next
 
-Write the next spec with the owner before any code. Candidates, roughly in order of value:
-
-1. **Working side by side safely:** each job in its own git worktree with one local commit to review. Never a push.
-   Some projects can't use worktrees and need their real checkout. `server/src/ticket/` holds unused groundwork (a git
-   runner and repo config): reuse or delete it there.
-2. **Fuller screens:** a player page with the conversation and changed files, and the projects grouped in one view.
-3. **Always on:** start at login.
-4. **Sessions started in a terminal:** they are watch-only today.
-5. **Other coding agents** besides Claude Code.
+1. **Players report to the manager** (`docs/specs/02-report-to-the-manager/`): approved and being built, one task at a time. See
+   `tasks.md` there.
+2. **GitHub issues** (`docs/specs/03-github-issues/`): on hold until spec 02 is done, then rewritten.
+3. **Other coding agents** besides Claude Code.
 
 ## Known gaps and backlog
 
@@ -36,7 +30,7 @@ Not blocking, roughly in order of value:
 
 1. **macOS/Linux never run for real.** The process-group kill, orphan check (`ps`), hook install paths and permission
    rule forms have unit tests only.
-2. **Goals are only proven small:** two real players at once, a few minutes. Longer goals and bigger teams are untested.
+2. **Jobs are only proven small:** two real players at once, a few minutes. Longer jobs and more players are untested.
 3. **Jobs are not sandboxed** (documented). Shell commands can still write into the app folder; only the Edit tool is
    denied there. A job whose working folder is the app folder can't edit anything, and nothing warns about it.
 4. The data-dir shell deny rule is a prefix, so it also matches sibling folders (`data-old`).

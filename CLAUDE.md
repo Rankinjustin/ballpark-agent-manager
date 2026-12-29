@@ -13,11 +13,9 @@ npm workspaces, TypeScript everywhere, Node >= 22, vitest.
 |---|---|
 | `shared/` | Types (`types.ts`), roster, drills, goal sentences (`goal.ts`), activity text + secret redaction (`activity.ts`), test-command detection |
 | `server/` | HTTP + WebSocket server on 127.0.0.1 (`app.ts`), hook-event reducer (`state.ts`), persistence, token, hook installer, config (`config.ts`) |
-| `server/src/jobs/` | Manager mode: spawns/kills `claude -p` (`manager.ts`), per-job settings and deny rules (`jobFiles.ts`), plays (`plays.ts`), dugout questions/permissions (`dugout.ts`) |
-| `server/src/team/` | The manager agent's goal: `team.ts` (owner actions, manager tools, messages), `rules.ts` (lineup and folder limits), `check.ts` (runs approved check commands) |
-| `server/src/ticket/` | Unwired groundwork for the Work-a-ticket play (Plan 3); see `docs/NEXT.md` |
+| `server/src/jobs/` | Manager mode: spawns/kills `claude -p` (`manager.ts`), per-job settings and deny rules (`jobFiles.ts`), plays (`plays.ts`), dugout questions/permissions (`dugout.ts`), one editing job per folder (`folders.ts`). Not wired up yet: check commands (`check.ts`) and git (`runGit.ts`), for spec 02 task 7 |
 | `client/` | React + React Three Fiber page: `scene/` (stadium, players, drills), `ui/` (panels, job form) |
-| `mcp/` | `index.ts`: the players' MCP server (`ask_manager`, `submit_plan`, `report_step`, `permission`); `manager.ts`: the manager agent's tools |
+| `mcp/` | `index.ts`: the players' MCP server (`ask_manager`, `submit_plan`, `report_step`, `permission`) |
 | `hooks/` | `ballpark-hook.mjs` (installed into the user's Claude Code settings), `readonly-guard.mjs` (job shell guard) |
 | `docs/` | `design.md` (product design), `plan*.md` (finished plans 1, 2, 2b), `history/` (build ledger and task briefs) |
 
@@ -30,8 +28,8 @@ npm workspaces, TypeScript everywhere, Node >= 22, vitest.
 
 ## Who is who
 
-The **owner** is the person. The **manager** is the head agent of a goal. **Players** are worker agents. In older code
-`source: 'manager'` and "manager job" mean any job the app runs, also ones the owner starts by hand.
+The **owner** is the person. **Players** are the agents. The **manager** is only a figure on the field that players report to:
+there is no AI behind him. In code, `source: 'manager'` and "manager job" mean any job the app runs.
 
 ## Rules for working here
 

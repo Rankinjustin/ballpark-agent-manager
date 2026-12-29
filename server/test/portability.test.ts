@@ -28,7 +28,8 @@ describe('ballpark.local.json', () => {
   });
 
   it('roster, port and maxJobs come from the file; env vars win', () => {
-    const c = loadLocalConfig(file({ roster: 'fictional', port: 4420, maxJobs: 3, _comment: 'ignored' }));
+    // managerModel: a setting of an older version.
+    const c = loadLocalConfig(file({ roster: 'fictional', port: 4420, maxJobs: 3, _comment: 'ignored', managerModel: 'opus' }));
     expect(runSettings(c, {})).toEqual({ port: 4420, roster: 'fictional', maxJobs: 3 });
     expect(runSettings(c, { BALLPARK_PORT: '4499', BALLPARK_ROSTER: 'brewers2026', BALLPARK_MAX_JOBS: '2' }))
       .toEqual({ port: 4499, roster: 'brewers2026', maxJobs: 2 });

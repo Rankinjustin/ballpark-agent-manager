@@ -1,5 +1,9 @@
 import { execFile } from 'node:child_process';
-import type { Git } from './types';
+
+export interface GitResult { code: number; stdout: string; stderr: string }
+
+/** Runs git with `args` in `cwd`. Never throws: a non-zero exit is in `code` (-1 when git could not run or timed out). */
+export type Git = (args: string[], cwd: string, opts?: { timeoutMs?: number }) => Promise<GitResult>;
 
 /**
  * The real git runner. Credential prompts are turned off (a headless server can't answer them): HTTPS via

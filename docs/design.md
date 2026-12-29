@@ -1,8 +1,8 @@
 # Brewers Ballpark — Design
 
-Status: the look, watch mode and hand-started jobs below are built. The head agent that runs the team is specified in
-[specs/01-manager](specs/01-manager/spec.md), and the project's rules are in [constitution.md](constitution.md). Where this
-page says you are the manager, that now holds only for jobs you hand out yourself.
+Status: the look, watch mode and hand-started jobs below are built. How players report back is specified in
+[specs/02-report-to-the-manager](specs/02-report-to-the-manager/spec.md), and the project's rules are in
+[constitution.md](constitution.md).
 
 ## 1. What this is and why
 
@@ -142,8 +142,8 @@ official team logos or photos of players. A single setting swaps the roster for 
 
 ## 8. The manager
 
-Built: see [specs/01-manager](specs/01-manager/spec.md). The old "work a ticket" idea is dropped as a feature of its own; a
-ticket is just one way to describe a goal. Worktrees and local commits per job are the next candidate spec.
+A figure that players report to, with no AI behind him: see [specs/02-report-to-the-manager](specs/02-report-to-the-manager/spec.md).
+The AI manager of [specs/01-manager](specs/01-manager/spec.md) was built and then removed.
 
 ## 9. How it's built
 
@@ -169,5 +169,5 @@ ticket is just one way to describe a goal. Worktrees and local commits per job a
 1. Ballpark scene + roster + drills, driven by fake events (so the look can be judged early).
 2. Watch mode (hooks), so real sessions show up.
 3. Manager mode with the Research, Review and Free-task plays.
-4. The manager agent (specs/01-manager).
+4. Players report to the manager (specs/02-report-to-the-manager).
 5. Trainer's room/resume, Talk, Pull, the likeness swap, and polish.

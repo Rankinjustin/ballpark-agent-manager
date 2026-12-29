@@ -4,7 +4,7 @@ Status: Approved (2026-12-29). Follows [plan.md](plan.md). One task at a time, i
 `npm test` and `npm run typecheck` passing and one local commit on a new `rework` branch, in its own folder. Nothing is pushed until
 the owner asks.
 
-- [ ] **1. Take out the AI manager.** Constitution, server, tools and panel. Saved goals and the old setting are ignored.
+- [x] **1. Take out the AI manager.** Constitution, server, tools and panel. Saved goals and the old setting are ignored.
       *Done when:* an old saved state loads, hand-started jobs still work, and a search finds nothing of it. (C14)
 - [ ] **2. Cards for app jobs.** Requests, results, Reply, Dismiss, Call back, waiting for helpers, saving and loading.
       *Done when:* tests cover the round trip, a result held back for a helper, and a restart. (C2, part of C1, C3, C13)

@@ -1,7 +1,6 @@
 #!/usr/bin/env node
 // Ballpark MCP server (stdio). A job's `claude` process starts it from the job's mcp.json; it relays the player's
-// questions, plans, steps and permission prompts to the ballpark server and waits for the answers. Questions and plans go
-// to the manager agent when the job belongs to a goal, else to the owner; permission prompts always go to the owner.
+// questions, plans, steps and permission prompts to the ballpark server and waits for the owner's answers.
 // Stdout carries MCP frames only: every log line goes to stderr.
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
@@ -66,7 +65,7 @@ const jobPath = (rest: string) => `/api/mcp/${encodeURIComponent(JOB)}/${rest}`;
  */
 const isStopped = (e: unknown) => e instanceof Refused && [401, 403, 404, 409].includes(e.status);
 
-/** Puts an item in the dugout and waits (long-poll loop) for the manager's answer; `__stopped__` when the job is gone. */
+/** Puts an item in the dugout and waits (long-poll loop) for the owner's answer; `__stopped__` when the job is gone. */
 async function askAndWait(kind: 'question' | 'plan' | 'permission', text: string): Promise<string> {
   let itemId: string;
   try {
@@ -100,7 +99,7 @@ export function summarize(toolName: string, input: Record<string, unknown>): str
 const server = new McpServer({ name: 'ballpark', version: '0.1.0' });
 
 server.registerTool('ask_manager', {
-  description: 'Ask the manager, who runs the team, a question and wait for the answer. Use this for every question; '
+  description: 'Ask the person you work for a question and wait for the answer. Use this for every question; '
     + 'never ask in plain text.',
   inputSchema: { question: z.string().min(1) },
 }, async ({ question }) => {
@@ -109,8 +108,8 @@ server.registerTool('ask_manager', {
 });
 
 server.registerTool('submit_plan', {
-  description: 'Submit your plan to the manager before changing anything. Returns "approved", '
-    + '"approved with changes: ..." (go ahead and apply them), or what has to change (revise the plan and submit it again).',
+  description: 'Submit your plan for approval before changing anything. Returns "approved", or what has to change '
+    + '(revise the plan and submit it again).',
   inputSchema: { plan: z.string().min(1) },
 }, async ({ plan }) => {
   const a = await askAndWait('plan', plan);

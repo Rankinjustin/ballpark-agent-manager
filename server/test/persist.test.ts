@@ -40,4 +40,17 @@ describe('persist', () => {
     const s = loadState(f, roster);
     expect(s.assignments.map((a) => a.sessionId)).toEqual(['s1']);
   });
+  it('a state saved with a goal and its lineup loads without the goal and keeps its jobs', () => {
+    const f = join(dir(), 'state.json');
+    const job = { id: 'j1', playerId: 'a', play: 'free', task: 't', cwd: '/r', goal: 'g', phase: 'umpire', dugout: [], feed: [],
+      result: 'done', startedAt: 1, updatedAt: 2 };
+    writeFileSync(f, JSON.stringify({ roster, unassigned: [], jobs: [job],
+      assignments: [{ playerId: 'a', source: 'manager', sessionId: 'job:j1', label: 't', status: 'done', lastActivity: '', cwd: '/r',
+        startedAt: 1, updatedAt: 2 }],
+      goal: { id: 'g', managerId: 'm', phase: 'active', text: 'x', cwd: '/r', busy: true, lineup: [{ key: 'k', jobId: 'j1' }], notes: [], queue: [] } }));
+    const s = loadState(f, roster);
+    expect(s).not.toHaveProperty('goal');
+    expect(s.jobs).toMatchObject([{ id: 'j1', phase: 'umpire', result: 'done' }]);
+    expect(s.assignments).toHaveLength(1);
+  });
 });
