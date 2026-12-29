@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { loadRoster } from '../src/roster';
+import { loadRoster, withCallUps } from '../src/roster';
 
 describe('roster', () => {
   for (const kind of ['brewers2026', 'fictional'] as const) {
@@ -14,6 +14,14 @@ describe('roster', () => {
       }
     });
   }
+  it('call-ups fill up the free numbers, with names nobody else has', () => {
+    for (const kind of ['brewers2026', 'fictional'] as const) {
+      const all = withCallUps(loadRoster(kind));
+      expect(all).toHaveLength(100);
+      expect(all.filter((p) => p.callUp)).toHaveLength(79);
+      for (const key of ['id', 'name', 'number'] as const) expect(new Set(all.map((p) => p[key])).size).toBe(100);
+    }
+  });
   it('both rosters have 21 players', () => {
     expect(loadRoster('brewers2026')).toHaveLength(21);
     expect(loadRoster('fictional')).toHaveLength(21);

@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadRoster } from '@bb/shared';
+import { loadRoster, withCallUps } from '@bb/shared';
 import { createServer } from './app';
 import { loadLocalConfig, runSettings } from './config';
 import { loginStart } from './login';
@@ -22,7 +22,7 @@ if (serveClient && !existsSync(resolve(clientDir, 'index.html'))) {
 }
 
 mkdirSync(dirname(stateFile), { recursive: true });
-const srv = await createServer({ stateFile, roster: loadRoster(kind), port, dataDir, config,
+const srv = await createServer({ stateFile, roster: withCallUps(loadRoster(kind)), port, dataDir, config,
   copiesDir: process.env.BALLPARK_COPIES ? resolve(process.env.BALLPARK_COPIES) : undefined, maxJobs,
   login: loginStart(resolve(root, 'server', 'login.js')), quit: () => stop(), ...(serveClient ? { clientDir } : {}) }).catch((e: NodeJS.ErrnoException) => {
   if (e?.code !== 'EADDRINUSE') throw e;

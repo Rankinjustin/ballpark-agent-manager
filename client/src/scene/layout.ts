@@ -302,7 +302,8 @@ export function placements(state: Pick<BallparkState, 'roster' | 'assignments' |
     const a = byPlayer.get(player.id);
     return a?.status === 'testing' && testStation(player) === 'cage' && !carded.has(player.id);
   });
-  return state.roster.map((player) => {
+  // Call-ups are only in the park while they work.
+  return state.roster.filter((p) => !p.callUp || byPlayer.has(p.id)).map((player) => {
     const a = byPlayer.get(player.id);
     const status: PlayerStatus = a?.status ?? 'idle';
     let target: Target = 'dugout';

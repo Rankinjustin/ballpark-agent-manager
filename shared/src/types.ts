@@ -1,6 +1,8 @@
 export type Position = 'P' | 'C' | '1B' | '2B' | '3B' | 'SS' | 'LF' | 'CF' | 'RF' | 'DH';
 export interface RosterEntry { id: string; name: string; number: number; position: Position;
-  bats: 'L' | 'R' | 'S'; throws: 'L' | 'R'; speed: boolean }
+  bats: 'L' | 'R' | 'S'; throws: 'L' | 'R'; speed: boolean;
+  /** Comes in when every regular is taken, and is in the park only while he works. */
+  callUp?: boolean }
 export type PlayerStatus = 'idle' | 'working' | 'waiting' | 'testing' | 'done' | 'error';
 export type Drill = 'longToss' | 'partnerCatch' | 'pitcherStretch' | 'pitcherFielding' | 'shagFlies' | 'bullpen'
   | 'grounders' | 'doublePlay' | 'flyBalls' | 'baserunning' | 'blocking' | 'framing' | 'battingPractice';

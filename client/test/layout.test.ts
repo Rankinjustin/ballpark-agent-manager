@@ -58,6 +58,10 @@ describe('layout', () => {
     const mk = (playerId: string, status: 'idle' | 'working' | 'waiting' | 'testing' | 'done') => ({
       playerId, status, source: 'watch' as const, sessionId: 's-' + playerId, label: '', lastActivity: '', cwd: '',
       startedAt: 0, updatedAt: 0 });
+    const up = (id: string) => ({ ...a!, id, callUp: true });
+    const all = [...roster, up('up1'), up('up2')];
+    // A call-up is there only with something to do.
+    expect(placements({ roster: all, assignments: [mk('up2', 'working')] }).map((x) => x.player.id)).toEqual([...roster.map((p) => p.id), 'up2']);
     const state = { roster, unassigned: [], assignments: [mk(a!.id, 'idle'), mk(b!.id, 'working'),
       mk(c!.id, 'waiting'), mk(d!.id, 'testing'), mk(e!.id, 'done')] };
     const pl = placements(state);

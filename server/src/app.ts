@@ -7,7 +7,7 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import { describeRequest, projectOf } from '@bb/shared';
 import type { BallparkState, DugoutItem, HookEvent, Job, JobCopy, JobEvent, Play, Project, RosterEntry } from '@bb/shared';
 import { Conversations } from './conversations';
-import { applyHookEvent, applyJobEvent, freeSessions, initialState, isPlayerFree, refreshGoals, sweepStale } from './state';
+import { applyHookEvent, applyJobEvent, freePlayers, freeSessions, initialState, isPlayerFree, refreshGoals, sweepStale } from './state';
 import { createGitInfo, type GitInfo } from './gitInfo';
 import { feedLine } from './jobs/streamParse';
 import { DEFAULT_CLAUDE_BIN, DEFAULT_MAX_JOBS, JobManager, LimitError } from './jobs/manager';
@@ -269,7 +269,7 @@ export async function createServer(
   };
 
   const freePlayer = (): string => {
-    const free = state.roster.filter((r) => isPlayerFree(state, r.id));
+    const free = freePlayers(state);
     if (!free.length) throw new HttpError(409, 'every player is busy');
     return free[Math.floor(Math.random() * free.length)]!.id;
   };

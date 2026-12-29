@@ -18,14 +18,21 @@ export interface HookDeps { rng?: () => number; branchOf?: (cwd: string) => stri
 
 const childKey = (sessionId: string, agentId: string) => `${sessionId}#${agentId}`;
 
+/** Players nobody works with; call-ups only when every regular is taken. */
+export function freePlayers(s: BallparkState): RosterEntry[] {
+  const taken = new Set(s.assignments.map((a) => a.playerId));
+  const open = s.roster.filter((r) => !taken.has(r.id));
+  const regulars = open.filter((r) => !r.callUp);
+  return regulars.length ? regulars : open;
+}
+
 /** Seats a session (or subagent child) on a uniformly random free player, or queues it as unassigned. */
 function seat(
   s: BallparkState, key: string, now: number, rng: () => number, make: (playerId: string) => Assignment,
 ): BallparkState {
   if (s.assignments.some((a) => a.sessionId === key)) return s;
   const queued = s.unassigned.some((u) => u.id === key);
-  const taken = new Set(s.assignments.map((a) => a.playerId));
-  const open = s.roster.filter((r) => !taken.has(r.id));
+  const open = freePlayers(s);
   const free = open[Math.min(open.length - 1, Math.floor(rng() * open.length))];
   if (!free) {
     const unassigned = queued
