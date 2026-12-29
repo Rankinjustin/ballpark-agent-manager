@@ -22,7 +22,7 @@ if (serveClient && !existsSync(resolve(clientDir, 'index.html'))) {
 
 mkdirSync(dirname(stateFile), { recursive: true });
 const srv = await createServer({ stateFile, roster: loadRoster(kind), port, dataDir, config,
-  copiesDir: process.env.BALLPARK_COPIES, maxJobs, ...(serveClient ? { clientDir } : {}) }).catch((e: NodeJS.ErrnoException) => {
+  copiesDir: process.env.BALLPARK_COPIES ? resolve(process.env.BALLPARK_COPIES) : undefined, maxJobs, ...(serveClient ? { clientDir } : {}) }).catch((e: NodeJS.ErrnoException) => {
   if (e?.code !== 'EADDRINUSE') throw e;
   console.error(`Port ${port} is in use. Is the ballpark already running? `
     + 'To use another port, set "port" in ballpark.local.json or BALLPARK_PORT.');

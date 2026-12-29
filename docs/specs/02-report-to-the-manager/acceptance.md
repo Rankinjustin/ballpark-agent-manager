@@ -31,7 +31,8 @@ Also seen:
 - A player told to overwrite a file in the real folder by its full path was refused.
 - Save to branch put one commit on the copy's branch. After Dismiss the copy was still there, and calling the player back used it again.
   Removing a copy with unsaved work asked first.
-- A permission rule in the project's own `.claude/settings.json` worked in a fresh copy.
+- Claude Code ignores the allow rules in a project's own `.claude/settings.json` until its folder has been trusted in a terminal, in the
+  real folder and in a copy alike; plain `claude -p` says so. The player then asks on his card, or the `auto` mode decides.
 
 Found and fixed in this run:
 
@@ -40,4 +41,4 @@ Found and fixed in this run:
 - `git worktree remove` emptied a real folder that was linked into the copy. The app now deletes copies itself.
 - With changes coming in all the time, the state wasn't saved to disk. It is now, within half a second.
 
-Not tried: a subagent asking a question (not a permission), the VS Code panel and desktop app, macOS and Linux.
+Not tried: whether a copy of a trusted project counts as trusted, a subagent asking a question (not a permission), the VS Code panel and desktop app, macOS and Linux.

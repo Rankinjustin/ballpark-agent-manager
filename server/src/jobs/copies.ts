@@ -60,7 +60,7 @@ export async function saveCopy(c: JobCopy, message: string): Promise<string | un
 
 /** How many files in the copy are changed and not saved to its branch. */
 export async function unsaved(c: JobCopy): Promise<number> {
-  return (await inCopy(c, 'status', '--porcelain')).split('\n').filter(Boolean).length;
+  return (await inCopy(c, 'status', '--porcelain', '--untracked-files=all')).split('\n').filter(Boolean).length;
 }
 
 /**

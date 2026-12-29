@@ -36,6 +36,7 @@ function repo(): string {
   git(dir, 'config', 'user.name', 'Test');
   git(dir, 'config', 'user.email', 'test@example.com');
   git(dir, 'config', 'core.autocrlf', 'false');
+  git(dir, 'config', 'status.showUntrackedFiles', 'no'); // must not hide unsaved work
   git(dir, 'add', '-A');
   git(dir, 'commit', '-q', '-m', 'first');
   return dir;
@@ -72,7 +73,7 @@ describe('copies', () => {
   it('two editing jobs work side by side, are checked and saved, and the real folder stays as it was', async () => {
     const real = repo();
     writeFileSync(join(real, 'app', 'main.txt'), 'not committed\n');
-    const before = () => [git(real, 'rev-parse', 'HEAD'), git(real, 'status', '--porcelain'), git(real, 'rev-parse', '--abbrev-ref', 'HEAD'), readFileSync(join(real, 'app', 'main.txt'), 'utf8')];
+    const before = () => [git(real, 'rev-parse', 'HEAD'), git(real, 'status', '--porcelain', '-uall'), git(real, 'rev-parse', '--abbrev-ref', 'HEAD'), readFileSync(join(real, 'app', 'main.txt'), 'utf8')];
     const was = before();
     const t = await setup({ config: { protectedDirs: [join(real, 'keep')] } });
     const p = await t.project({ folder: join(real, 'app'), setup: node("require('fs').writeFileSync('setup.txt','x')"), check: node("console.log('checked');process.exit(require('fs').existsSync('bad.txt')?1:0)") });
@@ -132,8 +133,10 @@ describe('copies', () => {
     const id = (await t.start(p)).body.id as string;
     const broken = await t.until(id, (j) => j.phase === 'broken');
     expect(broken.error).toMatch(/setup command failed:\nno database/);
+    // Also after Dismiss: he starts with his task and what the owner adds.
+    await t.post(`/api/jobs/${id}/dismiss`);
     writeFileSync(flag, '');
-    expect((await t.post(`/api/jobs/${id}/resume`)).status).toBe(200);
+    expect((await t.post(`/api/jobs/${id}/reply`, { text: 'now it works' })).status).toBe(200);
     await t.until(id, (j) => j.phase === 'finished');
 
     const once = join(temp(), 'once').replace(/\\/g, '/');
@@ -162,12 +165,20 @@ describe('copies', () => {
     const save = () => t.post(`/api/jobs/${id}/copy/save`);
     expect(await save()).toMatchObject({ status: 409, body: { error: expect.stringMatching(/lint: 2 problems/) } });
     rmSync(join(copy!.root, '.git'));
-    const was = git(outer, 'status', '--porcelain');
+    const was = git(outer, 'status', '--porcelain', '-uall');
     expect(await save()).toMatchObject({ status: 409, body: { error: expect.stringMatching(/no longer a git copy/) } });
     await t.post(`/api/jobs/${id}/dismiss`);
     expect((await t.post(`/api/jobs/${id}/copy/remove`)).status).toBe(409);
-    expect(git(outer, 'status', '--porcelain')).toBe(was);
+    expect(git(outer, 'status', '--porcelain', '-uall')).toBe(was);
     expect(existsSync(join(copy!.root, 'new.txt'))).toBe(true);
+  });
+
+  it('a job in a folder inside the project is checked in the project folder', async () => {
+    const real = repo();
+    const t = await setup();
+    await t.project({ folder: real, check: node('console.log(process.cwd())') });
+    const { body } = await t.post('/api/jobs', { play: 'free', task: 'x', cwd: join(real, 'app') });
+    expect((await t.until(body.id, checked)).check).toEqual({ state: 'passed', output: real });
   });
 
   it('a kill right after the start loses neither the project nor the job', async () => {

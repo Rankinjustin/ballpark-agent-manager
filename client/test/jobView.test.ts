@@ -24,6 +24,8 @@ describe('earlierWork', () => {
     const state = { jobs: [job('resting', { id: '1', sessionId: 's1', updatedAt: 5 }), job('resting', { id: '2', sessionId: 's2', updatedAt: 9 }),
       job('finished', { id: '3', sessionId: 's3' }), job('resting', { id: '4', updatedAt: 9 })],
     terminals: { s1: t({ updatedAt: 6 }), s2: t({ ended: false }), s3: t({}), s4: t({ title: 'fix it', updatedAt: 7 }), s5: t({ title: undefined }) } };
+    const copy = { root: '/c', branch: 'b', repo: '/r' };
+    expect(earlierWork({ jobs: [job('resting', { id: '5', copy }), job('resting', { id: '6' })] }).map((w) => w.key)).toEqual(['job:5']);
     expect(earlierWork(state)).toEqual([{ key: 's4', title: 'fix it', folder: 'app', at: 7 }, { key: 'job:1', title: 't', folder: 'x', at: 5 }]);
   });
   it('groups work by project: a copy by its project, a folder by the closest project around it', () => {

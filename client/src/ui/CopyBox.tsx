@@ -41,7 +41,7 @@ export function CopyBox({ job }: { job: Job }) {
       {copy && atWork && !job.sessionId && job.step && <div className="card-note">{job.step}…</div>}
       {copy && !atWork && (
         <div className="jp-row">
-          <button className="jp-btn" disabled={busy || !!saved} onClick={() => void save()}>Save to branch</button>
+          <button className="jp-btn" disabled={busy} onClick={() => void save()}>Save to branch</button>
           {job.phase === 'resting' && <button className="jp-btn danger" disabled={busy} onClick={() => void remove()}>Remove his copy</button>}
         </div>
       )}

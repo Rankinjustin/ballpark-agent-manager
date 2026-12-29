@@ -112,8 +112,8 @@ A job in its own copy holds only the copy, so it never blocks another one.
 ### Projects and copies
 
 Projects are in `state.json` (`POST /api/projects`, `POST /api/projects/<id>/remove`). A job or session belongs to the project it was
-started for, else to the closest project around its folder. When a Free task finishes, the project's check runs in the job's folder
-(10 minutes at most) and its result goes on the card; a reply, Dismiss or closing the app stops it.
+started for, else to the closest project around its folder. When a Free task finishes, the project's check runs in the project's folder,
+or in the copy (10 minutes at most), and its result goes on the card; a reply, Dismiss or closing the app stops it.
 
 A job with a copy goes out first; then the server runs `git worktree add` from the last commit, runs the setup command, and starts
 Claude Code. The copy is of the whole repository, also when the project is a folder inside it. If making the copy or the setup fails or

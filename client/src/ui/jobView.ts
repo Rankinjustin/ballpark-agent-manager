@@ -9,7 +9,8 @@ export function earlierWork(s: Pick<BallparkState, 'jobs' | 'terminals' | 'proje
   const open = new Set(terminals.filter(([, t]) => !t.ended).map(([sid]) => sid));
   const jobs = new Set(s.jobs.map((j) => j.sessionId));
   return [
-    ...s.jobs.filter((j) => j.phase === 'resting' && j.sessionId && !open.has(j.sessionId))
+    // Without a session he never got to work, but his copy can still be there.
+    ...s.jobs.filter((j) => j.phase === 'resting' && (j.sessionId ? !open.has(j.sessionId) : j.copy))
       .map((j) => ({ key: 'job:' + j.id, title: j.task, folder: folderName(j.cwd), at: j.updatedAt, project: projectOf(s.projects, j) })),
     ...terminals.filter(([sid, t]) => t.ended && t.title && t.cwd && !jobs.has(sid))
       .map(([sid, t]) => ({ key: sid, title: t.title!, folder: folderName(t.cwd!), at: t.updatedAt, project: projectOf(s.projects, t) })),

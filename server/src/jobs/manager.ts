@@ -261,7 +261,7 @@ export class JobManager {
       if (!over()) return;
       e.rec.ready = true;
       this.spawnRun(e, message);
-    }, (err: Error) => { if (over()) this.o.emit({ type: 'died', id: e.rec.id, error: redact(err.message) }); });
+    }).catch((err: Error) => { if (over()) this.o.emit({ type: 'died', id: e.rec.id, error: redact(err.message) }); });
   }
 
   private async prepare({ id, copy, cwd, setup }: JobRecord, prep: NonNullable<Entry['prep']>): Promise<void> {

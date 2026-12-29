@@ -158,6 +158,9 @@ in `ballpark-copies` in your home folder (`BALLPARK_COPIES` picks another place)
 - While a job works in a copy, its edit tools can't change the real folder, and your read-only and protected folders are protected
   in the copy too. Like the other blocks this is not a sandbox: a shell command can still reach the real folder.
 
+Claude Code uses the allow rules in a project's own `.claude/settings.json` only after you have opened that folder in a terminal once and
+trusted it. Until then players may ask you more often.
+
 The check and setup commands run as you. The check runs code a player has just changed.
 
 ## Moving a session between a terminal and the ballpark

@@ -204,10 +204,11 @@ export async function createServer(
   /** Runs the project's check after a turn of an editing job. */
   function startCheck(id: string): void {
     const job = state.jobs.find((j) => j.id === id);
-    const command = job?.play === 'free' && projectOf(state.projects, job)?.check;
-    if (!command) return;
+    const project = job?.play === 'free' && projectOf(state.projects, job);
+    if (!project || !project.check) return;
     stopCheck(id);
-    const run = runCheck(command, job.cwd);
+    // Started for a folder inside the project: the check still belongs in the project's own folder.
+    const run = runCheck(project.check, job!.projectId ? job!.cwd : project.folder);
     checks.set(id, run);
     onJobEvent({ type: 'check', id, check: { state: 'running' } });
     void run.done.then(({ passed, output }) => {
