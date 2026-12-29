@@ -50,7 +50,7 @@ without one to let the hook go. If the app isn't there the hook exits at once. I
 ### Events and what they change
 
 A "player" is one assignment: a roster player seated for a session (or for one helper agent inside a session).
-When all 21 are taken, made-up call-ups come in, one for every jersey number that is still free, so up to 100 agents have a
+When the whole roster is taken, made-up call-ups come in, one for every jersey number that is still free, so up to 100 agents have a
 player. A call-up is in the park only while he has a session. Beyond 100 the scoreboard counts them as unassigned.
 
 | Hook event | Effect on the field |

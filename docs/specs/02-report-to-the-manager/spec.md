@@ -175,4 +175,4 @@ or the desktop app, macOS and Linux.
 4. Subagents go to the dugout when done, and come to the manager when they need something.
 5. Terminal sessions are part of this: read, reply and send messages.
 6. This comes before GitHub issues.
-7. Every agent at work has a player, also when all 21 are taken: call-ups come in, up to 100 players in all.
+7. Every agent at work has a player, also when the whole roster is taken: call-ups come in, up to 100 players in all.

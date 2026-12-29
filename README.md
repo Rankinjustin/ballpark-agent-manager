@@ -84,8 +84,8 @@ Step by step:
 2. **The hook script posts that JSON to `http://127.0.0.1:4410/hook`** and exits. It never prints anything, always
    exits successfully, and gives up after half a second, so the app being closed or slow can never slow down or
    break a Claude Code session. The hook is registered as `async`, so Claude Code does not even wait for it.
-3. **The server turns events into players.** A new session gets a free player from the roster (with all 21
-   taken, a made-up call-up comes in, up to 100 players in all); a prompt or tool
+3. **The server turns events into players.** A new session gets a free player from the roster (with all of
+   them taken, a made-up call-up comes in, up to 100 players in all); a prompt or tool
    call makes him *working*; a test command (npm test, pytest, go test, ...) makes him *testing*; a notification
    ("Claude needs your permission") makes him *waiting*; the end of a turn makes him *done*; a closed session frees
    the player. A helper agent becomes its own player, linked to its parent. The server also writes a one-line
@@ -264,7 +264,7 @@ deselect.
 
 ## Credits
 
-Roster source: MLB.com Milwaukee Brewers active roster, fetched 2026-11-02 (see `_source` in
+Roster source: MLB's Milwaukee Brewers 40-man roster, fetched 2026-12-29 (see `_source` in
 `shared/data/roster.brewers2026.json`). The app uses no team logos or photos. Use `"roster": "fictional"` for made-up
 names. This is an unofficial fan project, not affiliated with or endorsed by Major League Baseball or the Milwaukee
 Brewers.

@@ -26,7 +26,6 @@ describe('fair picks', () => {
   });
   it('real roster, seeded rng, 200 empty-field seatings: pitcher share is 0.35-0.60', () => {
     const real = loadRoster('brewers2026');
-    expect(real).toHaveLength(21);
     let seed = 12345;
     const rng = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; };
     let pitchers = 0;

@@ -16,18 +16,11 @@ describe('roster', () => {
   }
   it('call-ups fill up the free numbers, with names nobody else has', () => {
     for (const kind of ['brewers2026', 'fictional'] as const) {
-      const all = withCallUps(loadRoster(kind));
+      const regulars = loadRoster(kind), all = withCallUps(regulars);
       expect(all).toHaveLength(100);
-      expect(all.filter((p) => p.callUp)).toHaveLength(79);
+      expect(all.filter((p) => !p.callUp)).toEqual(regulars);
       for (const key of ['id', 'name', 'number'] as const) expect(new Set(all.map((p) => p[key])).size).toBe(100);
     }
-  });
-  it('both rosters have 21 players', () => {
-    expect(loadRoster('brewers2026')).toHaveLength(21);
-    expect(loadRoster('fictional')).toHaveLength(21);
-  });
-  it('Senzatela is gone from the real roster', () => {
-    expect(loadRoster('brewers2026').some(p => /senzatela/i.test(p.name))).toBe(false);
   });
   it('fictional shares no name with the real roster', () => {
     const real = new Set(loadRoster('brewers2026').map(p => p.name));
