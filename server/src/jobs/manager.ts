@@ -221,10 +221,12 @@ export class JobManager {
     this.watchdog.unref();
   }
 
-  start(req: { playerId: string; play: Play; task: string; cwd: string; noPlan?: boolean }): Job {
+  /** `sessionId`: a Claude session that goes on as this job. */
+  start(req: { playerId: string; play: Play; task: string; cwd: string; noPlan?: boolean; sessionId?: string }): Job {
     this.checkLimit();
     const id = randomBytes(6).toString('hex');
-    const base = { id, playerId: req.playerId, play: req.play, task: req.task, cwd: req.cwd };
+    const base = { id, playerId: req.playerId, play: req.play, task: req.task, cwd: req.cwd,
+      ...(req.sessionId ? { sessionId: req.sessionId } : {}) };
     const rec: JobRecord = { ...base, secret: newSecret(), ...(req.noPlan ? { noPlan: true } : {}) };
     const now = Date.now();
     const job: Job = { ...base, phase: 'working', dugout: [], feed: [], startedAt: now, updatedAt: now };
@@ -232,7 +234,7 @@ export class JobManager {
     const entry: Entry = { rec, turnDone: false };
     this.jobs.set(id, entry);
     this.o.emit({ type: 'created', job });
-    this.spawnRun(entry, req.task);
+    this.spawnRun(entry, req.task, req.sessionId);
     return job;
   }
 

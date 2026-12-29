@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cards, type Assignment, type BallparkState, type Job, type RosterEntry, type Terminal } from '@bb/shared';
-import { cardHead, deliveryNote, helperBadge, jobForPlayer, startErrorText, tipPosition } from '../src/ui/jobView';
+import { cardHead, deliveryNote, earlierWork, helperBadge, startErrorText, tipPosition } from '../src/ui/jobView';
 
 const roster = [
   { id: 'a', name: 'Willy Adames', number: 27, position: 'SS' },
@@ -18,14 +18,13 @@ function asg(playerId: string, over: Partial<Assignment> = {}): Assignment {
     cwd: '', startedAt: 0, updatedAt: 0, ...over };
 }
 
-describe('job panel', () => {
-  it('jobForPlayer finds the manager job behind a player', () => {
-    const j = job('working', { id: 'j9', playerId: 'b' });
-    const state: BallparkState = { roster, unassigned: [], jobs: [j],
-      assignments: [asg('a'), asg('b', { source: 'manager', sessionId: 'job:j9' })] };
-    expect(jobForPlayer(state, 'b')).toBe(j);
-    expect(jobForPlayer(state, 'a')).toBeUndefined();
-    expect(jobForPlayer(state, 'c')).toBeUndefined();
+describe('earlierWork', () => {
+  it('lists what can go on once each, and nothing that is open in a terminal', () => {
+    const t = (over: Partial<Terminal>): Terminal => ({ asks: [], queue: [], wakes: 0, updatedAt: 0, title: 'x', cwd: '/w/app', ended: true, ...over });
+    const state = { jobs: [job('resting', { id: '1', sessionId: 's1', updatedAt: 5 }), job('resting', { id: '2', sessionId: 's2', updatedAt: 9 }),
+      job('finished', { id: '3', sessionId: 's3' }), job('resting', { id: '4', updatedAt: 9 })],
+    terminals: { s1: t({ updatedAt: 6 }), s2: t({ ended: false }), s3: t({}), s4: t({ title: 'fix it', updatedAt: 7 }), s5: t({ title: undefined }) } };
+    expect(earlierWork(state)).toEqual([{ key: 's4', title: 'fix it', folder: 'app', at: 7 }, { key: 'job:1', title: 't', folder: 'x', at: 5 }]);
   });
 });
 

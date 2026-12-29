@@ -107,8 +107,8 @@ The full table of events and what each one changes is in [docs/how-it-works.md](
   password, well-known provider key shapes) are masked before anything is stored or shown. This is pattern matching,
   so an unusual secret can slip through.
 - **Kept:** the field state is saved to `data/state.json` in this folder, so the field survives a restart. Sessions
-  silent for 30 minutes leave the field. The prompts and replies of terminal sessions are in `data/conversations/` and are
-  deleted after 30 days. The content of a permission prompt is not saved once it is answered.
+  silent for 30 minutes leave the field. What you and Claude said in terminal sessions and jobs, and the names of the files edited, are in
+  `data/conversations/` and are deleted after 30 days. The content of a permission prompt is not saved once it is answered.
 - **Nothing leaves your machine.** The server only listens on `127.0.0.1`, refuses requests from other web sites,
   and needs a fresh random token (made on every start) for the live state and for anything that changes something.
 
@@ -139,6 +139,15 @@ session. Details: [docs/how-it-works.md](docs/how-it-works.md#manager-mode).
 > determined command can get around them. Don't run manager-mode jobs on untrusted repos (or with untrusted task
 > text) in the default `auto` permission mode. Any program running as you can also read `data/token` and drive the
 > app, just as it could read your other files.
+
+## Moving a session between a terminal and the ballpark
+
+- **Terminal to ballpark:** close the session in its terminal, then pick it under **New job → Continue earlier work**. A player
+  goes on with everything the session knows.
+- **Ballpark to terminal:** open the player and choose **Continue in a terminal instead**. The page shows the two lines to run. The
+  ballpark's blocks (commit, push and so on) don't apply there.
+
+A session runs in one place at a time: the ballpark asks Claude Code which sessions are open and refuses one that still is.
 
 ## Your own settings: `ballpark.local.json`
 

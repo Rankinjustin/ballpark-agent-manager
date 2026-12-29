@@ -2,9 +2,24 @@
 import { useState } from 'react';
 import type { Play } from '@bb/shared';
 import { apiPost, useBallpark } from '../store';
-import { startErrorText } from './jobView';
+import { earlierWork, startErrorText } from './jobView';
 
 const PLAYS: [Play, string][] = [['research', 'Research'], ['review', 'Review'], ['free', 'Free task']];
+
+export function EarlierWork() {
+  const state = useBallpark((s) => s.state);
+  const select = useBallpark((s) => s.select);
+  const list = state ? earlierWork(state) : [];
+  if (!list.length) return null;
+  return (
+    <section className="earlier" aria-label="Continue earlier work">
+      <div className="jp-title">Continue earlier work</div>
+      {list.map((w) => (
+        <button key={w.key} className="card-who sp-row" onClick={() => select(w.key)}><b>{w.title}</b> {w.folder}</button>
+      ))}
+    </section>
+  );
+}
 
 export function JobForm() {
   const select = useBallpark((s) => s.select);

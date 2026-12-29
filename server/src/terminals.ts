@@ -1,22 +1,19 @@
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync } from 'node:fs';
 import type { ServerResponse } from 'node:http';
-import { join } from 'node:path';
 import { describeRequest, isNotification, MAX_WAKES, redact } from '@bb/shared';
 import type { BallparkState, HookEvent, PlayerStatus, Terminal, TerminalAsk } from '@bb/shared';
+import { KEEP_MS, type Conversations } from './conversations';
 import { cardText, DugoutError } from './jobs/dugout';
 import { childEnv, resolveWindowsCommand, splitCommand } from './jobs/manager';
 import { setTerminal } from './state';
 
 /** Session ids become keys and file names. */
 const SESSION_ID = /^[0-9a-f-]{36}$/i;
-const KEEP_MS = 30 * 24 * 60 * 60 * 1000;
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** How much of a reply is part of the state; the conversation file has all of it. */
 const REPLY_MAX = 600;
 
-export interface Line { at: number; who: 'owner' | 'player'; text: string }
 /** An open session as Claude Code lists it. */
 export interface SessionInfo { sessionId?: string; status?: string }
 
@@ -33,6 +30,7 @@ export function listSessions(claudeBin: string): Promise<SessionInfo[]> {
 
 type Body = Record<string, unknown>;
 const text = (v: unknown): string => (typeof v === 'string' ? v : '');
+const oneLine = (s: string): string => redact(s.replace(/\s+/g, ' ')).trim();
 
 /** The questions of Claude Code's own dialog; undefined for any other tool. */
 function questionsOf(tool: string, input: Body): TerminalAsk['questions'] {
@@ -56,7 +54,7 @@ export class Terminals {
 
   constructor(private o: { state: () => BallparkState; update: (s: BallparkState) => void;
     /** Passes on what a waiting hook says about its session, so its player is on the field with the right status. */
-    event: (ev: HookEvent) => void; save: () => void; dataDir: string; sessions: () => Promise<SessionInfo[]>;
+    event: (ev: HookEvent) => void; save: () => void; talk: Conversations; sessions: () => Promise<SessionInfo[]>;
     /** How long a finished turn waits for its card (default 30 s), and a check of open prompts (default 5 s). */
     cardDelayMs?: number; checkMs?: number }) {
     this.prune();
@@ -93,6 +91,13 @@ export class Terminals {
       if (this.closed || this.turns.get(sid)?.res !== res) return;
       this.turns.delete(sid);
       this.set(sid, { waiting: false });
+      // A window that was just closed says nothing itself.
+      void this.o.sessions().then((open) => {
+        if (this.closed || this.turns.has(sid) || open.some((x) => x.sessionId === sid)) return;
+        const ev: HookEvent = { hook_event_name: 'SessionEnd', session_id: sid };
+        this.o.event(ev);
+        this.onHook(ev);
+      }, () => { /* it leaves the field later */ });
     });
     this.set(sid, { waiting: true, ended: false });
     this.deliver(sid);
@@ -104,7 +109,7 @@ export class Terminals {
     // A message that was handed over started this turn, also when the event that says so got lost.
     const queue = this.received(sid, (m) => !!m.sent);
     const at = Date.now();
-    this.log(sid, 'player', text(b.reply));
+    this.o.talk.add(sid, 'player', text(b.reply));
     // With helpers still at work, Claude goes on by itself when they are done; that turn's reply is the one to show.
     const full = redact(text(b.reply));
     const reply = b.helpers === true ? undefined
@@ -185,7 +190,7 @@ export class Terminals {
   /** Notes the messages that arrived in the conversation; returns the rest of the queue. */
   private received(sid: string, which: (m: Terminal['queue'][number]) => boolean): Terminal['queue'] {
     const queue = this.get(sid)?.queue ?? [];
-    for (const m of queue) if (which(m)) this.log(sid, 'owner', m.text);
+    for (const m of queue) if (which(m)) this.o.talk.add(sid, 'owner', m.text);
     return queue.filter((m) => !which(m));
   }
 
@@ -208,6 +213,8 @@ export class Terminals {
   onHook(ev: HookEvent): void {
     const sid = ev.session_id;
     if (!SESSION_ID.test(sid)) return;
+    // The first folder is the one Claude Code finds the session under, also after a `cd`.
+    if (ev.cwd && !this.get(sid)?.cwd) this.set(sid, { cwd: ev.cwd });
     switch (ev.hook_event_name) {
       case 'SessionStart': this.set(sid, { ended: false }); return;
       case 'SessionEnd':
@@ -223,14 +230,14 @@ export class Terminals {
 
   private onPrompt(sid: string, ev: HookEvent): void {
     const typed = !isNotification(ev.prompt);
-    if (typed) this.log(sid, 'owner', ev.prompt ?? '');
+    if (typed) this.o.talk.add(sid, 'owner', ev.prompt ?? '');
     // Hooks run side by side: this one can come in after the turn it started is already done.
     if (ev.prompt_id && this.turns.get(sid)?.promptId === ev.prompt_id) return;
     this.release(sid);
     this.dropAsks((a) => a.sid === sid && !a.helper && a.promptId !== ev.prompt_id);
     const t = this.get(sid);
     // The owner typed while a message was on its way: Claude ignores what lands in mid-turn, so it goes again after this turn.
-    if (typed) this.set(sid, { waiting: false, ended: false, reply: undefined, wakes: 0, queue: (t?.queue ?? []).map(({ sent: _s, ...m }) => m) });
+    if (typed) this.set(sid, { title: t?.title ?? oneLine(ev.prompt ?? '').slice(0, 80), waiting: false, ended: false, reply: undefined, wakes: 0, queue: (t?.queue ?? []).map(({ sent: _s, ...m }) => m) });
     else this.set(sid, { waiting: false, ended: false, reply: t?.reply?.shown ? t.reply : undefined,
       queue: this.received(sid, (m) => !!ev.wake && m.sent === ev.wake) });
   }
@@ -272,34 +279,21 @@ export class Terminals {
     this.endAsk(askId, { allow: true });
   }
 
-  // ---- conversations
-
-  private file(sid: string): string { return join(this.o.dataDir, 'conversations', sid + '.jsonl'); }
-
-  private log(sid: string, who: Line['who'], raw: string): void {
-    if (!raw.trim()) return;
-    const line: Line = { at: Date.now(), who, text: redact(raw) };
-    try {
-      mkdirSync(join(this.o.dataDir, 'conversations'), { recursive: true });
-      appendFileSync(this.file(sid), JSON.stringify(line) + '\n', { mode: 0o600 });
-    } catch (e) { console.error('conversation not saved', e); }
-  }
-
-  conversation(sid: string): Line[] {
-    if (!SESSION_ID.test(sid) || !existsSync(this.file(sid))) return [];
-    return readFileSync(this.file(sid), 'utf8').split('\n').flatMap((l) => { try { return [JSON.parse(l) as Line]; } catch { return []; } });
-  }
-
   /** Forgets sessions and conversations that were quiet for 30 days. */
   private prune(): void {
+    this.o.talk.prune();
     const old = Date.now() - KEEP_MS;
-    const dir = join(this.o.dataDir, 'conversations');
-    for (const f of existsSync(dir) ? readdirSync(dir) : []) {
-      try { if (statSync(join(dir, f)).mtimeMs < old) rmSync(join(dir, f)); } catch { /* next day */ }
-    }
     const all = Object.entries(this.o.state().terminals ?? {});
     const keep = all.filter(([, t]) => t.waiting || t.updatedAt >= old);
     if (keep.length < all.length) this.o.update({ ...this.o.state(), terminals: Object.fromEntries(keep) });
+  }
+
+  /** The session goes on as a job: nothing of the terminal is left. */
+  forget(sid: string): void {
+    this.dropAsks((a) => a.sid === sid);
+    this.release(sid);
+    const { [sid]: _gone, ...terminals } = this.o.state().terminals ?? {};
+    this.o.update({ ...this.o.state(), terminals });
   }
 
   /** The hooks notice that the connection is gone and come back when the app does. */

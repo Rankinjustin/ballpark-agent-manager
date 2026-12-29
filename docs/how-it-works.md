@@ -90,6 +90,18 @@ A player with a card stands in line in front of the manager instead, or in the t
 on the left and the line are drawn from the same list (`shared/src/cards.ts`), in the same order: requests first, then results,
 oldest first. A session that can't be answered from the page (VS Code panel, desktop app) has no card and waits in the dugout.
 
+### Moving a session
+
+`data/conversations/<session id>.jsonl` belongs to the Claude session, not to the terminal or the job, and Claude Code keeps the id
+when a session is resumed. So a session that moves keeps one conversation.
+
+- `POST /api/jobs` with a `sessionId` starts a Free task that resumes that session, in the folder the terminal was started in. If a job
+  already has that session, that job goes on instead.
+- Before any job is started again, the server runs `claude agents --json`. If the session is in that list, or there is no list, it
+  refuses.
+- A terminal window that is just closed sends nothing. The waiting hook's connection drops, and the same list then shows that the
+  session is gone.
+
 ## One editing job per folder
 
 A Free task job holds its folder, and everything above and below it, until it is dismissed. Research and review jobs may
@@ -182,7 +194,7 @@ share a folder: they get no edit tools, and the shell guard blocks the usual fil
 | Prompts | the text, to pick a purpose | first 80 characters as the label; a purpose (up to 300 characters) kept server-side only | label and goal sentence |
 | Notification text | yes | first 80 characters | "doing now" |
 | File contents, tool output (watch mode) | **no**: the hook drops them before sending | no | no |
-| Terminal sessions: prompts and Claude's final replies | in full | in `data/conversations/`, 30 days; the start of the last reply in the state | card and player page |
+| Terminal sessions and jobs: what was said, and the names of files edited | in full | in `data/conversations/`, 30 days; the start of the last reply in the state | card and player page |
 | Terminal sessions: what a permission prompt asks for, including file contents | yes | only while the prompt is open | card |
 | Manager jobs: task, stream output, questions and answers | yes | task and job state in `data/`, last feed lines | job panel |
 

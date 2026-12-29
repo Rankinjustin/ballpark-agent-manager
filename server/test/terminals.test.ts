@@ -41,10 +41,10 @@ function hook(file: string, env: Record<string, string>, ev: object) {
   return { p, done: new Promise<{ code: number | null; out: string; err: string; ms: number }>((r) => p.on('close', (code) => r({ code, out, err, ms: Date.now() - t }))) };
 }
 
-async function setup(o: { dir?: string; port?: number; cardDelayMs?: number; list?: SessionInfo[] } = {}) {
+async function setup(o: { dir?: string; port?: number; cardDelayMs?: number; list?: SessionInfo[]; sessions?: () => Promise<SessionInfo[]> } = {}) {
   const dir = o.dir ?? mkdtempSync(join(tmpdir(), 'bb term-'));
   const s = await createServer({ stateFile: join(dir, 'state.json'), dataDir: dir, roster: loadRoster('fictional'), port: o.port ?? 0,
-    cardDelayMs: o.cardDelayMs ?? 50, checkMs: 300, sessions: async () => o.list ?? [] });
+    cardDelayMs: o.cardDelayMs ?? 50, checkMs: 300, sessions: o.sessions ?? (async () => o.list ?? []), claudeBin: `node ${resolve(__dirname, 'fixtures/fake-claude.mjs')}` });
   srvs.add(s);
   const env = { BALLPARK_URL: `http://127.0.0.1:${s.port}`, BALLPARK_DATA: dir };
   const call = async (method: string, path: string, body?: object) => {
@@ -360,5 +360,78 @@ describe('the waiting hook stays out of the way', () => {
     const later = sweepStale(await t.state(), Date.now() + 60 * 60 * 1000);
     expect(later.assignments.map((x) => x.sessionId)).toEqual([a.sid]);
     expect(later.terminals![b.sid]!.ended).toBe(true);
+  });
+});
+
+describe('a session moves between a terminal and the app', () => {
+  it('goes on as a job once its terminal is closed, and back, as one conversation', async () => {
+    const list: SessionInfo[] = [];
+    const t = await setup({ list });
+    const cwd = mkdtempSync(join(tmpdir(), 'bb work-'));
+    const a = t.session();
+    const go = (body: object = {}) => t.call('POST', '/api/jobs', { sessionId: a.sid, task: 'now the tests', ...body });
+    expect((await go()).status).toBe(404);
+    await a.watch({ hook_event_name: 'SessionStart', cwd });
+    await a.types('fix the scoreboard');
+    const file = join(cwd, 'src', 'board.ts');
+    for (let i = 0; i < 2; i++) await a.watch({ hook_event_name: 'PostToolUse', tool_name: 'Edit', tool_input: { file_path: file }, cwd: join(cwd, 'src') });
+    const h = await a.ends('Fixed.');
+    list.push({ sessionId: a.sid, status: 'idle' });
+    expect(await go()).toMatchObject({ status: 409, body: { error: expect.stringMatching(/still open in a terminal/) } });
+    // The window is closed without a word: only Claude Code's list says so.
+    list.length = 0;
+    h.p.kill();
+    await until(async () => (await a.term())?.ended);
+    expect((await t.state()).assignments).toEqual([]);
+    const two = await Promise.all([go({ plan: false }), go({ plan: false })]);
+    expect(two.map((r) => r.status).sort()).toEqual([200, 409]);
+    const job = two.find((r) => r.status === 200)!.body as { id: string };
+    const s = await t.state();
+    expect(s.assignments).toMatchObject([{ sessionId: 'job:' + job.id, cwd }]);
+    expect(s.terminals).toEqual({});
+    expect(JSON.parse(readFileSync(join(t.dir, 'jobs', job.id, 'job.json'), 'utf8'))).toMatchObject({ sessionId: a.sid, noPlan: true, cwd });
+    const done = () => until(async () => (await t.state()).jobs[0]!.phase === 'finished');
+    await done();
+    const said = await a.said();
+    expect(said.slice(0, 4)).toEqual([`file: ${file}`, 'owner: fix the scoreboard', 'player: Fixed.', 'owner: now the tests']);
+    expect(said).toHaveLength(5);
+
+    // Back in a terminal: the job can't be called back until that is closed, and stays the same job.
+    await t.call('POST', `/api/jobs/${job.id}/dismiss`);
+    await a.watch({ hook_event_name: 'SessionStart', cwd });
+    await a.types('typed in the terminal');
+    list.push({ sessionId: a.sid, status: 'idle' });
+    const back = () => t.call('POST', `/api/jobs/${job.id}/reply`, { text: 'and the docs' });
+    expect(await back()).toMatchObject({ status: 409 });
+    list.length = 0;
+    expect(await back()).toMatchObject({ status: 200 });
+    expect((await t.state()).assignments).toHaveLength(1);
+    await done();
+    await t.call('POST', `/api/jobs/${job.id}/dismiss`);
+    expect((await go()).body.id).toBe(job.id);
+    expect((await t.state()).jobs).toHaveLength(1);
+  });
+
+  it('keeps a message that never got there, and refuses when Claude Code gives no list', async () => {
+    const t = await setup({ sessions: () => Promise.reject(new Error('no such command')) });
+    const a = t.session();
+    await a.types('long work');
+    await a.message('one more thing');
+    await a.watch({ hook_event_name: 'SessionEnd' });
+    const closed = await until(async () => { const x = await a.term(); return x?.ended && x; });
+    expect(closed).toMatchObject({ title: 'long work', cwd: '/work', queue: [{ text: 'one more thing' }] });
+    expect(await t.call('POST', '/api/jobs', { sessionId: a.sid, task: 'one more thing' })).toMatchObject({ status: 409 });
+    expect((await a.term())!.queue).toHaveLength(1);
+  });
+
+  it('sends the page only the latest finished work, without its details', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'bb term-'));
+    const jobs = Array.from({ length: 60 }, (_, i) => ({ id: 'j' + i, playerId: 'x', play: 'free', task: 't', cwd: '/w', sessionId: 's' + i, phase: 'resting',
+      feed: ['line'], dugout: [], result: 'long', startedAt: 0, updatedAt: i }));
+    writeFileSync(join(dir, 'state.json'), JSON.stringify({ roster: [], assignments: [], unassigned: [], jobs }));
+    const sent = (await (await setup({ dir })).state()).jobs;
+    expect(sent.map((j) => j.id)).toEqual(jobs.slice(10).map((j) => j.id));
+    expect(sent[0]).toMatchObject({ feed: [], task: 't' });
+    expect(sent[0]!.result).toBeUndefined();
   });
 });

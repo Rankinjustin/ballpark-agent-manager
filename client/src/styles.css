@@ -81,7 +81,7 @@ canvas { display: block; }
 .side-panel dd { margin: 0; font-size: 13.5px; word-break: break-word; }
 .side-panel dd i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 6px; }
 .side-panel dd { font-weight: 600; }
-.sp-cwd { font-family: Consolas, monospace; font-size: 12px; opacity: 0.85; }
+.sp-cwd { font-family: Consolas, monospace; font-size: 12px; opacity: 0.85; word-break: break-all; }
 .sp-src {
   font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 4px; text-transform: uppercase;
   background: rgba(255, 255, 255, 0.14);
@@ -182,6 +182,21 @@ canvas { display: block; }
 }
 .jp-feed > div { white-space: pre-wrap; word-break: break-word; border-bottom: 1px solid rgba(255, 255, 255, 0.05); }
 .jp-dim { opacity: 0.6; }
+.talk {
+  margin: 10px 0; max-height: 40vh; overflow: auto; display: flex; flex-direction: column; gap: 6px; padding: 8px;
+  border-radius: 8px; background: rgba(0, 0, 0, 0.3);
+}
+.talk-line { max-width: 90%; box-sizing: border-box; padding: 6px 9px; border-radius: 8px; font-size: 13px; white-space: pre-wrap; word-break: break-word; }
+.talk-line.owner { align-self: flex-end; background: rgba(255, 197, 47, 0.2); }
+.talk-line.player { align-self: flex-start; background: rgba(255, 255, 255, 0.1); }
+.sp-row { font-size: 13px; padding: 3px 0; }
+.sp-row b { font-size: 13px; }
+.sp-row i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+.sp-code { margin: 6px 0; padding: 8px; border-radius: 6px; background: rgba(0, 0, 0, 0.35); font-size: 12px; white-space: pre-wrap; word-break: break-all; user-select: all; }
+.side-panel summary { cursor: pointer; font-size: 13px; font-weight: 700; margin-top: 10px; }
+.side-panel button.card-who { display: block; width: 100%; }
+.earlier { margin-top: 16px; max-height: 40vh; overflow: auto; }
+.earlier b { display: inline-block; max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .dg-kind { font-size: 10.5px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.1em; color: #ffb020; }
 .dg-text {
   font-size: 13px; white-space: pre-wrap; word-break: break-word; max-height: 260px; overflow: auto;

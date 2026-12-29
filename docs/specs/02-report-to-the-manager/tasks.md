@@ -15,7 +15,7 @@ the owner asks.
       *Done when:* C4 to C10 are recorded with real sessions, including a reply after an hour. Problems are fixed here.
 - [x] **5. The left side and the line.** Cards, the job form on the manager, players lining up in front of him, no umpire.
       *Done when:* a job and a terminal session can be run from the page alone. (C1, C11, C15)
-- [ ] **6. Player page.** Conversation, files changed, helpers, message box, messages left, hand-over.
+- [x] **6. Player page.** Conversation, files changed, helpers, message box, messages left, hand-over.
       *Done when:* a session goes terminal to app and back from the page. (C10)
 - [ ] **7. Projects and copies.** Add a project, check and setup commands, own copy, Save to branch, list by project.
       *Done when:* two editing jobs run side by side in one project and the real folder is unchanged. (C12)

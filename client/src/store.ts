@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import type { BallparkState } from '@bb/shared';
 
-/** `selected` while the job form is open, in place of a player's id. */
+/** `selected` is a player's id, the key of a job (`job:<id>`) or session that has no player, or this: the job form. */
 export const NEW_JOB = 'new-job';
 
 export interface BallparkStore {

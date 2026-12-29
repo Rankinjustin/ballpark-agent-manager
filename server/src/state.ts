@@ -57,7 +57,7 @@ function patch(s: BallparkState, sessionId: string, p: Partial<Assignment>): Bal
 }
 
 /** Removes the given sessions and all of their subagent children (assigned or queued). */
-function freeSessions(s: BallparkState, parents: Set<string>): BallparkState {
+export function freeSessions(s: BallparkState, parents: Set<string>): BallparkState {
   const gone = (key: string, parent?: string) =>
     parents.has(key) || (parent !== undefined && parents.has(parent))
     || [...parents].some((p) => key.startsWith(p + '#'));

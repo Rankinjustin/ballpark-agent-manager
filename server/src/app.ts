@@ -3,12 +3,13 @@ import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { describeRequest } from '@bb/shared';
-import type { BallparkState, DugoutItem, HookEvent, JobEvent, Play, RosterEntry } from '@bb/shared';
-import { applyHookEvent, applyJobEvent, initialState, isPlayerFree, refreshGoals, sweepStale } from './state';
+import type { BallparkState, DugoutItem, HookEvent, Job, JobEvent, Play, RosterEntry } from '@bb/shared';
+import { Conversations } from './conversations';
+import { applyHookEvent, applyJobEvent, freeSessions, initialState, isPlayerFree, refreshGoals, sweepStale } from './state';
 import { createGitInfo, type GitInfo } from './gitInfo';
 import { feedLine } from './jobs/streamParse';
 import { DEFAULT_CLAUDE_BIN, DEFAULT_MAX_JOBS, JobManager, LimitError } from './jobs/manager';
-import { DUGOUT_KINDS, Dugout, DugoutError } from './jobs/dugout';
+import { DUGOUT_KINDS, Dugout, DugoutError, STOPPED } from './jobs/dugout';
 import { folderHolder, localFolder } from './jobs/folders';
 import type { LocalConfig } from './jobs/jobFiles';
 import { loadState, saveState } from './persist';
@@ -26,10 +27,22 @@ const DEV_HOSTS = ['localhost:5173', '127.0.0.1:5173'];
 
 class TooLarge extends Error {}
 
-/** What clients may see: the state without the server-side goal bookkeeping (prompt text, descriptions, tool targets) and closed terminals. */
+/** Dismissed jobs and closed terminals the page can bring back. */
+const EARLIER_MAX = 50;
+
+/**
+ * What clients may see: the state without the server-side goal bookkeeping (prompt text, descriptions, tool targets). Of what is
+ * over, only the latest, and only what a list needs: this goes out on every change.
+ */
 function clientState(s: BallparkState, defaultCwd?: string): Omit<BallparkState, 'goalMemo'> {
   const { goalMemo: _memo, ...all } = s;
-  const rest = { ...all, terminals: Object.fromEntries(Object.entries(s.terminals ?? {}).filter(([, t]) => !t.ended)) };
+  const latest = <T extends { updatedAt: number }>(list: T[]) => new Set(list.sort((a, b) => b.updatedAt - a.updatedAt).slice(0, EARLIER_MAX));
+  const resting = latest(s.jobs.filter((j) => j.phase === 'resting'));
+  const terminals = Object.entries(s.terminals ?? {});
+  const closed = latest(terminals.map(([, t]) => t).filter((t) => t.ended));
+  const rest = { ...all,
+    jobs: s.jobs.filter((j) => j.phase !== 'resting' || resting.has(j)).map((j) => (resting.has(j) ? { ...j, feed: [], dugout: [], result: undefined } : j)),
+    terminals: Object.fromEntries(terminals.filter(([, t]) => !t.ended || closed.has(t))) };
   return defaultCwd ? { ...rest, defaultCwd } : rest;
 }
 
@@ -158,7 +171,23 @@ export async function createServer(
   // Every job change: state, then broadcast + save, then the dugout (which may answer items that are still open).
   let jobs: JobManager | undefined;
   const dugout = new Dugout({ state: () => state, emit: (ev) => onJobEvent(ev), waitMs: opts.waitMs });
+  const talk = new Conversations(dataDir);
+  /** Keeps what a job and the owner say to each other; permissions are left out. */
+  function noteTalk(ev: JobEvent): void {
+    if (ev.type === 'created') { talk.add(ev.job.sessionId, 'owner', ev.job.task); return; }
+    const job = state.jobs.find((j) => j.id === ev.id);
+    if (!job) return;
+    if (ev.type === 'session' && !job.sessionId) talk.add(ev.sessionId, 'owner', job.task);
+    if (ev.type === 'finished') talk.add(job.sessionId, 'player', ev.result);
+    if (ev.type === 'answered' && ev.answer !== STOPPED) {
+      const item = job.dugout.find((d) => d.id === ev.itemId);
+      if (!item || item.kind === 'permission') return;
+      talk.add(job.sessionId, 'player', item.text);
+      talk.add(job.sessionId, 'owner', ev.answer);
+    }
+  }
   function onJobEvent(ev: JobEvent): void {
+    noteTalk(ev);
     state = applyJobEvent(state, ev, Date.now());
     changed();
     dugout.onJobEvent(ev);
@@ -169,6 +198,8 @@ export async function createServer(
     changed();
   };
   let terminals: Terminals | undefined;
+  const claudeBin = opts.claudeBin ?? DEFAULT_CLAUDE_BIN;
+  const sessions = opts.sessions ?? (() => listSessions(claudeBin));
   let secret = '';
 
   /** Runs a JobManager call; LimitError and "not running" are 409, an unknown job 404. */
@@ -192,14 +223,60 @@ export async function createServer(
     return free[Math.floor(Math.random() * free.length)]!.id;
   };
 
+  /** A session runs in one place at a time. Claude Code lists what is open, also a session it was opened with by hand. */
+  const mustBeClosed = async (sid: string): Promise<void> => {
+    let open: SessionInfo[];
+    try { open = await sessions(); } catch { throw new HttpError(409, "Claude Code didn't say which sessions are open, so this one can't be continued now"); }
+    // Our own process for it is in that list too; it can have started while we asked.
+    if (state.jobs.some((j) => j.sessionId === sid && jobs?.isLive(j.id))) throw new HttpError(409, 'he is already at work');
+    if (open.some((x) => x.sessionId === sid)) throw new HttpError(409, 'that session is still open in a terminal: close it there first');
+  };
+
+  /** Takes a closed terminal session off the field; returns the player it had. */
+  const leaveTerminal = (sid: string): string | undefined => {
+    const seat = state.assignments.find((a) => a.sessionId === sid)?.playerId;
+    if (seat) { state = freeSessions(state, new Set([sid])); changed(); }
+    return seat;
+  };
+
   /** Starts a job's session again, with `text` as the next message. A dismissed job first gets a player and its folder back. */
-  const restart = (m: JobManager, id: string, text?: string): void => {
+  const restart = async (id: string, text?: string): Promise<void> => {
+    const sid = state.jobs.find((j) => j.id === id)?.sessionId;
+    if (sid) await mustBeClosed(sid);
     const job = state.jobs.find((j) => j.id === id);
     if (!job) throw new HttpError(404, 'unknown job');
     if (job.play === 'free' && folderHolder(state, job.cwd, id)) throw new HttpError(409, 'another player is still working in that folder');
+    const seat = sid && leaveTerminal(sid);
     let playerId = job.playerId;
-    if (!state.assignments.some((a) => a.sessionId === 'job:' + id) && !isPlayerFree(state, playerId)) playerId = freePlayer();
-    m.resume(id, text, playerId);
+    if (!state.assignments.some((a) => a.sessionId === 'job:' + id)) {
+      if (seat) playerId = seat;
+      else if (!isPlayerFree(state, playerId)) playerId = freePlayer();
+    }
+    manage((m) => m.resume(id, text, playerId));
+    if (sid && state.terminals?.[sid]) terminals?.forget(sid);
+  };
+
+  /** A session that was closed in its terminal goes on as a Free task, with everything it knows. */
+  const continueTerminal = async (sid: string, task: string, noPlan: boolean): Promise<Job> => {
+    const same = () => state.jobs.find((j) => j.sessionId === sid);
+    if (!same()) {
+      if (!state.terminals?.[sid]?.cwd) throw new HttpError(404, 'unknown session');
+      await mustBeClosed(sid);
+    }
+    const t = state.terminals?.[sid];
+    if (same() || !t?.cwd) {
+      const job = same();
+      if (!job) throw new HttpError(404, 'unknown session');
+      await restart(job.id, task);
+      talk.add(sid, 'owner', task);
+      return state.jobs.find((j) => j.id === job.id)!;
+    }
+    const cwd = folder(t.cwd);
+    if (folderHolder(state, cwd)) throw new HttpError(409, 'another player is still working in that folder');
+    const playerId = leaveTerminal(sid) ?? freePlayer();
+    const job = manage((m) => m.start({ playerId, play: 'free', task, cwd, noPlan, sessionId: sid }));
+    terminals?.forget(sid);
+    return job;
   };
 
   /** The job and MCP routes; false when the path is not one of them. */
@@ -207,8 +284,9 @@ export async function createServer(
     const ok = (body: unknown = { ok: true }) => send(res, 200, JSON.stringify(body));
     if (req.method === 'POST' && path === '/api/jobs') {
       const b = await readJson(req, res);
-      const playerId = b.playerId === undefined ? freePlayer() : str(b, 'playerId');
       const task = str(b, 'task');
+      if (b.sessionId !== undefined) { ok(await continueTerminal(str(b, 'sessionId'), task, b.plan === false)); return true; }
+      const playerId = b.playerId === undefined ? freePlayer() : str(b, 'playerId');
       const cwd = folder(str(b, 'cwd'));
       const play = b.play as Play;
       if (!PLAYS.includes(play)) throw new HttpError(400, 'bad play');
@@ -224,9 +302,10 @@ export async function createServer(
       const b = await readJson(req, res);
       if (m[2] === 'reply') {
         const text = str(b, 'text');
-        manage((j) => { if (j.isLive(id)) j.talk(id, text); else restart(j, id, text); });
+        if (jobs?.isLive(id)) manage((j) => j.talk(id, text)); else await restart(id, text);
+        talk.add(state.jobs.find((j) => j.id === id)?.sessionId, 'owner', text);
         onJobEvent({ type: 'feed', id, line: feedLine('You: ' + text) });
-      } else if (m[2] === 'resume') manage((j) => restart(j, id));
+      } else if (m[2] === 'resume') await restart(id);
       else {
         // A Dismiss for a result must not hit a player who is in the middle of a turn again; `stop` means it anyway.
         const phase = state.jobs.find((j) => j.id === id)?.phase;
@@ -243,9 +322,9 @@ export async function createServer(
       const answer = str(await readJson(req, res), 'answer');
       const item = dugout.open(id, itemId, answer);
       // After a restart nobody waits for the answer any more: the session starts again with it.
-      manage((j) => {
-        if (!j.isLive(id)) restart(j, id, `You were restarted while you waited for an answer to this ${item.kind}:\n${item.text}\n\nThe answer:\n${answer}`);
-      });
+      if (!jobs?.isLive(id)) {
+        await restart(id, `You were restarted while you waited for an answer to this ${item.kind}:\n${item.text}\n\nThe answer:\n${answer}`);
+      }
       dugout.answer(id, itemId, answer);
       ok();
       return true;
@@ -282,7 +361,7 @@ export async function createServer(
     const m = /^\/api\/terminals\/([\w-]+)\/(message|dismiss|conversation|asks\/([\w-]+))$/.exec(path);
     if (!m || req.method !== (m[2] === 'conversation' ? 'GET' : 'POST')) return false;
     const sid = m[1]!;
-    if (m[2] === 'conversation') { send(res, 200, JSON.stringify(terminals.conversation(sid))); return true; }
+    if (m[2] === 'conversation') { send(res, 200, JSON.stringify(talk.read(sid))); return true; }
     const b = await readJson(req, res);
     if (m[3]) terminals.answer(sid, m[3], b);
     else if (m[2] === 'message') terminals.message(sid, str(b, 'text'));
@@ -321,7 +400,13 @@ export async function createServer(
         if (!isHookEvent(ev)) return send(res, 400, '{"error":"not a hook event"}');
         onHook(ev);
         // Only the hook of a terminal session has the secret.
-        if (checkHeader(req, 'x-ballpark-hook-secret', secret)) terminals?.onHook(ev);
+        const inTerminal = checkHeader(req, 'x-ballpark-hook-secret', secret);
+        if (inTerminal) terminals?.onHook(ev);
+        if (ev.hook_event_name === 'PostToolUse' && /^(Edit|Write|NotebookEdit)$/.test(ev.tool_name ?? '')) {
+          const file = ev.tool_input?.file_path ?? ev.tool_input?.notebook_path;
+          const sid = inTerminal ? ev.session_id : state.jobs.find((j) => j.id === ev.ballpark_job)?.sessionId;
+          if (typeof file === 'string') talk.add(sid, 'file', file);
+        }
         return send(res, 204);
       }
       if (req.method === 'GET' && path === '/state') {
@@ -367,9 +452,8 @@ export async function createServer(
   port = (http.address() as { port: number }).port;
   token = createToken(dataDir);
   secret = hookSecret(dataDir);
-  const claudeBin = opts.claudeBin ?? DEFAULT_CLAUDE_BIN;
-  terminals = new Terminals({ state: () => state, update: (s) => { state = s; changed(); }, event: onHook, save, dataDir,
-    sessions: opts.sessions ?? (() => listSessions(claudeBin)), cardDelayMs: opts.cardDelayMs, checkMs: opts.checkMs });
+  terminals = new Terminals({ state: () => state, update: (s) => { state = s; changed(); }, event: onHook, save, talk, sessions,
+    cardDelayMs: opts.cardDelayMs, checkMs: opts.checkMs });
   jobs = new JobManager({ dataDir, claudeBin,
     maxJobs: opts.maxJobs ?? DEFAULT_MAX_JOBS, baseUrl: `http://127.0.0.1:${port}`, emit: onJobEvent,
     ...(opts.mcpScript ? { mcpScript: opts.mcpScript } : {}),

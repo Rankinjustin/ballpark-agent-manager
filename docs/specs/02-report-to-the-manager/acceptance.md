@@ -14,6 +14,7 @@ clicked in a browser on the built page; the rest went through the app's routes.
 | C7 | Passed | Allow in the page, Deny through the route. In the terminal: no (Esc or menu) cleared the card within 1 s, yes to a 9 s command in 5 s. |
 | C8 | Passed | 8 messages arrived one after the other. The page said to type in the terminal; the 9th went out after that. |
 | C9 | Passed | With nothing listening on the port, a session started, worked and asked permission as usual. |
+| C10 | Passed (2026-12-29) | In the page: refused while open; after `/exit` and after closing the window he knew the code word as a player, then in a terminal again, then called back as the same job. Refused again while the terminal was open. |
 | C11 | Passed | No card after 25 s, a card at 30 s. Typing in the terminal took it off the page. |
 | C15 | Open: the owner looks | The line and the cards come from one list (test). In screenshots with 1, 6 and 21 players they agreed. |
 | C13 | Terminals passed | App killed and started again: the idle terminal was reachable again, and nothing was lost or repeated. |
@@ -24,7 +25,8 @@ Also seen:
 - A long reply is shortened on its card; Show all gives the whole text.
 - A plan can be approved from outside. The session goes back to the permission mode it had before planning: from manual mode it still
   asked before the first edit.
-- After the window was closed, the session was no longer shown as reachable.
+- After the window was closed, the session was under "Continue earlier work" within 2 s.
+- A 9th message that never got there was filled in as the first message when the session went on as a player.
 
 Found and fixed in this run:
 

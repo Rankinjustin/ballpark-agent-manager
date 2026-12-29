@@ -12,7 +12,7 @@ npm workspaces, TypeScript everywhere, Node >= 22, vitest.
 | Folder | What it is |
 |---|---|
 | `shared/` | Types (`types.ts`), roster, drills, goal sentences (`goal.ts`), activity text + secret redaction (`activity.ts`), test-command detection |
-| `server/` | HTTP + WebSocket server on 127.0.0.1 (`app.ts`), hook-event reducer (`state.ts`), persistence, token, hook installer, config (`config.ts`) |
+| `server/` | HTTP + WebSocket server on 127.0.0.1 (`app.ts`), hook-event reducer (`state.ts`), persistence, token, hook installer, config (`config.ts`), terminal sessions (`terminals.ts`), what was said per session (`conversations.ts`) |
 | `server/src/jobs/` | Manager mode: spawns/kills `claude -p` (`manager.ts`), per-job settings and deny rules (`jobFiles.ts`), plays (`plays.ts`), dugout questions/permissions (`dugout.ts`), one editing job per folder (`folders.ts`). Not wired up yet: check commands (`check.ts`) and git (`runGit.ts`), for spec 02 task 7 |
 | `client/` | React + React Three Fiber page: `scene/` (stadium, players, drills), `ui/` (cards, player panel, job form) |
 | `mcp/` | `index.ts`: the players' MCP server (`ask_manager`, `submit_plan`, `report_step`, `permission`) |

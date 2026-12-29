@@ -60,8 +60,12 @@ export interface Terminal {
   /** Messages on their way. `sent`: handed to the session, which hasn't shown yet that it got it. */
   queue: { text: string; at: number; sent?: string }[];
   /** Messages in a row since the owner last typed there; Claude Code takes `MAX_WAKES`. */
-  wakes: number; ended?: boolean; updatedAt: number }
+  wakes: number; ended?: boolean; updatedAt: number;
+  /** Where it was started, and its first prompt. */
+  cwd?: string; title?: string }
 export const MAX_WAKES = 8;
+/** One line of a session's conversation. `file`: a file its edit tools changed. */
+export interface ConversationLine { at: number; who: 'owner' | 'player' | 'file'; text: string }
 export interface BallparkState { roster: RosterEntry[]; assignments: Assignment[]; unassigned: { id: string; updatedAt: number }[];
   jobs: Job[];
   /** By session id. */

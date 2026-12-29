@@ -8,6 +8,8 @@ import { dirname, join } from 'node:path';
 import readline from 'node:readline';
 
 const argv = process.argv.slice(2);
+// `claude agents --json`: no session is open.
+if (argv[0] === 'agents') { console.log('[]'); process.exit(0); }
 const at = (flag) => { const i = argv.indexOf(flag); return i >= 0 ? argv[i + 1] : undefined; };
 const settings = at('--settings');
 if (settings) {

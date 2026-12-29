@@ -1,13 +1,20 @@
 // Pure view logic for the page: whose card it is, helper badges, where a tooltip goes.
-import { MAX_WAKES, type Assignment, type BallparkState, type Card, type Job, type Terminal } from '@bb/shared';
+import { MAX_WAKES, type Assignment, type BallparkState, type Card, type Terminal } from '@bb/shared';
 
-/** The manager job a player is working, if he is on one. */
-export function jobForPlayer(state: Pick<BallparkState, 'jobs' | 'assignments'>, playerId: string): Job | undefined {
-  const a = state.assignments.find((x) => x.playerId === playerId);
-  if (a?.source !== 'manager' || !a.sessionId.startsWith('job:')) return undefined;
-  const id = a.sessionId.slice(4);
-  return state.jobs.find((j) => j.id === id);
+/** Dismissed jobs and closed terminal sessions that can go on, latest first. One entry per session, none that is open again. */
+export function earlierWork(s: Pick<BallparkState, 'jobs' | 'terminals'>): { key: string; title: string; folder: string; at: number }[] {
+  const terminals = Object.entries(s.terminals ?? {});
+  const open = new Set(terminals.filter(([, t]) => !t.ended).map(([sid]) => sid));
+  const jobs = new Set(s.jobs.map((j) => j.sessionId));
+  return [
+    ...s.jobs.filter((j) => j.phase === 'resting' && j.sessionId && !open.has(j.sessionId))
+      .map((j) => ({ key: 'job:' + j.id, title: j.task, folder: folderName(j.cwd), at: j.updatedAt })),
+    ...terminals.filter(([sid, t]) => t.ended && t.title && t.cwd && !jobs.has(sid))
+      .map(([sid, t]) => ({ key: sid, title: t.title!, folder: folderName(t.cwd!), at: t.updatedAt })),
+  ].sort((a, b) => b.at - a.at);
 }
+
+const folderName = (cwd: string) => cwd.split(/[\\/]/).filter(Boolean).pop() ?? '';
 
 const surname = (name: string) => name.trim().split(/\s+/).pop() ?? name;
 
@@ -29,7 +36,7 @@ export function cardHead(state: Pick<BallparkState, 'roster' | 'assignments' | '
   const job = state.jobs.find((j) => j.id === c.jobId);
   const p = state.roster.find((r) => r.id === c.playerId);
   const asks = c.helper && state.assignments.find((a) => a.playerId === c.playerId);
-  const folder = (job?.cwd ?? lead?.cwd ?? '').split(/[\\/]/).filter(Boolean).pop() ?? '';
+  const folder = folderName(job?.cwd ?? lead?.cwd ?? '');
   return { who: p ? `#${p.number} ${surname(p.name)}` : 'No player free', where: [folder, c.jobId ? '' : 'terminal'].filter(Boolean).join(' · '),
     what: job?.task ?? (lead?.label || lead?.goal || ''),
     ...(asks ? { helper: helperBadge(state, asks)?.text ?? 'One of his helpers asks' } : {}) };
