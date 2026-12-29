@@ -23,5 +23,6 @@ the owner asks.
       *Done when:* the app is running after signing in, with no window, and turning it off removes it. (C17)
 - [ ] **9. Full check and docs.** README, `CLAUDE.md`, `docs/`, a fresh clone, and every check recorded in `acceptance.md`.
       *Done when:* C1 to C17 are recorded, with anything unverified said plainly.
-- [ ] **10. Switch over, with the owner's OK.** Bring it to the normal folder, reinstall the hook, restart the app and the terminals.
+- [ ] **10. Switch over, with the owner's OK.** Switched on 2026-12-29, before task 9, at the owner's request; the owner's own look is open.
+      Bring it to the normal folder, reinstall the hook, restart the app and the terminals.
       *Done when:* the owner has used it on a real terminal session and looked at the field.

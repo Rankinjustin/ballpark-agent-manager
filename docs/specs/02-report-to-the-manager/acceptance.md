@@ -42,4 +42,7 @@ Found and fixed in this run:
 - `git worktree remove` emptied a real folder that was linked into the copy. The app now deletes copies itself.
 - With changes coming in all the time, the state wasn't saved to disk. It is now, within half a second.
 
+After the switch to the normal folder (2026-12-29), with the owner's real settings: the app started hidden, two jobs saved by the old
+version opened as earlier work, and a new terminal showed up and answered a message from the ballpark in 1.8 s.
+
 Not tried: whether a copy of a trusted project counts as trusted, a subagent asking a question (not a permission), the VS Code panel and desktop app, macOS and Linux.
