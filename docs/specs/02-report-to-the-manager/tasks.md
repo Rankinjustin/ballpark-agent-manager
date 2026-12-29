@@ -11,7 +11,7 @@ the owner asks.
 - [x] **3. The hooks and their routes.** Final replies, the two waiting hooks, message queue, installer.
       *Done when:* tests with the real hook files show: headless runs and a stopped app aren't delayed, a waiting hook ends with its
       session, no message is lost, and install and uninstall leave other hooks alone. (part of C6, C7, C8, C9, C11, C16)
-- [ ] **4. First real terminal run,** before building the page.
+- [x] **4. First real terminal run,** before building the page.
       *Done when:* C4 to C10 are recorded with real sessions, including a reply after an hour. Problems are fixed here.
 - [x] **5. The left side and the line.** Cards, the job form on the manager, players lining up in front of him, no umpire.
       *Done when:* a job and a terminal session can be run from the page alone. (C1, C11, C15)

@@ -83,7 +83,8 @@ function applySubagent(
   const name = ev.hook_event_name;
   if (!ev.agent_id) return null;
   const key = childKey(ev.session_id, ev.agent_id);
-  if (name === 'SubagentStop') {
+  // Handing in his report is the last thing a helper does. One that ran in the foreground sends no SubagentStop after it.
+  if (name === 'SubagentStop' || (name === 'PostToolUse' && ev.tool_name === 'SubagentHandback')) {
     const live = (s.stoppedChildren ?? []).filter((x) => x.until > now && x.key !== key);
     return removeKey({ ...s, stoppedChildren: [...live, { key, until: now + TOMBSTONE_MS }] }, key);
   }

@@ -9,7 +9,7 @@ clicked in a browser on the built page; the rest went through the app's routes.
 | C1 | Passed (2026-12-29) | In the page: clicked the manager, started a Free task, approved its plan, got the result card, dismissed it. |
 | C2 | Passed (2026-12-29) | In the page: the same player answered a question about the job he had just done. |
 | C4 | Passed (2026-12-29) | The card named the subagent's player and its lead. Allow reached it, it finished, and the lead reported once. |
-| C5 | Passed, except the hour | A message woke an idle session in 0.4 s and Claude treated it as a normal request. After an hour: see below. |
+| C5 | Passed (2026-12-29) | A message woke an idle session in 0.4 s and Claude treated it as a normal request. After 62 idle minutes it was answered in 1.7 s, with what was said before still known. |
 | C6 | Passed | Sent during a 6 s command, it arrived after that turn. |
 | C7 | Passed | Allow in the page, Deny through the route. In the terminal: no (Esc or menu) cleared the card within 1 s, yes to a 9 s command in 5 s. |
 | C8 | Passed | 8 messages arrived one after the other. The page said to type in the terminal; the 9th went out after that. |
@@ -41,6 +41,8 @@ Found and fixed in this run:
 - Approving a plan did nothing: Claude Code wants the plan sent back with the yes.
 - `git worktree remove` emptied a real folder that was linked into the copy. The app now deletes copies itself.
 - With changes coming in all the time, the state wasn't saved to disk. It is now, within half a second.
+- In daily use after the switch: a helper that ran in the foreground stayed on the field when done, and a helper's report was shown as
+  something the owner had said.
 
 After the switch to the normal folder (2026-12-29), with the owner's real settings: the app started hidden, two jobs saved by the old
 version opened as earlier work, and a new terminal showed up and answered a message from the ballpark in 1.8 s.

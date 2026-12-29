@@ -170,9 +170,12 @@ describe('messages to a terminal session', () => {
     await sleep(200);
     expect(await t.cards()).toEqual([]);
     await a.types('<task-notification>\n<status>completed</status>');
+    await a.types('<agent-message from="a1">\n[Subagent hand-back] ...');
     await a.ends('The helper is done.');
     await until(async () => (await t.cards()).length);
     expect((await t.cards()).map((c) => c.text)).toEqual(['The helper is done.']);
+    // What Claude Code wrote itself is not the owner's line.
+    expect(await a.said()).toEqual(['player: Started a helper.', 'player: The helper is done.']);
   });
 });
 

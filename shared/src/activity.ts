@@ -71,8 +71,8 @@ export function describeActivity(toolName: string, input?: Record<string, unknow
   return clip(out, MAX);
 }
 
-/** A prompt that Claude Code wrote itself (a background task is done, a hook woke the session), not the owner. */
-export const isNotification = (prompt: string | undefined): boolean => /^\s*<task-notification>/.test(prompt ?? '');
+/** A prompt that Claude Code wrote itself (a background task is done, a hook woke the session, a helper reports), not the owner. */
+export const isNotification = (prompt: string | undefined): boolean => /^\s*<(task-notification|agent-message)\b/.test(prompt ?? '');
 
 /** A permission request in full, as the owner reads it before allowing it: the tool, then every input. */
 export function describeRequest(tool: string, input: Record<string, unknown>): string {

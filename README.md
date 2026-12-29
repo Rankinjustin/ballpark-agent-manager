@@ -39,7 +39,8 @@ any terminal, in any project. A player walks onto the field for each session.
 
 `npm run setup` asks nothing and changes one file outside this folder: your user-level Claude Code settings
 (`~/.claude/settings.json`, or `%USERPROFILE%\.claude\settings.json` on Windows). It makes a backup first (see
-[The hook](#the-hook)). Sessions that were already running before the install only show up after you restart them.
+[The hook](#the-hook)). Sessions that were already running pick the hook up by themselves in recent versions of Claude Code (seen with
+2.1.358); restart one that doesn't show up.
 
 **Start at sign-in (Windows).** Under **All work → This app**, turn on **Start when I sign in to Windows**. The app then runs without a
 window; open its page whenever you want it, and stop it with **Stop the ballpark** in the same place. It is off unless you turn it on.
@@ -241,8 +242,8 @@ deselect.
 ## Troubleshooting
 
 - **No players appear.** Is the server running (the `npm start` window says "Brewers Ballpark server on ...")? Is the
-  hook installed (`npm run hook:install` prints "Already installed")? Sessions started before the install must be
-  restarted. If you changed `port`, restart your Claude Code sessions too.
+  hook installed (`npm run hook:install` prints "Already installed")? If a session started before the
+  install doesn't show up, restart it. If you changed `port`, restart your Claude Code sessions too.
 - **Helper agents don't get their own players, or a new event seems ignored.** Run `npm run hook:install` again; an
   older install may not listen to the newer events.
 - **Players stopped updating after moving the folder.** The hook still points at the old path: run

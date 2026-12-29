@@ -148,6 +148,14 @@ describe('subagent players', () => {
     s = applyHookEvent(s, ev('SubagentStop', 'p', { agent_id: 'a1' }), NOW);
     expect(s.assignments.map((a) => a.sessionId)).toEqual(['p']);
   });
+  it('handing in the report frees the child too: a helper in the foreground sends no SubagentStop', () => {
+    let s = start(parent(), 'p', 'a1');
+    const hand = (name: string) => ev(name, 'p', { tool_name: 'SubagentHandback', agent_id: 'a1' });
+    s = applyHookEvent(s, hand('PreToolUse'), NOW);
+    expect(s.assignments).toHaveLength(2);
+    s = applyHookEvent(s, hand('PostToolUse'), NOW);
+    expect(s.assignments.map((a) => a.sessionId)).toEqual(['p']);
+  });
   it('SessionEnd frees parent and children', () => {
     let s = start(start(parent(), 'p', 'a1'), 'p', 'a2');
     s = applyHookEvent(s, ev('SessionEnd', 'p'), NOW);
