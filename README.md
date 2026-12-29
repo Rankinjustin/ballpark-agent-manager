@@ -84,8 +84,8 @@ Step by step:
 2. **The hook script posts that JSON to `http://127.0.0.1:4410/hook`** and exits. It never prints anything, always
    exits successfully, and gives up after half a second, so the app being closed or slow can never slow down or
    break a Claude Code session. The hook is registered as `async`, so Claude Code does not even wait for it.
-3. **The server turns events into players.** A new session gets a free player from the roster (with all of
-   them taken, a made-up call-up comes in, up to 100 players in all); a prompt or tool
+3. **The server turns events into players.** A new session gets a free player from the roster (with all 25
+   regulars taken, the rest of the 40-man roster comes in, then made-up players, up to 100 in all); a prompt or tool
    call makes him *working*; a test command (npm test, pytest, go test, ...) makes him *testing*; a notification
    ("Claude needs your permission") makes him *waiting*; the end of a turn makes him *done*; a closed session frees
    the player. A helper agent becomes its own player, linked to its parent. The server also writes a one-line

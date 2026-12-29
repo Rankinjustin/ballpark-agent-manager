@@ -18,12 +18,12 @@ export interface HookDeps { rng?: () => number; branchOf?: (cwd: string) => stri
 
 const childKey = (sessionId: string, agentId: string) => `${sessionId}#${agentId}`;
 
-/** Players nobody works with; call-ups only when every regular is taken. */
+/** Players nobody works with. With every regular taken, the next call-up: the real ones come before the made-up ones. */
 export function freePlayers(s: BallparkState): RosterEntry[] {
   const taken = new Set(s.assignments.map((a) => a.playerId));
   const open = s.roster.filter((r) => !taken.has(r.id));
   const regulars = open.filter((r) => !r.callUp);
-  return regulars.length ? regulars : open;
+  return regulars.length ? regulars : open.slice(0, 1);
 }
 
 /** Seats a session (or subagent child) on a uniformly random free player, or queues it as unassigned. */

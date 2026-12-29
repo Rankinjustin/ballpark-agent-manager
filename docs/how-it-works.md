@@ -50,8 +50,8 @@ without one to let the hook go. If the app isn't there the hook exits at once. I
 ### Events and what they change
 
 A "player" is one assignment: a roster player seated for a session (or for one helper agent inside a session).
-When the whole roster is taken, made-up call-ups come in, one for every jersey number that is still free, so up to 100 agents have a
-player. A call-up is in the park only while he has a session. Beyond 100 the scoreboard counts them as unassigned.
+When all regulars are taken (25 Brewers, or 21 with made-up names), call-ups come in: the rest of the Brewers' 40-man roster first, then
+made-up players, one for every jersey number that is still free. So up to 100 agents have a player. A call-up is in the park only while he has a session. Beyond 100 the scoreboard counts them as unassigned.
 
 | Hook event | Effect on the field |
 |---|---|

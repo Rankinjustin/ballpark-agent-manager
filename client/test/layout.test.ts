@@ -54,6 +54,7 @@ describe('layout', () => {
   });
 
   it('places idle, waiting, done and unassigned players in the dugout', () => {
+    const roster = loadRoster('brewers2026').filter((p) => !p.callUp);
     const [a, b, c, d, e] = roster;
     const mk = (playerId: string, status: 'idle' | 'working' | 'waiting' | 'testing' | 'done') => ({
       playerId, status, source: 'watch' as const, sessionId: 's-' + playerId, label: '', lastActivity: '', cwd: '',

@@ -18,7 +18,8 @@ describe('roster', () => {
     for (const kind of ['brewers2026', 'fictional'] as const) {
       const regulars = loadRoster(kind), all = withCallUps(regulars);
       expect(all).toHaveLength(100);
-      expect(all.filter((p) => !p.callUp)).toEqual(regulars);
+      expect(all.slice(0, regulars.length)).toEqual(regulars);
+      expect(all.slice(regulars.length).every((p) => p.callUp)).toBe(true);
       for (const key of ['id', 'name', 'number'] as const) expect(new Set(all.map((p) => p[key])).size).toBe(100);
     }
   });

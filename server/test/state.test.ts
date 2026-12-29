@@ -18,9 +18,11 @@ describe('state reducer', () => {
     expect(s.assignments[1]!.playerId).toBe('b');
   });
   it('call-ups come in only when every regular is taken', () => {
-    let s = initialState([{ ...mk('up1'), callUp: true }, ...roster]);
+    let s = initialState([{ ...mk('up1'), callUp: true }, { ...mk('up2'), callUp: true }, ...roster]);
     for (const id of ['s1', 's2', 's3']) s = applyHookEvent(s, ev('SessionStart', id), NOW, { rng: () => 0 });
     expect(s.assignments.map((a) => a.playerId)).toEqual(['a', 'b', 'up1']);
+    // In their order, whatever the draw.
+    expect(applyHookEvent(s, ev('SessionStart', 's9'), NOW, { rng: () => 0.99 }).assignments.at(-1)!.playerId).toBe('up2');
     s = applyHookEvent(s, ev('SessionEnd', 's1'), NOW);
     s = applyHookEvent(s, ev('SessionEnd', 's3'), NOW);
     s = applyHookEvent(s, ev('SessionStart', 's4'), NOW, { rng: () => 0 });
