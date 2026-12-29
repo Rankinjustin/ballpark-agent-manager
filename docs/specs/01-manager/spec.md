@@ -1,6 +1,6 @@
 # Spec 01: The manager
 
-Status: Approved (2026-12-22)
+Status: Replaced by [spec 02](../02-report-to-the-manager/spec.md) (2026-12-29). Kept as a record.
 
 ## In plain words
 
