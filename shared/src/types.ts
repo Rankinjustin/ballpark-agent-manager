@@ -43,7 +43,7 @@ export type JobEvent =
   /** A finished player started another turn (a message reached him). */
   | { type: 'working'; id: string };
 /** A permission prompt or question that is open in a terminal, for as long as the hook beside it waits. */
-export interface TerminalAsk { id: string; kind: 'question' | 'permission'; text: string; at: number;
+export interface TerminalAsk { id: string; kind: 'question' | 'plan' | 'permission'; text: string; at: number;
   /** Session key of the helper that asks; unset when it is the session itself. */
   helper?: string; cut?: boolean;
   /** Claude Code's own question dialog. */

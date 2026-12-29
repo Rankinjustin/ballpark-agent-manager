@@ -41,7 +41,8 @@ without one to let the hook go. If the app isn't there the hook exits at once. I
 - **A message** ends the hook with exit code 2 and the text on stderr, which wakes the session. It counts as delivered when its id comes
   back in the session's next prompt, or when the turn it started has ended. If the owner typed at the same moment, it goes again after
   that turn. Claude Code takes 8 of these in a row; then the owner has to type in the terminal once.
-- **A permission prompt** can be answered on either side. A no in the terminal ends the hook. After a yes, the card goes when the tool is
+- **A permission prompt,** a plan or a question can be answered on either side. An approved plan puts the session back in the
+  permission mode it had before planning. A no in the terminal ends the hook. After a yes, the card goes when the tool is
   done; for slow ones the server asks `claude agents --json` now and then whether the session still waits. It can't do that for a
   helper's request, because Claude Code then calls the session busy.
 - The hook ends with its terminal: it checks every 2 seconds whether Claude Code is still there.

@@ -108,6 +108,7 @@ export class Terminals {
     // With helpers still at work, Claude goes on by itself when they are done; that turn's reply is the one to show.
     const reply = b.helpers === true ? undefined : { text: redact(text(b.reply)).slice(0, REPLY_MAX), at };
     this.set(sid, { turn: text(b.id), queue, reply });
+    this.o.save(); // after a crash the same hook must not count as a new turn
     if (reply) this.showLater(sid, at);
   }
 
@@ -125,8 +126,9 @@ export class Terminals {
     const input = (b.tool_input && typeof b.tool_input === 'object' ? b.tool_input : {}) as Body;
     const helper = text(b.agent_id) ? `${sid}#${text(b.agent_id)}` : undefined;
     const questions = questionsOf(text(b.tool_name), input);
-    const ask: TerminalAsk = { id, kind: questions ? 'question' : 'permission', at: Number(b.at) || Date.now(),
-      ...cardText(questions ? questions.map((q) => q.question).join('\n') : describeRequest(text(b.tool_name), input)),
+    const plan = b.tool_name === 'ExitPlanMode' ? text(input.plan) : '';
+    const ask: TerminalAsk = { id, kind: questions ? 'question' : plan ? 'plan' : 'permission', at: Number(b.at) || Date.now(),
+      ...cardText(questions ? questions.map((q) => q.question).join('\n') : plan || describeRequest(text(b.tool_name), input)),
       ...(helper ? { helper } : {}), ...(questions ? { questions } : {}) };
     this.o.event({ hook_event_name: 'PermissionRequest', session_id: sid, cwd: text(b.cwd) });
     this.asks.set(id, { sid, res, since: Date.now(), call: text(b.call), ...(helper ? { helper } : {}),
@@ -194,6 +196,7 @@ export class Terminals {
     const wake = randomBytes(4).toString('hex');
     this.turns.delete(sid);
     this.set(sid, { waiting: false, wakes: t.wakes + 1, queue: t.queue.map((m) => (m.sent ? m : { ...m, sent: wake })) });
+    this.o.save(); // nor may the message go out twice
     // The hook (ballpark-hook.mjs) looks for the id in the prompt this becomes.
     w.res.end(JSON.stringify({ message: `(ballpark message ${wake}) The person who runs this session sent this from the Brewers Ballpark page. `
       + `Treat it as if they had typed it here:\n\n${next.map((m) => m.text).join('\n\n')}` }));

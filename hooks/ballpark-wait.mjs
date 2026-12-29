@@ -33,7 +33,8 @@ function finish(text) {
   const a = JSON.parse(text);
   if (stop) return void process.stderr.write(a.message, () => process.exit(2));
   const decision = a.answers ? { behavior: 'allow', updatedInput: { ...tool_input, answers: a.answers } }
-    : a.allow === true ? { behavior: 'allow' }
+    // Claude Code takes a yes to a plan only together with its input, as with a question.
+    : a.allow === true ? { behavior: 'allow', ...(tool_name === 'ExitPlanMode' ? { updatedInput: tool_input } : {}) }
       : { behavior: 'deny', message: a.message || 'The owner said no from the ballpark.' };
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PermissionRequest', decision } }), () => process.exit(0));
 }

@@ -195,6 +195,10 @@ describe('permission prompts in a terminal', () => {
     await a.answer(two.ask.id, { answer: 'deny', message: 'not that site' });
     expect(JSON.parse((await two.done).out).hookSpecificOutput.decision).toEqual({ behavior: 'deny', message: 'not that site' });
     expect(await a.status(helper.sessionId)).toBe('working');
+    const plan = await a.asks('ExitPlanMode', { plan: '1. Look\n2. Fix', planFilePath: '/x' });
+    expect(plan.ask).toMatchObject({ kind: 'plan', text: '1. Look\n2. Fix' });
+    await a.answer(plan.ask.id, { answer: 'allow' });
+    expect(JSON.parse((await plan.done).out).hookSpecificOutput.decision).toEqual({ behavior: 'allow', updatedInput: { plan: '1. Look\n2. Fix', planFilePath: '/x' } });
   });
 
   it('a question is answered with its options, never with a bare allow', async () => {
@@ -303,6 +307,8 @@ describe('the waiting hook stays out of the way', () => {
     const gone = a.session();
     const busy = a.session();
     const h = await idle.ends('Ready.');
+    // A crash right now would not lose or repeat anything.
+    expect(JSON.parse(readFileSync(join(a.dir, 'state.json'), 'utf8')).terminals[idle.sid]).toMatchObject({ turn: expect.any(String), reply: { text: 'Ready.' } });
     await until(async () => (await a.cards()).length);
     await a.call('POST', `/api/terminals/${idle.sid}/dismiss`);
     const p = await gone.asks('Bash', { command: 'ls' });
