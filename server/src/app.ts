@@ -13,7 +13,8 @@ import { folderHolder, localFolder } from './jobs/folders';
 import type { LocalConfig } from './jobs/jobFiles';
 import { loadState, saveState } from './persist';
 import { sendStatic, staticPath } from './static';
-import { checkHeader, checkSecret, checkToken, createToken } from './token';
+import { listSessions, Terminals, type SessionInfo } from './terminals';
+import { checkHeader, checkSecret, checkToken, createToken, hookSecret } from './token';
 
 const MAX_BODY = 1024 * 1024;
 const SWEEP_MS = 60_000;
@@ -25,9 +26,10 @@ const DEV_HOSTS = ['localhost:5173', '127.0.0.1:5173'];
 
 class TooLarge extends Error {}
 
-/** What clients may see: the state without the server-side goal bookkeeping (prompt text, descriptions, tool targets). */
+/** What clients may see: the state without the server-side goal bookkeeping (prompt text, descriptions, tool targets) and closed terminals. */
 function clientState(s: BallparkState, defaultCwd?: string): Omit<BallparkState, 'goalMemo'> {
-  const { goalMemo: _memo, ...rest } = s;
+  const { goalMemo: _memo, ...all } = s;
+  const rest = { ...all, terminals: Object.fromEntries(Object.entries(s.terminals ?? {}).filter(([, t]) => !t.ended)) };
   return defaultCwd ? { ...rest, defaultCwd } : rest;
 }
 
@@ -99,6 +101,8 @@ export interface ServerOpts { stateFile: string; roster: RosterEntry[]; port: nu
   config?: LocalConfig;
   /** Built client folder (`client/dist`) to serve on this port (`npm start`); unset in dev, where Vite serves it. */
   clientDir?: string;
+  /** Terminal sessions (tests): see `Terminals`. */
+  cardDelayMs?: number; checkMs?: number; sessions?: () => Promise<SessionInfo[]>;
   /** Branch lookup for goal tickets (tests); defaults to real `git`. */
   gitInfo?: (onChange: () => void) => GitInfo }
 
@@ -160,6 +164,13 @@ export async function createServer(
     dugout.onJobEvent(ev);
   }
 
+  const onHook = (ev: HookEvent) => {
+    state = applyHookEvent(state, ev, Date.now(), { branchOf: git.branchOf });
+    changed();
+  };
+  let terminals: Terminals | undefined;
+  let secret = '';
+
   /** Runs a JobManager call; LimitError and "not running" are 409, an unknown job 404. */
   const manage = <T>(f: (m: JobManager) => T): T => {
     if (!jobs) throw new HttpError(503, 'starting up');
@@ -215,8 +226,9 @@ export async function createServer(
         onJobEvent({ type: 'feed', id, line: feedLine('You: ' + text) });
       } else if (m[2] === 'resume') manage((j) => restart(j, id));
       else {
-        // A Dismiss for a result must not hit a player who went back to work meanwhile; `stop` means it anyway.
-        if (b.stop !== true && state.jobs.find((j) => j.id === id)?.phase === 'working') throw new HttpError(409, 'player is still working');
+        // A Dismiss for a result must not hit a player who is in the middle of a turn again; `stop` means it anyway.
+        const phase = state.jobs.find((j) => j.id === id)?.phase;
+        if (b.stop !== true && (phase === 'working' || phase === 'waiting')) throw new HttpError(409, 'player is still working');
         manage((j) => j.dismiss(id));
       }
       ok();
@@ -257,6 +269,26 @@ export async function createServer(
     return false;
   };
 
+  /** The routes of terminal sessions; false when the path is not one of them. */
+  const terminalRoutes = async (req: IncomingMessage, res: ServerResponse, path: string): Promise<boolean> => {
+    if (!terminals) return false;
+    if (req.method === 'POST' && path === '/hook/wait') {
+      if (!checkHeader(req, 'x-ballpark-hook-secret', secret)) throw new HttpError(401, 'unauthorized');
+      await terminals.hold(await readJson(req, res), res);
+      return true;
+    }
+    const m = /^\/api\/terminals\/([\w-]+)\/(message|dismiss|conversation|asks\/([\w-]+))$/.exec(path);
+    if (!m || req.method !== (m[2] === 'conversation' ? 'GET' : 'POST')) return false;
+    const sid = m[1]!;
+    if (m[2] === 'conversation') { send(res, 200, JSON.stringify(terminals.conversation(sid))); return true; }
+    const b = await readJson(req, res);
+    if (m[3]) terminals.answer(sid, m[3], b);
+    else if (m[2] === 'message') terminals.message(sid, str(b, 'text'));
+    else terminals.dismiss(sid);
+    send(res, 200, '{"ok":true}');
+    return true;
+  };
+
   const http = createHttpServer(async (req, res) => {
     try {
       const path = (req.url ?? '').split('?')[0] ?? '';
@@ -271,7 +303,7 @@ export async function createServer(
         if (!authed) return send(res, 401, '{"error":"unauthorized"}');
       }
       try {
-        if (await jobRoutes(req, res, path)) return;
+        if (await jobRoutes(req, res, path) || await terminalRoutes(req, res, path)) return;
       } catch (e) {
         if (e instanceof HttpError || e instanceof DugoutError) {
           return send(res, e.status, JSON.stringify({ error: e.message }));
@@ -285,8 +317,9 @@ export async function createServer(
           return send(res, e instanceof TooLarge ? 413 : 400, '{"error":"bad body"}');
         }
         if (!isHookEvent(ev)) return send(res, 400, '{"error":"not a hook event"}');
-        state = applyHookEvent(state, ev, Date.now(), { branchOf: git.branchOf });
-        changed();
+        onHook(ev);
+        // Only the hook of a terminal session has the secret.
+        if (checkHeader(req, 'x-ballpark-hook-secret', secret)) terminals?.onHook(ev);
         return send(res, 204);
       }
       if (req.method === 'GET' && path === '/state') {
@@ -331,7 +364,11 @@ export async function createServer(
   });
   port = (http.address() as { port: number }).port;
   token = createToken(dataDir);
-  jobs = new JobManager({ dataDir, claudeBin: opts.claudeBin ?? DEFAULT_CLAUDE_BIN,
+  secret = hookSecret(dataDir);
+  const claudeBin = opts.claudeBin ?? DEFAULT_CLAUDE_BIN;
+  terminals = new Terminals({ state: () => state, update: (s) => { state = s; changed(); }, event: onHook, save, dataDir,
+    sessions: opts.sessions ?? (() => listSessions(claudeBin)), cardDelayMs: opts.cardDelayMs, checkMs: opts.checkMs });
+  jobs = new JobManager({ dataDir, claudeBin,
     maxJobs: opts.maxJobs ?? DEFAULT_MAX_JOBS, baseUrl: `http://127.0.0.1:${port}`, emit: onJobEvent,
     ...(opts.mcpScript ? { mcpScript: opts.mcpScript } : {}),
     ...(opts.config ? { config: opts.config } : {}),
@@ -351,6 +388,7 @@ export async function createServer(
       closed = true;
       clearInterval(sweeper);
       dugout.close();
+      terminals?.close();
       manager.dispose();
       clearTimeout(saveTimer);
       save();

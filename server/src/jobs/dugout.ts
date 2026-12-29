@@ -7,13 +7,20 @@ export const STOPPED = '__stopped__';
 const TEXT_MAX = 20_000;
 const STEP_MAX = 200;
 
-/** A refused dugout request; `status` is the HTTP code the route answers with. */
+/** A refused request; `status` is the HTTP code the route answers with. */
 export class DugoutError extends Error {
   constructor(readonly status: number, msg: string) { super(msg); this.name = 'DugoutError'; }
 }
 
 export type WaitResult = { answer: string } | { pending: true };
 export const DUGOUT_KINDS: DugoutItem['kind'][] = ['question', 'plan', 'permission'];
+
+/** A request as its card shows it: what looks like a secret is masked (and the card says so), and a very long one is cut. */
+export function cardText(raw: string): { text: string; cut?: boolean } {
+  const full = redact(raw);
+  const note = full === raw ? '' : '\n\n(Parts that look like secrets are shown as •••.)';
+  return full.length > TEXT_MAX ? { text: full.slice(0, TEXT_MAX) + '\n… (too long to show in full)' + note, cut: true } : { text: full + note };
+}
 
 /** A job whose process is gone (until a resume); its MCP calls get `__stopped__`. */
 const stopped = (j: Job) => j.phase === 'resting' || j.phase === 'broken';
@@ -39,10 +46,7 @@ export class Dugout {
     const j = this.job(jobId);
     if (stopped(j)) throw new DugoutError(409, 'job stopped');
     const id = randomBytes(6).toString('hex');
-    const full = redact(text);
-    const cut = full.length > TEXT_MAX;
-    const item: DugoutItem = { id, kind, text: cut ? full.slice(0, TEXT_MAX) + '\n… (too long to show in full)' : full,
-      createdAt: Date.now(), ...(helper ? { helper } : {}), ...(cut ? { cut } : {}) };
+    const item: DugoutItem = { id, kind, ...cardText(text), createdAt: Date.now(), ...(helper ? { helper } : {}) };
     this.o.emit({ type: 'dugout', id: jobId, item });
     return id;
   }

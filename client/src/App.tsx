@@ -25,8 +25,12 @@ function Hud() {
   const testing = count((t) => t === 'cage' || t === 'bullpen');
   const dugout = count((t) => t === 'dugout' || t === 'manager');
   const waiting = state ? cards(state) : [];
-  // The panel of the job's own player also shows what his helpers ask.
-  const goToFirst = () => select(state?.jobs.find((j) => j.id === waiting[0]?.jobId)?.playerId ?? null);
+  // The panel of the lead also shows what his helpers ask.
+  const goToFirst = () => {
+    const c = waiting[0];
+    const lead = c?.jobId ? 'job:' + c.jobId : c?.sessionId;
+    select(state?.assignments.find((a) => a.sessionId === lead)?.playerId ?? null);
+  };
   return (
     <>
       <div className="hud-title">

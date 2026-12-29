@@ -8,7 +8,7 @@ the owner asks.
       *Done when:* an old saved state loads, hand-started jobs still work, and a search finds nothing of it. (C14)
 - [x] **2. Cards for app jobs.** Requests, results, Reply, Dismiss, Call back, waiting for helpers, saving and loading.
       *Done when:* tests cover the round trip, a result held back for a helper, and a restart. (C2, part of C1, C3, C13)
-- [ ] **3. The hooks and their routes.** Final replies, the two waiting hooks, message queue, installer.
+- [x] **3. The hooks and their routes.** Final replies, the two waiting hooks, message queue, installer.
       *Done when:* tests with the real hook files show: headless runs and a stopped app aren't delayed, a waiting hook ends with its
       session, no message is lost, and install and uninstall leave other hooks alone. (part of C6, C7, C8, C9, C11, C16)
 - [ ] **4. First real terminal run,** before building the page.

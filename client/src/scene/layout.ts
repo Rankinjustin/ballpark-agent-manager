@@ -299,7 +299,7 @@ const CARD_TARGET: Record<Card['kind'], Target> = {
 export function placements(state: Pick<BallparkState, 'roster' | 'assignments'> & { jobs?: Job[] },
   now = Date.now()): Placement[] {
   const byPlayer = new Map(state.assignments.map((a) => [a.playerId, a]));
-  const carded = new Map(cards({ assignments: state.assignments, jobs: state.jobs ?? [] }).reverse()
+  const carded = new Map(cards({ ...state, jobs: state.jobs ?? [] }).reverse()
     .map((c) => [c.playerId, CARD_TARGET[c.kind]]));
   const used = new Map<Target, number>();
   // Batting practice is on while some hitter is testing at the turtle; only then do pitchers shag fly balls.

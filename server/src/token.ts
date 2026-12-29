@@ -1,5 +1,5 @@
 import { randomBytes, timingSafeEqual } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { IncomingMessage } from 'node:http';
 
@@ -9,6 +9,19 @@ export function createToken(dataDir: string): string {
   mkdirSync(dataDir, { recursive: true });
   writeFileSync(join(dataDir, 'token'), token, 'utf8');
   return token;
+}
+
+/** The secret of the hooks in terminal sessions. It outlives a restart, because hooks that wait connect again. */
+export function hookSecret(dataDir: string): string {
+  const file = join(dataDir, 'hook-secret');
+  try {
+    const old = readFileSync(file, 'utf8').trim();
+    if (old.length >= 32) return old;
+  } catch { /* first start */ }
+  const secret = randomBytes(32).toString('hex');
+  mkdirSync(dataDir, { recursive: true });
+  writeFileSync(file, secret, { encoding: 'utf8', mode: 0o600 });
+  return secret;
 }
 
 /** Constant-time compare of a given value against an expected secret; false when either is missing. */

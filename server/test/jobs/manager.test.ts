@@ -374,22 +374,21 @@ describe('jobSettings', () => {
       .some((r) => r.includes('Mono') || r.includes('deploy'))).toBe(false);
   });
 
-  it('every job is denied Read and Edit of the ballpark data dir (token, other jobs)', () => {
+  it('every job is denied Read and Edit of the ballpark data dir (secrets, other jobs, conversations)', () => {
     const dataDir = 'C:\\My Apps\\brewersBallpark\\data';
     const rules = (jobSettings('C:\\x', dataDir) as { permissions: { deny: string[] } }).permissions.deny;
     const base = 'My Apps/brewersBallpark/data';
     for (const tool of ['Read', 'Edit']) {
       for (const d of ['c', 'C']) {
-        expect(rules).toContain(`${tool}(//${d}/${base}/token)`);
-        expect(rules).toContain(`${tool}(//${d}/${base}/jobs/**)`);
+        expect(rules).toContain(`${tool}(//${d}/${base}/**)`);
       }
     }
     // Same rules for a read-only job, alongside its folder's denies.
     expect((jobSettings('C:\\Mono\\vendor', dataDir, MONO) as { permissions: { deny: string[] } })
-      .permissions.deny).toContain(`Read(//c/${base}/jobs/**)`);
+      .permissions.deny).toContain(`Read(//c/${base}/**)`);
     // Git Bash and forward-slash forms of the data dir give the same rules.
     expect((jobSettings('C:\\x', '/c/My Apps/brewersBallpark/data/') as {
-      permissions: { deny: string[] } }).permissions.deny).toContain(`Read(//C/${base}/token)`);
+      permissions: { deny: string[] } }).permissions.deny).toContain(`Read(//C/${base}/**)`);
   });
 
   it('every job is denied edits of the app folder itself', () => {

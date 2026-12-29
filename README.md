@@ -47,8 +47,8 @@ To try it without Claude Code, run `npm run demo` while the server is running: i
 
 Claude Code can run a small program at fixed moments ("hook events"): when a session starts, when you send a
 prompt, before and after each tool call, when it needs your attention, when a helper agent starts or stops, and
-when it finishes. The setup step registers one tiny script for those events. That is the only connection between
-Claude Code and the ballpark.
+when it finishes. The setup step registers one tiny script for those events, and a second one that lets you answer a
+terminal session from the ballpark. That is the only connection between Claude Code and the ballpark.
 
 ```
  Your terminal(s)                         This app (all on 127.0.0.1)                      Your browser
@@ -87,6 +87,10 @@ Step by step:
 4. **The page gets the new state over a WebSocket** and moves the players: fielding drills while working, batting
    practice (pitchers: the bullpen) while testing, and back to the dugout when waiting for you or done. Hover or
    click a player to read his goal and latest activity.
+5. **Sessions in a terminal can be answered.** When a turn ends, `ballpark-wait.mjs` waits in the background with Claude's
+   reply, and a message from the ballpark wakes the session. Beside a permission prompt it waits for Allow or Deny, while the
+   terminal's own prompt keeps working. It leaves at once when the app isn't running, and anywhere that isn't a terminal
+   (VS Code panel, headless runs).
 
 The full table of events and what each one changes is in [docs/how-it-works.md](docs/how-it-works.md).
 
@@ -95,13 +99,15 @@ The full table of events and what each one changes is in [docs/how-it-works.md](
 - **Read:** event names, session ids, the working folder and its git branch, tool names, short summaries of tool
   inputs (a file name, the first words of a command or search), the first words of your prompts, and Claude Code's
   notification text. The hook script drops file contents, tool output and everything else the server doesn't use
-  (and cuts long text to 500 characters) before it sends the event, so file contents and Claude's replies never
-  reach the server in watch mode.
+  (and cuts long text to 500 characters) before it sends the event.
+- **Read in terminal sessions only:** your prompts and Claude's final replies in full, and everything a permission prompt asks
+  for (the whole command, or the content of a file to write), so that you can see what you allow.
 - **Redacted:** common secret formats (tokens, passwords, API keys, `Authorization`/`Bearer` headers, URLs with a
   password, well-known provider key shapes) are masked before anything is stored or shown. This is pattern matching,
   so an unusual secret can slip through.
 - **Kept:** the field state is saved to `data/state.json` in this folder, so the field survives a restart. Sessions
-  silent for 30 minutes leave the field.
+  silent for 30 minutes leave the field. The prompts and replies of terminal sessions are in `data/conversations/` and are
+  deleted after 30 days. The content of a permission prompt is not saved once it is answered.
 - **Nothing leaves your machine.** The server only listens on `127.0.0.1`, refuses requests from other web sites,
   and needs a fresh random token (made on every start) for the live state and for anything that changes something.
 
@@ -174,7 +180,8 @@ npm run hook:uninstall   # remove it again (only the Ballpark entries)
   Use `--settings <file>` to install into a different settings file instead.
 - Before each change it writes a backup next to the file: `settings.json.ballpark-bak-<time>`.
 - Installing twice changes nothing; your other hooks and settings are left as they are.
-- The hook command contains this folder's full path. **Run `npm run hook:install` again after you move or rename this
+- It adds two scripts: one that reports events, and one that waits for your answer to a terminal session.
+- The hook commands contain this folder's full path. **Run `npm run hook:install` again after you move or rename this
   folder, or after updating the app** (new versions may listen to more events, e.g. for helper agents).
 
 ## Commands

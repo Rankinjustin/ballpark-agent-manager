@@ -70,7 +70,7 @@ describe('job rules on any OS', () => {
     const rules = deny('/home/sam/mono/vendor/lib', cfg, '/home/sam/brewersBallpark/data');
     expect(rules).toEqual(expect.arrayContaining(['Edit(//srv/platform/**)',
       'Edit(//home/sam/mono/vendor/**)', 'Bash(*deploy.sh*)',
-      'Read(//home/sam/brewersBallpark/data/token)', 'Read(//home/sam/brewersBallpark/data/jobs/**)']));
+      'Read(//home/sam/brewersBallpark/data/**)']));
     expect((jobSettings('/home/sam/mono/vendor/lib', undefined, cfg) as { hooks?: unknown }).hooks).toBeDefined();
     expect(underAny('/home/sam/mono/vendorX', cfg.readOnlyDirs)).toBe(false);
     expect(underAny('/home/sam/mono', cfg.readOnlyDirs)).toBe(false);
@@ -89,7 +89,7 @@ describe('hook script port', () => {
     const port = (s.address() as { port: number }).port;
     const root = tmp('bb-hookport-');
     mkdirSync(join(root, 'hooks'));
-    copyFileSync(join(__dirname, '../../hooks/ballpark-hook.mjs'), join(root, 'hooks', 'ballpark-hook.mjs'));
+    for (const f of ['ballpark-hook.mjs', 'ballpark-lib.mjs']) copyFileSync(join(__dirname, '../../hooks', f), join(root, 'hooks', f));
     writeFileSync(join(root, 'ballpark.local.json'), JSON.stringify({ port }));
     const env = { ...process.env };
     delete env.BALLPARK_URL;

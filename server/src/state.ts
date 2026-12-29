@@ -1,6 +1,6 @@
-import { describeActivity, describeGoal, GOAL_TOOLS, isMeaningfulPrompt, isTestCommand, redact, testTarget } from '@bb/shared';
+import { describeActivity, describeGoal, GOAL_TOOLS, isMeaningfulPrompt, isNotification, isTestCommand, redact, testTarget } from '@bb/shared';
 import type {
-  Assignment, BallparkState, GoalMemo, GoalTool, HookEvent, Job, JobEvent, PlayerStatus, RosterEntry,
+  Assignment, BallparkState, GoalMemo, GoalTool, HookEvent, Job, JobEvent, PlayerStatus, RosterEntry, Terminal,
 } from '@bb/shared';
 
 export type { JobEvent };
@@ -124,6 +124,7 @@ function applyCore(s: BallparkState, ev: HookEvent, now: number, rng: () => numb
   if (sub) return sub;
   switch (name) {
     case 'UserPromptSubmit':
+      if (isNotification(ev.prompt)) return patch(s, id, { status: 'working', updatedAt: now });
       return patch(s, id, { status: 'working',
         label: redact((ev.prompt ?? '').replace(/\s+/g, ' ')).trim().slice(0, 80), updatedAt: now });
     case 'PreToolUse':
@@ -135,7 +136,8 @@ function applyCore(s: BallparkState, ev: HookEvent, now: number, rng: () => numb
       // Claude Code's ~60 s idle reminder after Stop is not a request for attention.
       const cur = s.assignments.find((a) => a.sessionId === id);
       const idle = ev.notification_type === 'idle_prompt' || /waiting for your input/i.test(ev.message ?? '');
-      if (cur?.status === 'done' && idle) return patch(s, id, { updatedAt: now });
+      // And while a helper asks, it is the helper who waits.
+      if ((cur?.status === 'done' && idle) || s.terminals?.[id]?.asks.some((x) => x.helper)) return patch(s, id, { updatedAt: now });
       const msg = redact((ev.message ?? '').replace(/\s+/g, ' ')).trim().slice(0, 80);
       return patch(s, id, { status: 'waiting', lastActivity: msg, updatedAt: now });
     }
@@ -227,7 +229,7 @@ function enrich(s: BallparkState, ev: HookEvent, now: number, deps: HookDeps): B
     }
   } else if (name === 'UserPromptSubmit' && !ev.agent_id) {
     delete m.testing;
-    if (isMeaningfulPrompt(ev.prompt)) {
+    if (isMeaningfulPrompt(ev.prompt) && !isNotification(ev.prompt)) {
       m.purpose = redact((ev.prompt ?? '').replace(/\s+/g, ' ').trim()).slice(0, PURPOSE_MAX);
       m.tools = [];
     }
@@ -273,20 +275,25 @@ function enrich(s: BallparkState, ev: HookEvent, now: number, deps: HookDeps): B
  * (a synchronous cache read; the caller refreshes goals with refreshGoals when a branch arrives later).
  */
 export function applyHookEvent(s: BallparkState, ev: HookEvent, now: number, deps: HookDeps = {}): BallparkState {
-  return markHelpers(enrich(applyCore(s, ev, now, deps.rng ?? Math.random), ev, now, deps));
+  return markAsking(enrich(applyCore(s, ev, now, deps.rng ?? Math.random), ev, now, deps));
 }
 
 export function sweepStale(s: BallparkState, now: number): BallparkState {
   // Manager players live as long as their job; the job's own events free them.
-  const fresh = (a: Assignment) => a.source === 'manager' || now - a.updatedAt <= STALE_MS;
+  // So do terminal sessions that wait for a message or have something for the owner.
+  const open = (t: Terminal | undefined) => !!t && (!!t.waiting || !!t.reply?.shown || t.asks.length + t.queue.length > 0);
+  const fresh = (a: Assignment) => a.source === 'manager' || now - a.updatedAt <= STALE_MS || open(s.terminals?.[a.sessionId]);
   const stale = new Set(s.assignments.filter((a) => !fresh(a)).map((a) => a.sessionId));
   const assignments = s.assignments.filter((a) => fresh(a) && !(a.parentSessionId && stale.has(a.parentSessionId)));
   const unassigned = s.unassigned.filter((u) => now - u.updatedAt <= STALE_MS
     && ![...stale].some((p) => u.id.startsWith(p + '#')));
+  // A terminal whose window was closed without a word is over too; if it wasn't, its next turn brings it back.
+  const over = Object.entries(s.terminals ?? {}).filter(([sid, t]) => !t.ended && !open(t) && now - t.updatedAt > STALE_MS
+    && !assignments.some((a) => a.sessionId === sid));
   const tombs = s.stoppedChildren?.filter((x) => x.until > now);
   const tombsSame = (tombs?.length ?? 0) === (s.stoppedChildren?.length ?? 0);
-  if (assignments.length === s.assignments.length && unassigned.length === s.unassigned.length && tombsSame) return s;
-  return { ...s, assignments, unassigned, ...(tombs ? { stoppedChildren: tombs } : {}) };
+  if (assignments.length === s.assignments.length && unassigned.length === s.unassigned.length && tombsSame && !over.length) return s;
+  return { ...s, assignments, unassigned, ...(over.length ? { terminals: { ...s.terminals, ...Object.fromEntries(over.map(([k, t]) => [k, { ...t, ended: true }])) } } : {}), ...(tombs ? { stoppedChildren: tombs } : {}) };
 }
 
 /** Player status for a job phase; a resting job has no player. */
@@ -294,12 +301,23 @@ const PHASE_STATUS: Partial<Record<Job['phase'], PlayerStatus>> = {
   working: 'working', waiting: 'waiting', finished: 'done', broken: 'error',
 };
 
-/** A job's helper with an open request waits; without one it works. Its lead goes on either way. */
-function markHelpers(s: BallparkState): BallparkState {
-  const asking = new Set(s.jobs.flatMap((j) => j.dugout.filter((d) => d.helper && d.answer === undefined).map((d) => d.helper)));
-  const wrong = (a: Assignment) => !!a.parentSessionId?.startsWith('job:') && asking.has(a.sessionId) !== (a.status === 'waiting');
+/**
+ * Whoever has an open request waits, whatever late events say: a helper (its lead goes on), or a session in a terminal. A helper
+ * without one works.
+ */
+function markAsking(s: BallparkState): BallparkState {
+  const asking = new Set([...s.jobs.flatMap((j) => j.dugout.filter((d) => d.helper && d.answer === undefined).map((d) => d.helper!)),
+    ...Object.entries(s.terminals ?? {}).flatMap(([sid, t]) => t.asks.map((x) => x.helper ?? sid))]);
+  const wrong = (a: Assignment) => (asking.has(a.sessionId) ? a.status !== 'waiting' : !!a.parentSessionId && a.status === 'waiting');
   if (!s.assignments.some(wrong)) return s;
   return { ...s, assignments: s.assignments.map((a) => (wrong(a) ? { ...a, status: a.status === 'waiting' ? 'working' : 'waiting' } : a)) };
+}
+
+/** Changes what is known of a terminal session, and the status of its player. */
+export function setTerminal(s: BallparkState, sid: string, p: Partial<Terminal>, now: number, status?: PlayerStatus): BallparkState {
+  const cur = s.terminals?.[sid] ?? { asks: [], queue: [], wakes: 0 };
+  const next = { ...s, terminals: { ...s.terminals, [sid]: { ...cur, ...p, updatedAt: now } } };
+  return markAsking(status ? patch(next, sid, { status, updatedAt: now }) : next);
 }
 
 function setJob(s: BallparkState, id: string, p: Partial<Job>, now: number): BallparkState {
@@ -336,7 +354,7 @@ function seatJob(s: BallparkState, j: Job, now: number): BallparkState {
 }
 
 export function applyJobEvent(s: BallparkState, ev: JobEvent, now: number): BallparkState {
-  return markHelpers(applyJob(s, ev, now));
+  return markAsking(applyJob(s, ev, now));
 }
 
 function applyJob(s: BallparkState, ev: JobEvent, now: number): BallparkState {

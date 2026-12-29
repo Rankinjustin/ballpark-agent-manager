@@ -101,11 +101,11 @@ function dirDeny(dirs: string[]): string[] {
 }
 
 /**
- * Read and Edit denies for the ballpark data dir: `token` (the global UI token) and `jobs/**` (every job's job.json
- * holds its MCP secret). A Read deny also blocks Edit and Write on the path; Edit is listed for NotebookEdit.
+ * Read and Edit denies for the ballpark data dir: it holds the page's token, the hooks' secret, every job's MCP secret and the
+ * conversations of terminal sessions. A Read deny also blocks Edit and Write on the path; Edit is listed for NotebookEdit.
  */
 export function dataDirDeny(dataDir: string): string[] {
-  return ['Read', 'Edit'].flatMap((t) => [...pathRules([t], dataDir, 'token'), ...pathRules([t], dataDir, 'jobs/**')]);
+  return pathRules(['Read', 'Edit'], dataDir, '**');
 }
 
 /**

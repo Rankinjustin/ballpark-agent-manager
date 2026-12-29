@@ -2,12 +2,12 @@ import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve, dirname, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { HOOK_EVENTS, installHook, uninstallHook } from '../installHook';
+import { installHook, uninstallHook } from '../installHook';
 
-// The hook command points at this checkout's hooks/ folder, wherever it is; re-run install after moving the folder.
+// The hooks point at this checkout's hooks/ folder, wherever it is; re-run install after moving the folder.
 const here = dirname(fileURLToPath(import.meta.url));
-const hookScript = resolve(here, '../../../hooks/ballpark-hook.mjs').split(sep).join('/');
-const COMMAND = `node "${hookScript}"`;
+const hooksDir = resolve(here, '../../../hooks').split(sep).join('/');
+const hookScript = `${hooksDir}/ballpark-hook.mjs`;
 
 const args = process.argv.slice(2);
 const action = args[0];
@@ -36,12 +36,12 @@ if (action === 'install' && /["$`%]/.test(hookScript)) {
 }
 
 try {
-  const r = action === 'install' ? installHook(settingsFile, COMMAND) : uninstallHook(settingsFile);
+  const r = action === 'install' ? installHook(settingsFile, hooksDir) : uninstallHook(settingsFile);
   console.log(`settings: ${settingsFile}`);
-  console.log(`command:  ${COMMAND}`);
+  console.log(`hooks:    ${hooksDir}`);
   if (!r.changed) console.log(action === 'install' ? 'Already installed; no changes.' : 'Not installed; no changes.');
   else {
-    console.log(action === 'install' ? `Installed Ballpark hook for ${HOOK_EVENTS.length} events.` : 'Removed Ballpark hook entries.');
+    console.log(action === 'install' ? 'Installed the Ballpark hooks.' : 'Removed the Ballpark hooks.');
     if (r.backup) console.log(`backup:   ${r.backup}`);
   }
 } catch (e) {

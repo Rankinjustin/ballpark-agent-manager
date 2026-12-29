@@ -52,8 +52,12 @@ export function loadState(file: string, roster: RosterEntry[]): BallparkState {
       .map(afterRestart);
     // Jobs that were mid-run when the server stopped show their player as errored; their helpers are gone.
     const dead = new Set(jobs.filter((j) => j.error === 'server restarted').map((j) => 'job:' + j.id));
+    // The hooks beside open terminals connect again and bring their requests back.
+    const terminals = Object.fromEntries(Object.entries(p.terminals ?? {})
+      .filter(([, t]) => t && Array.isArray(t.queue) && Number.isFinite(t.wakes) && Number.isFinite(t.updatedAt))
+      .map(([sid, t]) => [sid, { ...t, asks: [], waiting: false }]));
     return {
-      roster, unassigned: p.unassigned, jobs,
+      roster, unassigned: p.unassigned, jobs, ...(p.terminals ? { terminals } : {}),
       ...(validMemo(p.goalMemo) ? { goalMemo: p.goalMemo } : {}),
       assignments: assignments.filter((a) => !a.parentSessionId?.startsWith('job:')).map((a) => (dead.has(a.sessionId) ? { ...a, status: 'error' as const } : a)),
     };

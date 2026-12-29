@@ -8,6 +8,8 @@ mode runs a job, the security model, and exactly what data is read and stored.
 | Piece | Where | Job |
 |---|---|---|
 | Hook script | `hooks/ballpark-hook.mjs` | Run by Claude Code for each hook event; forwards the event JSON to the server |
+| Waiting hook | `hooks/ballpark-wait.mjs` | In terminal sessions: waits for the owner's message or permission answer |
+| Terminal sessions | `server/src/terminals.ts` | Their replies, messages, permission prompts and conversation files |
 | Hook installer | `server/src/installHook.ts`, `server/src/cli/hook.ts` | Adds/removes the hook in the user-level Claude Code `settings.json` |
 | Server | `server/src/app.ts`, `index.ts` | HTTP + WebSocket on `127.0.0.1`; owns the field state |
 | Reducer | `server/src/state.ts`, `shared/src/activity.ts`, `shared/src/goal.ts` | Pure functions: event + old state -> new state |
@@ -26,6 +28,23 @@ installer registers it with `"async": true` and a 5 s timeout, so Claude Code ne
 
 The server checks the body (valid JSON, a `hook_event_name` and a `session_id`, at most 1 MB), runs the reducer,
 answers 204, saves the state (debounced) and sends the new state to every open page over `/ws`.
+
+### Answering a terminal session
+
+A second hook, `ballpark-wait.mjs`, runs on `Stop` (registered with `asyncRewake`, so in the background) and on `PermissionRequest`
+(beside the terminal's own prompt). It works only in a terminal session (`CLAUDE_CODE_ENTRYPOINT` is `cli`) that isn't a job, and only
+with the secret in `data/hook-secret`. It keeps one request to `/hook/wait` open; the server ends that request with an answer, or
+without one to let the hook go. If the app isn't there the hook exits at once. If the app restarts, the hook connects again.
+
+- **After a turn** it brings Claude's reply. The card appears after 30 seconds, unless the owner types in the terminal first, or a
+  helper still works in the background (Claude then goes on by itself).
+- **A message** ends the hook with exit code 2 and the text on stderr, which wakes the session. It counts as delivered when its id comes
+  back in the session's next prompt, or when the turn it started has ended. If the owner typed at the same moment, it goes again after
+  that turn. Claude Code takes 8 of these in a row; then the owner has to type in the terminal once.
+- **A permission prompt** can be answered on either side. A no in the terminal ends the hook. After a yes, the card goes when the tool is
+  done; for slow ones the server asks `claude agents --json` now and then whether the session still waits. It can't do that for a
+  helper's request, because Claude Code then calls the session busy.
+- The hook ends with its terminal: it checks every 2 seconds whether Claude Code is still there.
 
 ### Events and what they change
 
@@ -123,6 +142,8 @@ share a folder: they get no edit tools, and the shell guard blocks the usual fil
 - **Localhost only.** The server binds `127.0.0.1`. Requests whose `Host` or `Origin` is not the app's own
   (`127.0.0.1:<port>`, `localhost:<port>`, and in `npm run dev` only the Vite dev page on 5173) get 403, which blocks
   other web sites and DNS-rebinding tricks. The hook sends no `Origin` and needs no token: it can only report events.
+- **Hook secret.** `data/hook-secret` stays the same across restarts. Only a hook that sends it can wait for messages or permission
+  answers, or add to a conversation. Answers themselves come only from the page, with its token.
 - **Per-start token.** Each server start writes a new random 32-byte token to `data/token`, once it has the port (a
   second start on a busy port leaves the running server's token alone). Every `/api/*` route except the MCP routes,
   and `GET /state`, need it in `X-Ballpark-Token`; the `/ws` feed takes it as `?token=` (browsers can't set
@@ -133,7 +154,7 @@ share a folder: they get no edit tools, and the shell guard blocks the usual fil
   page request. No CORS headers are sent, so other sites can't read the page.
 - **Per-job secrets.** A job never sees the global token. It gets its own random secret that opens only
   `/api/mcp/<its id>/*`, so it can't answer its own permission prompts, start jobs or touch other jobs. Jobs are
-  denied reading `data/token` and `data/jobs/**`, editing the app folder, and shell commands that name the server
+  denied reading anything in the data folder, editing the app folder, and shell commands that name the server
   or the data folder.
 - **Jobs are not sandboxed.** A job runs as you, with your files, network and tools. Every rule above is Claude Code
   permission rules plus a pattern-matching hook: defence in depth, not a boundary. A command can reach the token or
@@ -142,7 +163,7 @@ share a folder: they get no edit tools, and the shell guard blocks the usual fil
   read `data/token` and drive the app.
 - **Static files** (`npm start`) come only from `client/dist`: undecodable paths, `..`, backslashes, NUL and dot-files
   are refused, and nothing under `data/` is ever served.
-- **The hook is harmless when the app is off:** it times out in under half a second, prints nothing and exits 0.
+- **The hooks are harmless when the app is off:** they print nothing and exit 0 within half a second.
 
 ## Privacy: what is read, redacted and stored
 
@@ -153,12 +174,14 @@ share a folder: they get no edit tools, and the shell guard blocks the usual fil
 | Tool names and a short summary of tool inputs (file name, first words of a command, search pattern, host of a URL) | yes | the latest summary per player | "doing now" |
 | Prompts | the text, to pick a purpose | first 80 characters as the label; a purpose (up to 300 characters) kept server-side only | label and goal sentence |
 | Notification text | yes | first 80 characters | "doing now" |
-| File contents, tool output, Claude's replies (watch mode) | **no**: the hook drops them before sending | no | no |
+| File contents, tool output (watch mode) | **no**: the hook drops them before sending | no | no |
+| Terminal sessions: prompts and Claude's final replies | in full | in `data/conversations/`, 30 days; the start of the last reply in the state | card and player page |
+| Terminal sessions: what a permission prompt asks for, including file contents | yes | only while the prompt is open | card |
 | Manager jobs: task, stream output, questions and answers | yes | task and job state in `data/`, last feed lines | job panel |
 
 The hook sends only the event fields the server uses and these tool-input fields: file/notebook path, path,
 pattern, query, URL, command, description, subagent type, skill and the background flag; every string is cut to 500
-characters. Everything that is stored or shown passes through `redact()` first, which masks common secret formats:
+characters, except the prompt in a terminal session. Everything that is stored or shown passes through `redact()` first, which masks common secret formats:
 `Authorization` and `Bearer` headers, `--token=`/`--password`/`--api-key`-style flags, `name_token=...`/`secret=...`
 and `api_key: ...`/`password: ...` pairs, `x-api-key` headers, passwords in URLs, and well-known key shapes
 (`sk-...`, `sk_live_...`, `ghp_`/`gho_`/`github_pat_...`, `glpat-...`, `npm_...`, `AIza...`, `xoxb-`/`xoxp-...`,
@@ -166,5 +189,5 @@ and `api_key: ...`/`password: ...` pairs, `x-api-key` headers, passwords in URLs
 
 **Nothing leaves the machine.** The server makes no outgoing connections; the only other programs it runs are `git`
 (branch names), `claude` (your manager jobs, which talk to Anthropic exactly like any Claude Code session you start
-yourself) and the process lookups above. Delete `data/` to forget everything; `npm run hook:uninstall` removes the
+yourself, and `claude agents --json`, which lists the open sessions) and the process lookups above. Delete `data/` to forget everything; `npm run hook:uninstall` removes the
 hook.

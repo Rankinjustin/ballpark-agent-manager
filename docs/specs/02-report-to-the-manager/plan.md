@@ -40,10 +40,10 @@ seconds.
 - **Dismiss** ends the idle process, frees the folder and the player, and keeps the session.
 - **Call back** gives the session a player again, after checking the folder and the limit of six.
 
-**3. The watching hook stays quick.** It also sends Claude's final reply. Replies and prompts go into one file per session in the
+**3. The watching hook stays quick.** The waiting hook brings Claude's final reply. Replies and prompts go into one file per session in the
 app's data folder, behind the page's token and blocked for jobs. They are not part of the state sent to the page on every change.
 
-**4. Two new hook files wait for the owner.**
+**4. A new hook file waits for the owner,** at two moments.
 
 | | After a turn | Beside a permission prompt |
 |---|---|---|
@@ -54,8 +54,9 @@ app's data folder, behind the page's token and blocked for jobs. They are not pa
 - A message counts as delivered only when the session shows it received it. Until then it stays queued and visible.
 - Claude Code reports a delivered message as if the owner had typed. The server recognizes these, so they don't clear cards or reset
   the count of 8.
-- Saying no in the terminal runs no hook. While a terminal's permission card is open, the server asks Claude Code every few seconds
-  whether that session is still waiting.
+- Saying no in the terminal ends the waiting hook, so its card goes at once. After a yes, the card goes when the tool is done. For slow
+  tools the server asks Claude Code every few seconds whether that session is still waiting. That doesn't work while a subagent asks:
+  its card stays until the tool is done.
 - The full command or change is sent and shown. If it is too long to show, the card has no Allow and points to the terminal.
 - A session that is waiting for a message is no longer dropped after 30 minutes without activity.
 

@@ -16,7 +16,7 @@ npm workspaces, TypeScript everywhere, Node >= 22, vitest.
 | `server/src/jobs/` | Manager mode: spawns/kills `claude -p` (`manager.ts`), per-job settings and deny rules (`jobFiles.ts`), plays (`plays.ts`), dugout questions/permissions (`dugout.ts`), one editing job per folder (`folders.ts`). Not wired up yet: check commands (`check.ts`) and git (`runGit.ts`), for spec 02 task 7 |
 | `client/` | React + React Three Fiber page: `scene/` (stadium, players, drills), `ui/` (panels, job form) |
 | `mcp/` | `index.ts`: the players' MCP server (`ask_manager`, `submit_plan`, `report_step`, `permission`) |
-| `hooks/` | `ballpark-hook.mjs` (installed into the user's Claude Code settings), `readonly-guard.mjs` (job shell guard) |
+| `hooks/` | Installed into the user's Claude Code settings: `ballpark-hook.mjs` (reports events), `ballpark-wait.mjs` (waits for the owner's answer to a terminal session). `readonly-guard.mjs` is the job shell guard |
 | `docs/` | `design.md` (product design), `plan*.md` (finished plans 1, 2, 2b), `history/` (build ledger and task briefs) |
 
 ## Commands
@@ -54,8 +54,13 @@ there is no AI behind him. In code, `source: 'manager'` and "manager job" mean a
   prints a warning for `Write(path)`/`NotebookEdit(path)` rules. Emit Edit rules only.
 - The UI token changes on every server start. The page gets it only on a real browser navigation (`Sec-Fetch-*`
   headers) and reloads itself when the server refuses it. `/state` and `/ws` need it; `/hook` does not.
-- The hook must never slow or break a Claude Code session: it is async, exits within ~0.5 s, prints nothing, and
+- The watching hook must never slow or break a Claude Code session: it is async, exits within ~0.5 s, prints nothing, and
   sends only the fields the server reads (no file contents or tool output).
+- The waiting hook may wait for the owner: in the background after a turn, and beside a permission prompt. It must exit 0 without
+  output at once unless `CLAUDE_CODE_ENTRYPOINT` is `cli` and the app answers. In a headless run it would hang the run.
+- Facts about Claude Code that `terminals.ts` relies on (2.1.358): a no in the terminal kills the permission hook, a yes doesn't;
+  `claude agents --json` says `busy`, not `waiting`, while a helper asks; hook events can arrive late or not at all.
+- Tests that run hooks must strip `CLAUDE*` and `BALLPARK*` from the environment: they may run inside a Claude session.
 - `JobManager` calls emit their events synchronously, before they return. Code that reacts to an event must not start or
   stop jobs based on state the caller hasn't saved yet (one assignment once started 21 agents this way).
 - Regexes in `readonly-guard.mjs` run on every job command: keep them linear-time (no ambiguous repeats like

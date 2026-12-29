@@ -54,6 +54,9 @@ describe('a job and its cards', () => {
     expect(await t.cards()).toEqual([]);
     // A Dismiss meant for the old result does nothing to a player who is back at work.
     expect((await t.post(`/api/jobs/${id}/dismiss`)).status).toBe(409);
+    await t.ask(id, { kind: 'question', text: 'which one?' });
+    expect((await t.post(`/api/jobs/${id}/dismiss`)).status).toBe(409);
+    expect((await t.cards())[0]!.kind).toBe('question');
     expect((await t.post(`/api/jobs/${id}/reply`, { text: 'enough' })).status).toBe(200);
     await t.until(id, 'finished', 'done: enough');
 

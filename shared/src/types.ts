@@ -42,8 +42,30 @@ export type JobEvent =
   | { type: 'resumed'; id: string; playerId?: string }
   /** A finished player started another turn (a message reached him). */
   | { type: 'working'; id: string };
+/** A permission prompt or question that is open in a terminal, for as long as the hook beside it waits. */
+export interface TerminalAsk { id: string; kind: 'question' | 'permission'; text: string; at: number;
+  /** Session key of the helper that asks; unset when it is the session itself. */
+  helper?: string; cut?: boolean;
+  /** Claude Code's own question dialog. */
+  questions?: { question: string; options: { label: string; description?: string }[]; multi?: boolean }[] }
+/** A Claude session in a terminal, as far as it can be answered from the page. */
+export interface Terminal {
+  /** Its hook waits, so a message gets there now. */
+  waiting?: boolean;
+  /** The start of its last reply, until the owner answers, dismisses it or types in the terminal. `shown`: it has its card. */
+  reply?: { text: string; at: number; shown?: boolean };
+  /** The hook that brought the last reply. */
+  turn?: string;
+  asks: TerminalAsk[];
+  /** Messages on their way. `sent`: handed to the session, which hasn't shown yet that it got it. */
+  queue: { text: string; at: number; sent?: string }[];
+  /** Messages in a row since the owner last typed there; Claude Code takes `MAX_WAKES`. */
+  wakes: number; ended?: boolean; updatedAt: number }
+export const MAX_WAKES = 8;
 export interface BallparkState { roster: RosterEntry[]; assignments: Assignment[]; unassigned: { id: string; updatedAt: number }[];
   jobs: Job[];
+  /** By session id. */
+  terminals?: Record<string, Terminal>;
   /** Recently stopped subagent child keys; late async tool events for them are ignored. */
   stoppedChildren?: { key: string; until: number }[];
   goalMemo?: Record<string, GoalMemo>;
@@ -51,5 +73,7 @@ export interface BallparkState { roster: RosterEntry[]; assignments: Assignment[
   defaultCwd?: string }
 export interface HookEvent { hook_event_name: string; session_id: string; cwd?: string; tool_name?: string;
   prompt?: string; message?: string; notification_type?: string;
-  ballpark_job?: string; agent_id?: string; agent_type?: string; tool_use_id?: string; permission_mode?: string;
+  ballpark_job?: string; agent_id?: string; agent_type?: string; tool_use_id?: string; permission_mode?: string; prompt_id?: string;
+  /** Terminal sessions: the ballpark message in this prompt, and the tool call that is done. */
+  wake?: string; call?: string;
   tool_input?: Record<string, unknown> }

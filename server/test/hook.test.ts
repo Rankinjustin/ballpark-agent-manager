@@ -4,10 +4,12 @@ import { createServer as httpServer } from 'node:http';
 import { resolve } from 'node:path';
 
 const hook = resolve(__dirname, '../../hooks/ballpark-hook.mjs');
+// These tests may themselves run inside a Claude session.
+const clean = Object.fromEntries(Object.entries(process.env).filter(([k]) => !/^(CLAUDE|BALLPARK)/.test(k)));
 function run(url: string, stdin: string | null, extra: Record<string, string> = {}) {
   return new Promise<{ code: number | null; out: string; ms: number }>((res) => {
     const t = Date.now();
-    const p = spawn('node', [hook], { env: { ...process.env, BALLPARK_URL: url, ...extra } });
+    const p = spawn('node', [hook], { env: { ...clean, BALLPARK_URL: url, ...extra } });
     let out = '';
     p.stdout.on('data', (d) => (out += d));
     p.stderr.on('data', (d) => (out += d));
