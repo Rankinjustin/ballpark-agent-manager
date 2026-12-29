@@ -38,7 +38,9 @@ Not blocking, roughly in order of value:
 6. `resolveWindowsCommand` skips quoted PATH entries (`"C:\x"`).
 7. Drills polish: crowding at home plate (up to 6 coaches) and first base (up to 4 receivers); tee ball is static;
    far balls drawn large; hover tooltip can overlap the bottom legend; real-GPU frame rate never measured.
-8. The README screenshot (`docs/ballpark.png`) is from 2026-11-02; retake it from a real browser after visual changes.
+8. The read-only guard takes any `>` for writing to a file, so a Research or Review job can't run a harmless command such as
+   `node -e "() => {}"`.
+9. The README screenshot (`docs/ballpark.png`) is from 2026-11-02; retake it from a real browser after visual changes.
 
 ## Picking it up on another computer
 

@@ -19,7 +19,7 @@ clicked in a browser on the built page; the rest went through the app's routes.
 | C12 | Passed (2026-12-29) | In the page: a project with a check and a setup command, whose real folder had uncommitted work. Two Free tasks ran side by side, each in its own copy, and both checks passed. Commit, branch, status and files of the real folder were the same after every step. |
 | C15 | Open: the owner looks | The line and the cards come from one list (test). In screenshots with 1, 6 and 21 players they agreed. |
 | C13 | Terminals passed | App killed and started again: the idle terminal was reachable again, and nothing was lost or repeated. A job killed while its copy was being set up came back with Resume, and finished. |
-| C17 | Open: a real sign-in | The setting was clicked on and off in the page, against a scratch registry key. The exact command it registers was then run by hand: the app answered within 2 s, ran a job with a shell command, and no window appeared. Starting it twice changed nothing. Stop the ballpark ended every process. Signing in to Windows with it on has not been tried. |
+| C17 | Open: a real sign-in | The setting was clicked on and off in the page, against a scratch registry key. The exact command it registers was then run by hand, with only the program paths Windows has at sign-in: the app answered within 2 s, ran a job with a shell command, and no window appeared. Starting it twice changed nothing. Stop the ballpark ended every process. Signing in to Windows with it on has not been tried. |
 
 Also seen:
 

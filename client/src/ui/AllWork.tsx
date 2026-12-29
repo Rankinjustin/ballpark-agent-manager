@@ -35,7 +35,7 @@ export function AllWork() {
         </section>
       ))}
       <button className="jp-btn" onClick={() => select(NEW_PROJECT)}>Add a project</button>
-      <ThisApp atLogin={state.startAtLogin} atWork={state.jobs.filter((j) => j.phase === 'working').length} />
+      <ThisApp atLogin={state.startAtLogin} atWork={state.jobs.filter((j) => j.phase === 'working' || j.phase === 'waiting').length} />
     </>
   );
 }
@@ -49,7 +49,7 @@ function ThisApp({ atLogin, atWork }: { atLogin?: boolean; atWork: number }) {
     return r.ok;
   };
   const stop = () => {
-    const jobs = atWork ? `${atWork === 1 ? 'The job' : `The ${atWork} jobs`} at work now can be resumed later. ` : '';
+    const jobs = atWork ? `${atWork === 1 ? 'The unfinished job' : `The ${atWork} unfinished jobs`} can be resumed later. ` : '';
     if (window.confirm(`Stop the ballpark? ${jobs}Your terminal sessions go on. Start it again with npm start.`)) void post('/api/quit').then(setStopped);
   };
   if (stopped) return <div className="card-note" role="status">The ballpark is stopped. Start it again with npm start.</div>;

@@ -44,7 +44,7 @@ any terminal, in any project. A player walks onto the field for each session.
 **Start at sign-in (Windows).** Under **All work → This app**, turn on **Start when I sign in to Windows**. The app then runs without a
 window; open its page whenever you want it, and stop it with **Stop the ballpark** in the same place. It is off unless you turn it on.
 It adds one entry to your own sign-in list (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`), which runs `server/login.js`; turning it
-off removes the entry. On macOS and Linux this isn't available yet.
+off removes the entry. Do that before you delete this folder. On macOS and Linux this isn't available yet.
 
 To try it without Claude Code, run `npm run demo` while the server is running: it plays fake sessions.
 
