@@ -45,7 +45,10 @@ Found and fixed in this run:
 - `git worktree remove` emptied a real folder that was linked into the copy. The app now deletes copies itself.
 - With changes coming in all the time, the state wasn't saved to disk. It is now, within half a second.
 - In daily use after the switch: a helper that ran in the foreground stayed on the field when done, and a helper's report was shown as
-  something the owner had said.
+  something the owner had said. Pasted text was shown with the tags Claude Code puts around it.
+
+Known limit, seen once and explained from the code: when the app restarts while a terminal's helper works in the background, Claude Code
+calls that session busy, so the app can't reach it until its next turn ends. A message sent meanwhile waits.
 
 After the switch to the normal folder (2026-12-29), with the owner's real settings: the app started hidden, two jobs saved by the old
 version opened as earlier work, and a new terminal showed up and answered a message from the ballpark in 1.8 s.

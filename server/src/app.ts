@@ -518,6 +518,8 @@ export async function createServer(
           return send(res, e instanceof TooLarge ? 413 : 400, '{"error":"bad body"}');
         }
         if (!isHookEvent(ev)) return send(res, 400, '{"error":"not a hook event"}');
+        // Claude Code puts tags around what the owner pasted.
+        if (typeof ev.prompt === 'string') ev.prompt = ev.prompt.replace(/<\/?pasted_content\b[^>]*>/g, '').trim();
         onHook(ev);
         // Only the hook of a terminal session has the secret.
         const inTerminal = checkHeader(req, 'x-ballpark-hook-secret', secret);

@@ -179,6 +179,15 @@ describe('messages to a terminal session', () => {
   });
 });
 
+it('text the owner pasted shows without the tags around it', async () => {
+  const t = await setup();
+  const a = t.session();
+  await a.types('<pasted_content id="1a2b">\nThe scoreboard is stuck\n</pasted_content id="1a2b">');
+  expect((await t.state()).assignments[0]!.label).toBe('The scoreboard is stuck');
+  expect((await a.term())!.title).toBe('The scoreboard is stuck');
+  expect(await a.said()).toEqual(['owner: The scoreboard is stuck']);
+});
+
 describe('permission prompts in a terminal', () => {
   it('allow and deny from the page; a helper is named; the whole command is shown', async () => {
     const t = await setup();
