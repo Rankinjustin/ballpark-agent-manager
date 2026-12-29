@@ -21,7 +21,7 @@ The build log with every decision is in `docs/history/progress.md`.
 
 1. **Players report to the manager** (`docs/specs/02-report-to-the-manager/`): approved and being built, one task at a time. See
    `tasks.md` there.
-2. **GitHub issues** (`docs/specs/03-github-issues/`): on hold until spec 02 is done, then rewritten.
+2. **GitHub issues** (`docs/specs/03-github-issues/`): rewritten for the new design, waiting for the owner's approval.
 3. **Other coding agents** besides Claude Code.
 
 ## Known gaps and backlog
