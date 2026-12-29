@@ -1,7 +1,8 @@
 // Stand-in for `claude -p --input-format stream-json --output-format stream-json --verbose`.
 // Writes its argv/env/cwd to fake-argv.json next to the --settings file, prints a system/init line, then answers
 // each stdin user message. Cues in the message text: CRASH (stderr + exit 3), EXIT0 (silent exit 0),
-// HANG (no answer), FAIL (result with is_error). Anything else: two assistant lines and a success result.
+// HANG (no answer), FAIL (result with is_error), HELPER (a background helper `ag1` makes tool call `h1`, and the turn ends while
+// it still works, until HELPER-DONE or HELPER-SILENT). Anything else: two assistant lines and a success result.
 import { renameSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import readline from 'node:readline';
@@ -44,6 +45,23 @@ rl.on('line', (line) => {
   if (text.includes('CRASH')) { process.stderr.write('boom: connection reset\n'); process.exit(3); }
   if (text.includes('EXIT0')) process.exit(0);
   if (text.includes('HANG')) return;
+  const tasks = (...list) => out({ type: 'system', subtype: 'background_tasks_changed',
+    tasks: [{ task_id: 'sh1', task_type: 'local_bash' }, ...list] });
+  if (text.includes('HELPER-SILENT')) { tasks(); return; }
+  if (text.includes('HELPER-DONE')) {
+    tasks();
+    out({ type: 'system', subtype: 'init', session_id: sid });
+    result('late', false);
+    return;
+  }
+  if (text.includes('HELPER')) {
+    out({ type: 'system', subtype: 'task_started', task_id: 'ag1', tool_use_id: 'call1', task_type: 'local_agent' });
+    tasks({ task_id: 'ag1', task_type: 'local_agent' });
+    out({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'tool_use', id: 'h1', name: 'Bash', input: {} }] },
+      parent_tool_use_id: 'call1', session_id: sid });
+    result('early', false);
+    return;
+  }
   if (text.includes('FAIL')) { result('model overloaded', true); return; }
   out({ type: 'assistant', message: { role: 'assistant', content: [{ type: 'text', text: 'echo: ' + text }] },
     parent_tool_use_id: null, session_id: sid });

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawn } from 'node:child_process';
 import { createServer as httpServer } from 'node:http';
+import { cards } from '@bb/shared';
 import type { RosterEntry, HookEvent, Job } from '@bb/shared';
 import { initialState, applyHookEvent as applyHook, applyJobEvent, isPlayerFree, sweepStale, STALE_MS } from '../src/state';
 // Seating is random in production; these tests expect the first free player.
@@ -17,7 +18,7 @@ const NOW = 1_000_000_000;
 const ev = (name: string, sid: string, extra: Partial<HookEvent> = {}): HookEvent =>
   ({ hook_event_name: name, session_id: sid, ...extra });
 const job = (extra: Partial<Job> = {}): Job => ({
-  id: 'j1', playerId: 'a', play: 'research', task: 'look around', cwd: '/x', phase: 'running',
+  id: 'j1', playerId: 'a', play: 'research', task: 'look around', cwd: '/x', phase: 'working',
   dugout: [], feed: [], startedAt: NOW, updatedAt: NOW, ...extra,
 });
 const withJob = (extra: Partial<Job> = {}) =>
@@ -33,35 +34,24 @@ describe('job reducer', () => {
   });
   it('dugout item -> waiting, answer -> working', () => {
     let s = applyJobEvent(withJob(), { type: 'dugout', id: 'j1', item }, NOW);
-    expect(s.jobs[0]!.phase).toBe('dugout');
+    expect(s.jobs[0]!.phase).toBe('waiting');
     expect(asg(s, 'job:j1')!.status).toBe('waiting');
     s = applyJobEvent(s, { type: 'answered', id: 'j1', itemId: 'i1', answer: 'yes' }, NOW);
-    expect(s.jobs[0]!.phase).toBe('running');
+    expect(s.jobs[0]!.phase).toBe('working');
     expect(s.jobs[0]!.dugout[0]!.answer).toBe('yes');
     expect(asg(s, 'job:j1')!.status).toBe('working');
   });
-  it('finished -> done at umpire', () => {
-    const s = applyJobEvent(withJob(), { type: 'finished', id: 'j1', result: 'ok' }, NOW);
-    expect(s.jobs[0]).toMatchObject({ phase: 'umpire', result: 'ok' });
+  it('finished -> done; dismissed frees the player; resumed seats him or someone else', () => {
+    let s = applyJobEvent(withJob(), { type: 'finished', id: 'j1', result: 'ok' }, NOW);
+    expect(s.jobs[0]).toMatchObject({ phase: 'finished', result: 'ok' });
     expect(asg(s, 'job:j1')!.status).toBe('done');
-  });
-  it('safe frees player', () => {
-    let s = applyJobEvent(withJob(), { type: 'finished', id: 'j1', result: 'ok' }, NOW);
-    s = applyJobEvent(s, { type: 'safe', id: 'j1' }, NOW);
-    expect(s.jobs[0]!.phase).toBe('safe');
-    expect(asg(s, 'job:j1')).toBeUndefined();
-  });
-  it('pulled frees player', () => {
-    const s = applyJobEvent(withJob(), { type: 'pulled', id: 'j1' }, NOW);
-    expect(s.jobs[0]!.phase).toBe('pulled');
+    s = applyJobEvent(s, { type: 'dismissed', id: 'j1' }, NOW);
+    expect(s.jobs[0]!.phase).toBe('resting');
     expect(s.assignments).toHaveLength(0);
-  });
-  it('out returns to running with feedback in feed', () => {
-    let s = applyJobEvent(withJob(), { type: 'finished', id: 'j1', result: 'ok' }, NOW);
-    s = applyJobEvent(s, { type: 'out', id: 'j1', feedback: 'redo it' }, NOW);
-    expect(s.jobs[0]!.phase).toBe('running');
-    expect(s.jobs[0]!.feed.join('\n')).toContain('redo it');
-    expect(asg(s, 'job:j1')!.status).toBe('working');
+    expect(cards(s)).toEqual([]);
+    s = applyJobEvent(s, { type: 'resumed', id: 'j1', playerId: 'b' }, NOW);
+    expect(s.jobs[0]).toMatchObject({ phase: 'working', playerId: 'b' });
+    expect(asg(s, 'job:j1')).toMatchObject({ playerId: 'b', status: 'working' });
   });
   it('a job player leaves testing when the test run ends', () => {
     const tool = (name: string, tool_use_id: string, command: string) =>
@@ -78,13 +68,15 @@ describe('job reducer', () => {
   it('a finished player that starts another turn is working again', () => {
     let s = applyJobEvent(withJob(), { type: 'finished', id: 'j1', result: 'ok' }, NOW);
     s = applyJobEvent(s, { type: 'working', id: 'j1' }, NOW);
-    expect(s.jobs[0]!.phase).toBe('running');
+    expect(s.jobs[0]!.phase).toBe('working');
     expect(asg(s, 'job:j1')!.status).toBe('working');
   });
-  it('died -> error', () => {
+  it('died -> error, but a result that is already there stands', () => {
     const s = applyJobEvent(withJob(), { type: 'died', id: 'j1', error: 'boom' }, NOW);
-    expect(s.jobs[0]).toMatchObject({ phase: 'trainer', error: 'boom' });
+    expect(s.jobs[0]).toMatchObject({ phase: 'broken', error: 'boom' });
     expect(asg(s, 'job:j1')!.status).toBe('error');
+    const done = applyJobEvent(withJob(), { type: 'finished', id: 'j1', result: 'ok' }, NOW);
+    expect(applyJobEvent(done, { type: 'died', id: 'j1', error: 'boom' }, NOW).jobs[0]!.phase).toBe('finished');
   });
   it('feed capped at 200', () => {
     let s = withJob();
@@ -116,8 +108,16 @@ describe('job reducer', () => {
     s = applyHookEvent(s, ev('SubagentStart', 'rs', { ballpark_job: 'j1', agent_id: 'x1', agent_type: 'Explore' }), NOW);
     expect(s.assignments).toHaveLength(2);
     expect(asg(s, 'rs#x1')).toMatchObject({ parentSessionId: 'job:j1', agentType: 'Explore', status: 'working' });
-    s = applyJobEvent(s, { type: 'safe', id: 'j1' }, NOW);
-    expect(s.assignments).toHaveLength(0);
+    // His request makes him wait; the lead works on.
+    s = applyJobEvent(s, { type: 'dugout', id: 'j1', item: { ...item, helper: 'rs#x1' } }, NOW);
+    s = applyHookEvent(s, ev('PreToolUse', 'rs', { ballpark_job: 'j1', agent_id: 'x1', tool_name: 'Bash' }), NOW);
+    expect([asg(s, 'job:j1')!.status, asg(s, 'rs#x1')!.status]).toEqual(['working', 'waiting']);
+    expect(cards(s)).toMatchObject([{ kind: 'question', helper: true, playerId: asg(s, 'rs#x1')!.playerId }]);
+    s = applyJobEvent(s, { type: 'answered', id: 'j1', itemId: 'i1', answer: 'go' }, NOW);
+    expect(asg(s, 'rs#x1')!.status).toBe('working');
+    // A finished job has no helpers left, also when a stop event got lost.
+    s = applyJobEvent(s, { type: 'finished', id: 'j1', result: 'ok' }, NOW);
+    expect(s.assignments).toHaveLength(1);
   });
 });
 
@@ -222,21 +222,27 @@ describe('review fixes', () => {
 });
 
 describe('job persistence', () => {
-  it('reload turns running jobs into trainer, keeps dugout items', () => {
-    let s = withJob({ id: 'r', playerId: 'a', phase: 'running' });
-    s = applyJobEvent(s, { type: 'created', job: job({ id: 'd', playerId: 'b', phase: 'running' }) }, NOW);
+  it('reload: working jobs broke down, questions and results stay, permission prompts are over', () => {
+    let s = withJob({ id: 'r', playerId: 'a' });
+    s = applyJobEvent(s, { type: 'created', job: job({ id: 'd', playerId: 'b' }) }, NOW);
     s = applyJobEvent(s, { type: 'dugout', id: 'd', item }, NOW);
+    s = applyJobEvent(s, { type: 'created', job: job({ id: 'p', playerId: 'c' }) }, NOW);
+    s = applyJobEvent(s, { type: 'dugout', id: 'p', item: { ...item, kind: 'permission' } }, NOW);
+    // Saved by an older version.
+    s = applyJobEvent(s, { type: 'created', job: job({ id: 'o', playerId: 'd', result: 'ok', phase: 'umpire' as Job['phase'] }) }, NOW);
     const f = join(mkdtempSync(join(tmpdir(), 'bb-jobs-')), 'state.json');
     saveState(f, s);
     const l = loadState(f, roster);
     const byId = (id: string) => l.jobs.find((j) => j.id === id)!;
-    expect(byId('r')).toMatchObject({ phase: 'trainer', error: 'server restarted' });
+    expect(byId('r')).toMatchObject({ phase: 'broken', error: 'server restarted' });
     expect(asg(l, 'job:r')!.status).toBe('error');
-    expect(byId('d').phase).toBe('dugout');
+    expect(byId('p').phase).toBe('broken');
+    expect(cards(l).map((c) => [c.jobId, c.kind])).toEqual([['d', 'question'], ['r', 'broke'], ['p', 'broke'], ['o', 'result']]);
+    expect(byId('d').phase).toBe('waiting');
     expect(byId('d').dugout).toHaveLength(1);
     expect(asg(l, 'job:d')!.status).toBe('waiting');
     const l2 = applyJobEvent(l, { type: 'answered', id: 'd', itemId: 'i1', answer: 'go' }, NOW);
-    expect(l2.jobs.find((j) => j.id === 'd')!.phase).toBe('running');
+    expect(l2.jobs.find((j) => j.id === 'd')!.phase).toBe('working');
   });
   it('old state files without jobs load with an empty list', () => {
     const f = join(mkdtempSync(join(tmpdir(), 'bb-jobs-')), 'state.json');

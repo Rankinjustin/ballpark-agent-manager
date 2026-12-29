@@ -16,10 +16,10 @@ export type WaitResult = { answer: string } | { pending: true };
 export const DUGOUT_KINDS: DugoutItem['kind'][] = ['question', 'plan', 'permission'];
 
 /** A job whose process is gone (until a resume); its MCP calls get `__stopped__`. */
-const stopped = (j: Job) => j.phase === 'pulled' || j.phase === 'safe' || j.phase === 'trainer';
+const stopped = (j: Job) => j.phase === 'resting' || j.phase === 'broken';
 
 /**
- * The dugout: questions, plans and permission prompts from a job's MCP server, and the manager's answers. Items live in
+ * The dugout: questions, plans and permission prompts from a job's MCP server, and the owner's answers. Items live in
  * the job state (persisted with it); this module only adds the long-poll waiters. Feed it every JobEvent through
  * `onJobEvent` after the state has applied it.
  */
@@ -34,20 +34,32 @@ export class Dugout {
     return j;
   }
 
-  /** Opens an item; the job moves to the dugout. A stopped job is refused with 409. */
-  ask(jobId: string, kind: DugoutItem['kind'], text: string): string {
+  /** Opens an item, from the job's own player or from `helper` (its session key). A stopped job is refused with 409. */
+  ask(jobId: string, kind: DugoutItem['kind'], text: string, helper?: string): string {
     const j = this.job(jobId);
     if (stopped(j)) throw new DugoutError(409, 'job stopped');
     const id = randomBytes(6).toString('hex');
-    const item: DugoutItem = { id, kind, text: redact(text).slice(0, TEXT_MAX), createdAt: Date.now() };
+    const full = redact(text);
+    const cut = full.length > TEXT_MAX;
+    const item: DugoutItem = { id, kind, text: cut ? full.slice(0, TEXT_MAX) + '\n… (too long to show in full)' : full,
+      createdAt: Date.now(), ...(helper ? { helper } : {}), ...(cut ? { cut } : {}) };
     this.o.emit({ type: 'dugout', id: jobId, item });
     return id;
   }
 
-  answer(jobId: string, itemId: string, answer: string): void {
+  /** The item, when it can take this answer. */
+  open(jobId: string, itemId: string, answer: string): DugoutItem {
     const item = this.job(jobId).dugout.find((d) => d.id === itemId);
     if (!item) throw new DugoutError(404, 'unknown item');
     if (item.answer !== undefined) throw new DugoutError(409, 'already answered');
+    if (item.cut && item.kind === 'permission' && /^\s*allow\s*$/i.test(answer)) {
+      throw new DugoutError(409, 'this is too long to show in full, so it can\'t be allowed');
+    }
+    return item;
+  }
+
+  answer(jobId: string, itemId: string, answer: string): void {
+    this.open(jobId, itemId, answer);
     this.o.emit({ type: 'answered', id: jobId, itemId, answer });
   }
 
@@ -82,7 +94,7 @@ export class Dugout {
   }
 
   /**
-   * Releases waiters on answers. A pulled or died job answers its open items with `__stopped__`, so nothing waits
+   * Releases waiters on answers. A job that ended its work answers its open items with `__stopped__`, so nothing waits
    * forever and a resume starts with an empty dugout.
    */
   onJobEvent(ev: JobEvent): void {
@@ -90,7 +102,7 @@ export class Dugout {
       for (const w of [...(this.waiters.get(`${ev.id}/${ev.itemId}`) ?? [])]) w({ answer: ev.answer });
       return;
     }
-    if (ev.type === 'pulled' || ev.type === 'died') {
+    if (ev.type === 'dismissed' || ev.type === 'died' || ev.type === 'finished') {
       const j = this.o.state().jobs.find((x) => x.id === ev.id);
       for (const d of j?.dugout ?? []) {
         if (d.answer === undefined) this.o.emit({ type: 'answered', id: ev.id, itemId: d.id, answer: STOPPED });

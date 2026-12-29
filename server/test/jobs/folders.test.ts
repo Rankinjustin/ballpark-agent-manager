@@ -15,7 +15,7 @@ afterEach(async () => { await srv?.close(); srv = undefined; });
 const folder = () => mkdtempSync(join(tmpdir(), 'bb proj-'));
 
 describe('one editing job per folder', () => {
-  it('refuses a second one in the same or a nested folder until the first is pulled; read-only jobs may share', async () => {
+  it('refuses a second one in the same or a nested folder until the first is dismissed; read-only jobs may share', async () => {
     const dir = folder();
     srv = await createServer({ stateFile: join(dir, 'state.json'), roster, port: 0, claudeBin: `node ${FAKE}` });
     const post = async (path: string, body: object = {}) => {
@@ -33,7 +33,7 @@ describe('one editing job per folder', () => {
       expect(await start(1, 'free', at)).toMatchObject({ status: 409, body: { error: expect.stringMatching(/that folder/) } });
     }
     expect((await start(1, 'research', cwd)).status).toBe(200);
-    expect((await post(`/api/jobs/${first.body.id}/pull`)).status).toBe(200);
+    expect((await post(`/api/jobs/${first.body.id}/dismiss`, { stop: true })).status).toBe(200);
     expect((await start(2, 'free', join(cwd, 'sub'))).status).toBe(200);
     // The routes of the old AI manager are gone.
     expect((await post('/api/goal', { text: 'x', cwd })).status).toBe(404);

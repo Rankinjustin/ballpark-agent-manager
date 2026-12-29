@@ -11,7 +11,7 @@ const SECRET = 'sec-' + 'x'.repeat(10);
 
 /** A stand-in for the ballpark server's MCP routes: answers each item after two `pending` polls. */
 function fakeApp(answers: Record<string, string>, refuse?: { status: number; route: 'ask' | 'wait' | 'step' }) {
-  const items = new Map<string, { kind: string; text: string; polls: number }>();
+  const items = new Map<string, { kind: string; text?: string; polls: number }>();
   const seen: { method: string; url: string; token: string | undefined; body?: any }[] = [];
   let n = 0;
   const server = createServer(async (req: IncomingMessage, res: ServerResponse) => {
@@ -80,7 +80,7 @@ describe('ballpark MCP server', () => {
     const input = { command: 'npm test', description: 'run tests' };
     const r1 = await a.callTool({ name: 'permission', arguments: { tool_name: 'Bash', input, tool_use_id: 't1' } });
     expect(JSON.parse(textOf(r1))).toEqual({ behavior: 'allow', updatedInput: input });
-    expect([...allowApp.items.values()][0]).toMatchObject({ kind: 'permission', text: 'Bash: npm test' });
+    expect([...allowApp.items.values()][0]).toMatchObject({ kind: 'permission', tool: 'Bash', input, toolUseId: 't1' });
 
     const denyApp = fakeApp({ permission: 'deny' });
     const d = await connect(await listen(denyApp.server), denyApp.server);
@@ -90,7 +90,6 @@ describe('ballpark MCP server', () => {
     expect(deny.behavior).toBe('deny');
     expect(typeof deny.message).toBe('string');
     expect(deny.updatedInput).toBeUndefined();
-    expect([...denyApp.items.values()][0]!.text).toBe('Write: C:/x/a.txt');
 
     const stopApp = fakeApp({ permission: '__stopped__' });
     const s = await connect(await listen(stopApp.server), stopApp.server);

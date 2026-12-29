@@ -6,7 +6,7 @@ the owner asks.
 
 - [x] **1. Take out the AI manager.** Constitution, server, tools and panel. Saved goals and the old setting are ignored.
       *Done when:* an old saved state loads, hand-started jobs still work, and a search finds nothing of it. (C14)
-- [ ] **2. Cards for app jobs.** Requests, results, Reply, Dismiss, Call back, waiting for helpers, saving and loading.
+- [x] **2. Cards for app jobs.** Requests, results, Reply, Dismiss, Call back, waiting for helpers, saving and loading.
       *Done when:* tests cover the round trip, a result held back for a helper, and a restart. (C2, part of C1, C3, C13)
 - [ ] **3. The hooks and their routes.** Final replies, the two waiting hooks, message queue, installer.
       *Done when:* tests with the real hook files show: headless runs and a stopped app aren't delayed, a waiting hook ends with its

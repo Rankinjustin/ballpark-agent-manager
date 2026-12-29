@@ -1,10 +1,10 @@
 // Pure field layout. Metres; home plate at the origin, +z toward centre field, +y up.
 // Seen from home plate looking out, first base is on the right, which in these axes is -x.
-import { pickDrill, testStation, type Assignment, type BallparkState, type Drill, type Job, type PlayerStatus,
+import { cards, pickDrill, testStation, type Assignment, type BallparkState, type Card, type Drill, type Job, type PlayerStatus,
   type RosterEntry } from '@bb/shared';
 
 export type Vec3 = [number, number, number];
-/** manager / umpire / trainer: a manager job's player in the dugout, at the umpire, or in the trainer's room. */
+/** manager / umpire / trainer: where a player with a card stands. */
 export type Target = Drill | 'dugout' | 'cage' | 'bullpen' | 'manager' | 'umpire' | 'trainer';
 
 const R2 = Math.SQRT1_2;
@@ -287,38 +287,32 @@ export interface Placement {
   slot: number;
 }
 
-/** Where a manager job's player stands for its phase, or undefined to place him like any other player. */
-export function jobTarget(job: Job | undefined): Target | undefined {
-  if (!job) return undefined;
-  if (job.phase === 'dugout' && job.dugout.some((d) => d.answer === undefined)) return 'manager';
-  if (job.phase === 'umpire') return 'umpire';
-  if (job.phase === 'trainer') return 'trainer';
-  return undefined;
-}
+/** Where a player with a card stands. */
+const CARD_TARGET: Record<Card['kind'], Target> = {
+  question: 'manager', plan: 'manager', permission: 'manager', result: 'umpire', broke: 'trainer',
+};
 
 /**
- * Where every roster player goes. Unassigned and idle/waiting/done/error players sit in the dugout; manager-job
- * players with open dugout items huddle with the manager, finished ones report to the umpire and dead ones wait in
- * the trainer's room.
+ * Where every roster player goes. Players with a card stand where their first card puts them; other idle/waiting/done/error
+ * players sit in the dugout.
  */
 export function placements(state: Pick<BallparkState, 'roster' | 'assignments'> & { jobs?: Job[] },
   now = Date.now()): Placement[] {
   const byPlayer = new Map(state.assignments.map((a) => [a.playerId, a]));
-  const jobs = new Map((state.jobs ?? []).map((j) => ['job:' + j.id, j]));
+  const carded = new Map(cards({ assignments: state.assignments, jobs: state.jobs ?? [] }).reverse()
+    .map((c) => [c.playerId, CARD_TARGET[c.kind]]));
   const used = new Map<Target, number>();
-  const jobTargetOf = (a: Assignment | undefined) =>
-    a?.source === 'manager' ? jobTarget(jobs.get(a.sessionId)) : undefined;
   // Batting practice is on while some hitter is testing at the turtle; only then do pitchers shag fly balls.
   const bpActive = state.roster.some((player) => {
     const a = byPlayer.get(player.id);
-    return a?.status === 'testing' && testStation(player) === 'cage' && !jobTargetOf(a);
+    return a?.status === 'testing' && testStation(player) === 'cage' && !carded.has(player.id);
   });
   return state.roster.map((player) => {
     const a = byPlayer.get(player.id);
     const status: PlayerStatus = a?.status ?? 'idle';
     let target: Target = 'dugout';
-    const jt = jobTargetOf(a);
-    if (jt) target = jt;
+    const at = carded.get(player.id);
+    if (at) target = at;
     else if (a && !DUGOUT_STATUSES.has(status)) {
       target = status === 'testing' ? testStation(player) : pickDrill(player, drillSeed(a, now), { bpActive });
     }

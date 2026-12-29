@@ -30,6 +30,8 @@ export interface JobManagerOpts { dataDir: string; claudeBin: string; maxJobs: n
   config?: LocalConfig;
   /** Watchdog period for the process liveness check (ms). */
   livenessMs?: number;
+  /** How long a result waits for the turn that follows the last helper (tests), default 5 s. */
+  heldMs?: number;
   /** Process lookup for the startup orphan check (tests); defaults to `readProcInfo`. */
   procInfo?: (pid: number) => ProcInfo | undefined }
 
@@ -195,8 +197,14 @@ export function childEnv(base: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
 const userMessage = (text: string) =>
   JSON.stringify({ type: 'user', message: { role: 'user', content: text } }) + '\n';
 
-/** One spawned `claude` process for a job. `settled` = a terminal event (died/safe/pulled) is already out. */
-interface Run { proc: ChildProcess; settled: boolean; stderr: string }
+/** One spawned `claude` process for a job. `settled` = its end is already reported. */
+interface Run { proc: ChildProcess; settled: boolean; stderr: string;
+  /** Helpers running in the background. */
+  background: number;
+  /** A result that came while helpers still worked; reported when they are done, unless a new turn replaces it. */
+  held?: string; heldTimer?: NodeJS.Timeout;
+  /** Agent call -> agent id, and tool call -> id of the helper that made it. */
+  agents: Map<string, string>; callers: Map<string, string> }
 
 interface Entry { rec: JobRecord; run?: Run; turnDone: boolean }
 
@@ -219,7 +227,7 @@ export class JobManager {
     const base = { id, playerId: req.playerId, play: req.play, task: req.task, cwd: req.cwd };
     const rec: JobRecord = { ...base, secret: newSecret() };
     const now = Date.now();
-    const job: Job = { ...base, phase: 'starting', dugout: [], feed: [], startedAt: now, updatedAt: now };
+    const job: Job = { ...base, phase: 'working', dugout: [], feed: [], startedAt: now, updatedAt: now };
     writeJobFiles(this.o.dataDir, rec, this.o.mcpScript, this.o.config, this.o.baseUrl);
     const entry: Entry = { rec, turnDone: false };
     this.jobs.set(id, entry);
@@ -231,17 +239,6 @@ export class JobManager {
   /** True while the job's process can take a message. */
   isLive(id: string): boolean {
     try { this.live(id); return true; } catch { return false; }
-  }
-
-  /**
-   * Kills a job so it can be resumed later: one that is mid-turn goes to the trainer's room with `why`; a finished one
-   * keeps its result and only loses its process.
-   */
-  stop(id: string, why: string): void {
-    const e = this.entry(id);
-    if (!e.run || e.run.settled) return;
-    if (e.turnDone) this.settle(e, e.run, true);
-    else this.die(e, e.run, why);
   }
 
   talk(id: string, text: string): void {
@@ -257,13 +254,15 @@ export class JobManager {
     this.o.emit({ type: 'working', id: e.rec.id });
   }
 
-  pull(id: string): void {
+  /** Ends the job's process, also in the middle of a turn. The session stays and can be resumed. */
+  dismiss(id: string): void {
     const e = this.entry(id);
     if (e.run) this.settle(e, e.run, true);
-    this.o.emit({ type: 'pulled', id });
+    this.o.emit({ type: 'dismissed', id });
   }
 
-  resume(id: string, message = 'You were restarted. Continue the job where you left off.'): void {
+  /** `playerId`: who takes a job that had no player any more. */
+  resume(id: string, message = 'You were restarted. Continue the job where you left off.', playerId?: string): void {
     const e = this.entry(id);
     if (!e.rec.sessionId) throw new Error('job has no session to resume');
     if (e.run && !e.run.settled && alive(e.run.proc)) throw new Error('job is still running');
@@ -271,27 +270,8 @@ export class JobManager {
     if (e.run) this.settle(e, e.run, true);
     e.rec.secret ??= newSecret();
     writeJobFiles(this.o.dataDir, e.rec, this.o.mcpScript, this.o.config, this.o.baseUrl);
-    this.o.emit({ type: 'resumed', id });
+    this.o.emit({ type: 'resumed', id, ...(playerId ? { playerId } : {}) });
     this.spawnRun(e, message, e.rec.sessionId);
-  }
-
-  out(id: string, feedback: string): void {
-    const e = this.live(id);
-    if (e.turnDone) this.checkLimit();
-    this.o.emit({ type: 'out', id, feedback });
-    this.talk(id, 'You were sent back to work. Feedback: ' + feedback);
-  }
-
-  safe(id: string): void {
-    const e = this.entry(id);
-    const run = e.run;
-    if (run && !run.settled && !e.turnDone) throw new Error('player is still working');
-    if (run) {
-      this.settle(e, run, false);
-      // At once: a message that landed as his turn ended could start another turn after the folder is released.
-      killTree(run.proc);
-    }
-    this.o.emit({ type: 'safe', id });
   }
 
   /** The job's MCP secret (in memory, else from job.json); undefined for an unknown job. */
@@ -299,10 +279,17 @@ export class JobManager {
     try { return this.entry(id).rec.secret; } catch { return undefined; }
   }
 
+  /** Session key of the helper that made a tool call; undefined when the job's own agent did. */
+  helperOf(id: string, toolUseId: string): string | undefined {
+    const e = this.jobs.get(id);
+    const agent = e?.run?.callers.get(toolUseId);
+    return agent && `${e!.rec.sessionId}#${agent}`;
+  }
+
   /** The current process of a job (tests and diagnostics). */
   procOf(id: string): ChildProcess | undefined { return this.jobs.get(id)?.run?.proc; }
 
-  /** Watchdog: a job whose process vanished without a terminal event goes to the trainer's room. */
+  /** Watchdog: reports a job whose process vanished. */
   checkLiveness(): void {
     for (const e of this.jobs.values()) {
       if (e.run && !e.run.settled && !alive(e.run.proc)) this.die(e, e.run, 'claude process is gone');
@@ -310,8 +297,8 @@ export class JobManager {
   }
 
   /**
-   * Synchronously kills every live child (for a process `exit` handler). The pids are cleared but `live` stays
-   * set in job.json, so the next server start reports those jobs as died without trying to kill anything.
+   * Synchronously kills every live child (for a process `exit` handler). The pids are cleared, so the next server start
+   * doesn't look for them.
    */
   killAllSync(): void {
     for (const e of this.jobs.values()) {
@@ -331,15 +318,15 @@ export class JobManager {
   }
 
   /**
-   * Jobs that were running when the server stopped are reported as died. A leftover process is killed only when
-   * it is provably that job's child: same start time as saved after spawn AND a command line naming the job's
+   * Cleans up after a server that was killed (`loadState` decides what became of its jobs). A leftover process is killed only
+   * when it is provably that job's child: same start time as saved after spawn AND a command line naming the job's
    * mcp.json. Any lookup failure or mismatch leaves the process alone (the pid may now be someone else's).
    */
   private reapOrphans(): void {
     const lookup = this.o.procInfo ?? readProcInfo;
     for (const rec of listJobRecords(this.o.dataDir)) {
-      if (rec.pid === undefined && !rec.live) continue;
-      if (rec.pid !== undefined && rec.startTime && pidAlive(rec.pid)) {
+      if (rec.pid === undefined) continue;
+      if (rec.startTime && pidAlive(rec.pid)) {
         const info = lookup(rec.pid);
         const norm = (s: string) => s.toLowerCase().replace(/\//g, '\\');
         const mcp = norm(jobPaths(this.o.dataDir, rec.id).mcp);
@@ -349,9 +336,7 @@ export class JobManager {
       }
       delete rec.pid;
       delete rec.startTime;
-      delete rec.live;
-      try { saveJobRecord(this.o.dataDir, rec); } catch { /* reported again next start */ }
-      this.o.emit({ type: 'died', id: rec.id, error: 'server restarted' });
+      try { saveJobRecord(this.o.dataDir, rec); } catch { /* looked up again next start */ }
     }
   }
 
@@ -372,7 +357,7 @@ export class JobManager {
     return e;
   }
 
-  /** Jobs with a process mid-turn (running or waiting in the dugout); a finished turn awaits the umpire. */
+  /** Counts jobs with a process mid-turn (working or waiting for the owner). */
   private checkLimit(): void {
     let n = 0;
     for (const e of this.jobs.values()) if (e.run && !e.run.settled && !e.turnDone) n++;
@@ -383,10 +368,10 @@ export class JobManager {
   private settle(e: Entry, run: Run, kill: boolean): void {
     run.settled = true;
     if (kill) killTree(run.proc);
-    if (e.run === run && (e.rec.pid !== undefined || e.rec.live)) {
+    clearTimeout(run.heldTimer);
+    if (e.run === run && e.rec.pid !== undefined) {
       delete e.rec.pid;
       delete e.rec.startTime;
-      delete e.rec.live;
       try { saveJobRecord(this.o.dataDir, e.rec); } catch { /* orphan check never kills without a start time */ }
     }
   }
@@ -395,6 +380,13 @@ export class JobManager {
     if (run.settled) return;
     this.settle(e, run, true);
     this.o.emit({ type: 'died', id: e.rec.id, error: redact(error) });
+  }
+
+  private finish(e: Entry, run: Run, result: string | undefined): void {
+    if (run.settled || result === undefined) return;
+    run.held = undefined;
+    e.turnDone = true;
+    this.o.emit({ type: 'finished', id: e.rec.id, result: redact(result) });
   }
 
   private spawnRun(e: Entry, firstMessage: string, resumeId?: string): void {
@@ -419,13 +411,12 @@ export class JobManager {
       this.o.emit({ type: 'died', id, error: redact('could not run claude: ' + (err as Error).message) });
       return;
     }
-    const run: Run = { proc, settled: false, stderr: '' };
+    const run: Run = { proc, settled: false, stderr: '', background: 0, agents: new Map(), callers: new Map() };
     e.run = run;
     e.turnDone = false;
     if (proc.pid !== undefined) {
       const pid = proc.pid;
       e.rec.pid = pid;
-      e.rec.live = true;
       delete e.rec.startTime;
       try { saveJobRecord(this.o.dataDir, e.rec); } catch { /* orphan cleanup is best effort */ }
       // We hold the child's handle, so this pid can't be reused yet: the start time read now is our child's.
@@ -443,8 +434,20 @@ export class JobManager {
     readline.createInterface({ input: proc.stdout! }).on('line', (line) => {
       if (run.settled) return;
       const r = parseStreamLine(line);
-      // A message that landed as the turn ended makes Claude Code run one more turn on its own.
-      if (r.sessionId || r.feed) this.turnStarted(e);
+      if (r.helper) run.agents.set(r.helper.call, r.helper.agent);
+      const agent = r.parent === undefined ? undefined : run.agents.get(r.parent);
+      if (agent) for (const c of r.calls ?? []) run.callers.set(c, agent);
+      // The job's own agent is at it again: Claude Code starts a turn by itself for a message that landed as the last one
+      // ended, and when a background helper is done.
+      if (r.sessionId || (r.feed && r.parent === undefined)) {
+        run.held = undefined;
+        this.turnStarted(e);
+      }
+      if (r.background !== undefined) {
+        run.background = r.background;
+        clearTimeout(run.heldTimer);
+        if (!r.background && run.held !== undefined) run.heldTimer = setTimeout(() => this.finish(e, run, run.held), this.o.heldMs ?? 5000);
+      }
       if (r.sessionId) {
         e.rec.sessionId = r.sessionId;
         try { saveJobRecord(this.o.dataDir, e.rec); } catch { /* resume falls back to memory */ }
@@ -453,8 +456,8 @@ export class JobManager {
       if (r.feed) this.o.emit({ type: 'feed', id, line: r.feed });
       if (r.error !== undefined) this.die(e, run, r.error);
       else if (r.result !== undefined) {
-        e.turnDone = true;
-        this.o.emit({ type: 'finished', id, result: redact(r.result) });
+        if (run.background) run.held = r.result;
+        else this.finish(e, run, r.result);
       }
     });
     proc.on('close', (code, signal) => {

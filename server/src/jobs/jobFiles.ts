@@ -155,9 +155,7 @@ export interface JobRecord { id: string; playerId: string; play: Play; task: str
   /** Pid of the job's claude process while it runs unsettled; used to clean up orphans after a restart. */
   pid?: number;
   /** That process's start time (`ProcInfo.startTime`), saved right after spawn; required before an orphan kill. */
-  startTime?: string;
-  /** Set while a run is unsettled, so a restart reports the job as died even when no pid is left. */
-  live?: boolean }
+  startTime?: string }
 
 export interface JobPaths { dir: string; mcp: string; settings: string; play: string; record: string }
 

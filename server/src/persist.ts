@@ -1,5 +1,6 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
-import type { BallparkState, Job, RosterEntry } from '@bb/shared';
+import type { BallparkState, Job, JobPhase, RosterEntry } from '@bb/shared';
+import { STOPPED } from './jobs/dugout';
 import { initialState } from './state';
 
 const isStr = (v: unknown): boolean => v === undefined || typeof v === 'string';
@@ -19,6 +20,22 @@ function validMemo(m: unknown): boolean {
   });
 }
 
+/** Phase names of older versions. */
+const OLD_PHASES: Record<string, JobPhase> = { starting: 'working', running: 'working', dugout: 'waiting', umpire: 'finished',
+  trainer: 'broken', safe: 'resting', pulled: 'resting' };
+
+/**
+ * What is left of a job after a restart: every job process ended with the server. A question or plan can still be answered
+ * (the answer starts the session again), and a result stands. A permission prompt and a helper's request can't come back.
+ */
+function afterRestart(j: Job): Job {
+  const phase = OLD_PHASES[j.phase] ?? j.phase;
+  const dugout = j.dugout.map((d) => (d.answer === undefined && (d.kind === 'permission' || d.helper) ? { ...d, answer: STOPPED } : d));
+  const asks = dugout.some((d) => d.answer === undefined);
+  const cutOff = phase === 'working' || (phase === 'waiting' && !asks);
+  return { ...j, dugout, ...(cutOff ? { phase: 'broken', error: 'server restarted' } : { phase }) };
+}
+
 export function loadState(file: string, roster: RosterEntry[]): BallparkState {
   if (!existsSync(file)) return initialState(roster);
   try {
@@ -32,14 +49,13 @@ export function loadState(file: string, roster: RosterEntry[]): BallparkState {
       && Number.isFinite(a.startedAt) && Number.isFinite(a.updatedAt));
     const raw: Job[] = Array.isArray(p.jobs) ? p.jobs : [];
     const jobs = raw.filter((j) => j && typeof j.id === 'string' && Array.isArray(j.dugout) && Array.isArray(j.feed))
-      .map((j): Job => (j.phase === 'starting' || j.phase === 'running'
-        ? { ...j, phase: 'trainer', error: 'server restarted' } : j));
-    // Jobs that were mid-run when the server stopped show their player as errored.
+      .map(afterRestart);
+    // Jobs that were mid-run when the server stopped show their player as errored; their helpers are gone.
     const dead = new Set(jobs.filter((j) => j.error === 'server restarted').map((j) => 'job:' + j.id));
     return {
       roster, unassigned: p.unassigned, jobs,
       ...(validMemo(p.goalMemo) ? { goalMemo: p.goalMemo } : {}),
-      assignments: assignments.map((a) => (dead.has(a.sessionId) ? { ...a, status: 'error' as const } : a)),
+      assignments: assignments.filter((a) => !a.parentSessionId?.startsWith('job:')).map((a) => (dead.has(a.sessionId) ? { ...a, status: 'error' as const } : a)),
     };
   } catch {
     try { renameSync(file, file + '.bad'); } catch { /* best effort */ }

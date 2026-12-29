@@ -65,7 +65,7 @@ describe('dugout routes', () => {
     const r = await mcp(id, 'POST', 'ask', { kind: 'question', text: 'Use db? password=hunter2' });
     expect(r.status).toBe(200);
     const job = (await state()).jobs.find((j) => j.id === id)!;
-    expect(job.phase).toBe('dugout');
+    expect(job.phase).toBe('waiting');
     expect(job.dugout).toHaveLength(1);
     expect(job.dugout[0]).toMatchObject({ id: r.body.itemId, kind: 'question' });
     expect(job.dugout[0]!.answer).toBeUndefined();
@@ -89,35 +89,21 @@ describe('dugout routes', () => {
     expect((await mcp(id, 'GET', `wait/${itemId}`)).body).toEqual({ answer: 'approved' });
     expect((await api('POST', `/api/jobs/${id}/dugout/${itemId}/answer`, { answer: 'again' })).status).toBe(409);
     expect((await api('POST', `/api/jobs/${id}/dugout/nope/answer`, { answer: 'x' })).status).toBe(404);
-    expect((await state()).jobs.find((j) => j.id === id)!.phase).toBe('running');
+    expect((await state()).jobs.find((j) => j.id === id)!.phase).toBe('working');
   });
 
-  it('answer persists across a server restart (reload from disk)', async () => {
-    const a = await start();
-    const id = await newJob(a.api);
-    const { itemId } = (await a.mcp(id, 'POST', 'ask', { kind: 'question', text: 'still there?' })).body;
-    await a.s.close();
-    srvs.splice(srvs.indexOf(a.s), 1);
-    const b = await start({ dir: a.dir });
-    const job = (await b.state()).jobs.find((j) => j.id === id)!;
-    expect(job.dugout.find((d) => d.id === itemId)?.answer).toBeUndefined();
-    expect((await b.mcp(id, 'GET', `wait/${itemId}`)).body).toEqual({ pending: true });
-    expect((await b.api('POST', `/api/jobs/${id}/dugout/${itemId}/answer`, { answer: 'yes' })).status).toBe(200);
-    expect((await b.mcp(id, 'GET', `wait/${itemId}`)).body).toEqual({ answer: 'yes' });
-  });
-
-  it('pull releases waiters with __stopped__', async () => {
+  it('stopping a player releases waiters with __stopped__', async () => {
     const { api, mcp, state } = await start({ waitMs: 10_000 });
     const id = await newJob(api);
-    const { itemId } = (await mcp(id, 'POST', 'ask', { kind: 'permission', text: 'Bash: ls' })).body;
+    const { itemId } = (await mcp(id, 'POST', 'ask', { kind: 'permission', tool: 'Bash', input: { command: 'ls' } })).body;
     const waiting = mcp(id, 'GET', `wait/${itemId}`);
     await new Promise((r) => setTimeout(r, 100));
     const t0 = Date.now();
-    expect((await api('POST', `/api/jobs/${id}/pull`)).status).toBe(200);
+    expect((await api('POST', `/api/jobs/${id}/dismiss`, { stop: true })).status).toBe(200);
     expect((await waiting).body).toEqual({ answer: '__stopped__' });
     expect(Date.now() - t0).toBeLessThan(5000);
-    expect((await state()).jobs.find((j) => j.id === id)!.phase).toBe('pulled');
-    // A pulled job takes no new items (they would move it back to the dugout).
+    expect((await state()).jobs.find((j) => j.id === id)!.phase).toBe('resting');
+    // A dismissed job takes no new items.
     expect((await mcp(id, 'POST', 'ask', { kind: 'question', text: 'x' })).status).toBe(409);
   });
 
@@ -129,14 +115,14 @@ describe('dugout routes', () => {
     const waiting = mcp(id, 'GET', `wait/${itemId}`);
     await new Promise((r) => setTimeout(r, 100));
     await waitUntil(async () => !!(await state()).jobs.find((j) => j.id === id)?.sessionId);
-    expect((await api('POST', `/api/jobs/${id}/talk`, { text: 'CRASH' })).status).toBe(200);
+    expect((await api('POST', `/api/jobs/${id}/reply`, { text: 'CRASH' })).status).toBe(200);
     expect((await waiting).body).toEqual({ answer: '__stopped__' });
-    await waitUntil(async () => (await state()).jobs.find((j) => j.id === id)!.phase === 'trainer');
+    await waitUntil(async () => (await state()).jobs.find((j) => j.id === id)!.phase === 'broken');
     const died = (await state()).jobs.find((j) => j.id === id)!;
     expect(died.dugout.every((d) => d.answer !== undefined)).toBe(true);
     expect((await api('POST', `/api/jobs/${id}/resume`)).status).toBe(200);
     const after = (await state()).jobs.find((j) => j.id === id)!;
-    expect(after.phase).toBe('running');
+    expect(after.phase).toBe('working');
     expect(after.dugout.filter((d) => d.answer === undefined)).toHaveLength(0);
     expect(secretOf(dir, id)).toBe(secret);
   });
@@ -169,10 +155,10 @@ describe('job secret', () => {
     const { raw, mcp, api, dir } = await start();
     const id = await newJob(api);
     const secret = secretOf(dir, id);
-    const { itemId } = (await mcp(id, 'POST', 'ask', { kind: 'permission', text: 'Bash: rm x' })).body;
+    const { itemId } = (await mcp(id, 'POST', 'ask', { kind: 'permission', tool: 'Bash', input: { command: 'rm x' } })).body;
     for (const h of [{ 'x-ballpark-job-secret': secret }, { 'x-ballpark-token': secret }] as Record<string, string>[]) {
       expect((await raw('POST', `/api/jobs/${id}/dugout/${itemId}/answer`, h, { answer: 'allow' })).status).toBe(401);
-      expect((await raw('POST', `/api/jobs/${id}/pull`, h)).status).toBe(401);
+      expect((await raw('POST', `/api/jobs/${id}/dismiss`, h)).status).toBe(401);
       expect((await raw('POST', '/api/jobs', h, { playerId: roster[2]!.id, play: 'free', task: 'x', cwd: cwd() }))
         .status).toBe(401);
     }
@@ -211,19 +197,20 @@ describe('job routes', () => {
     expect((await state()).jobs.find((j) => j.id === r.body.id)!.cwd).toBe(resolve(base));
   });
 
-  it('step, talk and unknown jobs', async () => {
+  it('step, reply and unknown jobs', async () => {
     const { api, mcp, state } = await start();
     const id = await newJob(api);
     expect((await mcp(id, 'POST', 'step', { step: 'Reading   hooks/' })).status).toBe(200);
     expect((await state()).jobs.find((j) => j.id === id)!.step).toBe('Reading hooks/');
-    expect((await api('POST', `/api/jobs/${id}/talk`, { text: 'HANG more' })).status).toBe(200);
-    expect((await api('POST', '/api/jobs/nojob/pull')).status).toBe(404);
-    expect((await api('POST', `/api/jobs/${id}/talk`, {})).status).toBe(400);
+    expect((await api('POST', `/api/jobs/${id}/reply`, { text: 'HANG more' })).status).toBe(200);
+    for (const act of ['dismiss', 'resume']) expect((await api('POST', `/api/jobs/nojob/${act}`)).status).toBe(404);
+    expect((await api('POST', '/api/jobs/nojob/reply', { text: 'x' })).status).toBe(404);
+    expect((await api('POST', `/api/jobs/${id}/reply`, {})).status).toBe(400);
   });
 });
 
 describe('real MCP server against the real routes', () => {
-  it('ask_manager waits in the dugout until the manager answers; pull stops a permission prompt', async () => {
+  it('ask_manager waits until the owner answers; stopping the player ends a permission prompt', async () => {
     const { Client } = await import('@modelcontextprotocol/sdk/client/index.js');
     const { StdioClientTransport } = await import('@modelcontextprotocol/sdk/client/stdio.js');
     const { s, api, state, dir } = await start();
@@ -252,8 +239,8 @@ describe('real MCP server against the real routes', () => {
 
       const perm = client.callTool({ name: 'permission', arguments: { tool_name: 'Bash', input: { command: 'ls' } } });
       const p = await open();
-      expect(p).toMatchObject({ kind: 'permission', text: 'Bash: ls' });
-      await api('POST', `/api/jobs/${id}/pull`);
+      expect(p).toMatchObject({ kind: 'permission', text: 'Bash\ncommand: ls' });
+      await api('POST', `/api/jobs/${id}/dismiss`, { stop: true });
       expect(JSON.parse(((await perm).content as { text: string }[])[0]!.text))
         .toEqual({ behavior: 'deny', message: 'This job was stopped.' });
     } finally {

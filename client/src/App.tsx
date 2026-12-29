@@ -1,12 +1,12 @@
 import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
+import { cards } from '@bb/shared';
 import type { PlayerStatus } from '@bb/shared';
 import { Ballpark } from './scene/Ballpark';
 import { STATUS_COLOR } from './scene/PlayerFigure';
 import { placements } from './scene/layout';
 import { SidePanel } from './ui/SidePanel';
 import { HoverTip } from './ui/HoverTip';
-import { firstOpenDugoutPlayer, openDugoutCount } from './ui/jobView';
 import { useBallpark, useConnection } from './store';
 
 const LEGEND: [PlayerStatus, string][] = [
@@ -24,8 +24,9 @@ function Hud() {
   const onField = count((t) => !offField.has(t));
   const testing = count((t) => t === 'cage' || t === 'bullpen');
   const dugout = count((t) => t === 'dugout' || t === 'manager');
-  const open = openDugoutCount(state);
-  const goToDugout = () => select((state && firstOpenDugoutPlayer(state)) ?? null);
+  const waiting = state ? cards(state) : [];
+  // The panel of the job's own player also shows what his helpers ask.
+  const goToFirst = () => select(state?.jobs.find((j) => j.id === waiting[0]?.jobId)?.playerId ?? null);
   return (
     <>
       <div className="hud-title">
@@ -39,9 +40,9 @@ function Hud() {
             <span className="sep">·</span>{testing} testing
             <span className="sep">·</span>{dugout} in dugout
           </div>
-          {open > 0 && (
-            <button className="hud-dugout" onClick={goToDugout} title="Fly to the dugout">
-              {open} waiting on you in the dugout
+          {waiting.length > 0 && (
+            <button className="hud-dugout" onClick={goToFirst} title="Fly to him">
+              {waiting.length} waiting on you
             </button>
           )}
         </div>

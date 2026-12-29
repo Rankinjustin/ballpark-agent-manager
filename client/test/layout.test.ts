@@ -138,7 +138,7 @@ describe('layout', () => {
     }
   });
 
-  it('manager-job players go to the manager, umpire or trainer by job phase', () => {
+  it('players with a card go to the manager, umpire or trainer', () => {
     const [a, b, c, d, e] = roster;
     const job = (id: string, playerId: string, phase: Job['phase'], open = false): Job => ({
       id, playerId, play: 'research', task: 't', cwd: 'C:/x', phase, feed: [], startedAt: 0, updatedAt: 0,
@@ -149,14 +149,14 @@ describe('layout', () => {
     const state = { roster, unassigned: [],
       assignments: [mk(a!.id, 'j1', 'waiting'), mk(b!.id, 'j2', 'done'), mk(c!.id, 'j3', 'error'),
         mk(d!.id, 'j4', 'working'), mk(e!.id, 'j5', 'waiting')],
-      jobs: [job('j1', a!.id, 'dugout', true), job('j2', b!.id, 'umpire'), job('j3', c!.id, 'trainer'),
-        job('j4', d!.id, 'running'), job('j5', e!.id, 'dugout')] };
+      jobs: [job('j1', a!.id, 'waiting', true), job('j2', b!.id, 'finished'), job('j3', c!.id, 'broken'),
+        job('j4', d!.id, 'working'), job('j5', e!.id, 'waiting')] };
     const by = new Map(placements(state).map((x) => [x.player.id, x.target]));
     expect(by.get(a!.id)).toBe('manager');
     expect(by.get(b!.id)).toBe('umpire');
     expect(by.get(c!.id)).toBe('trainer');
     expect(by.get(d!.id)).not.toMatch(/dugout|manager|umpire|trainer/);
-    expect(by.get(e!.id)).toBe('dugout'); // dugout phase but nothing open: sits on the bench
+    expect(by.get(e!.id)).toBe('dugout'); // waiting but nothing open: sits on the bench
   });
 
   it('home bullpen sits behind the left-centre wall, clear of the field and the stands', () => {

@@ -61,15 +61,16 @@ const jobPath = (rest: string) => `/api/mcp/${encodeURIComponent(JOB)}/${rest}`;
 
 /**
  * Refusals that mean this job is over: 401/403 (its secret is no longer accepted), 404 (the job or item is gone,
- * e.g. after a server restart, which ends every job) and 409 (pulled, safe or died).
+ * e.g. after a server restart, which ends every job) and 409 (dismissed or died).
  */
 const isStopped = (e: unknown) => e instanceof Refused && [401, 403, 404, 409].includes(e.status);
 
 /** Puts an item in the dugout and waits (long-poll loop) for the owner's answer; `__stopped__` when the job is gone. */
-async function askAndWait(kind: 'question' | 'plan' | 'permission', text: string): Promise<string> {
+async function askAndWait(body: { kind: 'question' | 'plan'; text: string; toolUseId?: unknown }
+  | { kind: 'permission'; tool: string; input: object; toolUseId?: unknown }): Promise<string> {
   let itemId: string;
   try {
-    ({ itemId } = await call<{ itemId: string }>('POST', jobPath('ask'), { kind, text }));
+    ({ itemId } = await call<{ itemId: string }>('POST', jobPath('ask'), body));
   } catch (e) {
     if (isStopped(e)) return STOPPED;
     throw e;
@@ -85,16 +86,10 @@ async function askAndWait(kind: 'question' | 'plan' | 'permission', text: string
   }
 }
 
-const text = (t: string) => ({ content: [{ type: 'text' as const, text: t }] });
+/** Claude Code's id of the tool call being served: the server uses it to tell which helper asks. */
+const callId = (extra: { _meta?: Record<string, unknown> }) => extra._meta?.['claudecode/toolUseId'];
 
-/** A one-line summary of a tool call for the dugout (the server redacts it). */
-export function summarize(toolName: string, input: Record<string, unknown>): string {
-  const pick = ['command', 'file_path', 'notebook_path', 'path', 'url', 'pattern', 'description']
-    .map((k) => input[k]).find((v) => typeof v === 'string') as string | undefined;
-  const raw = pick ?? JSON.stringify(input);
-  const one = raw.replace(/\s+/g, ' ').trim();
-  return `${toolName}: ${one.length > 300 ? one.slice(0, 299) + '…' : one}`;
-}
+const text = (t: string) => ({ content: [{ type: 'text' as const, text: t }] });
 
 const server = new McpServer({ name: 'ballpark', version: '0.1.0' });
 
@@ -102,8 +97,8 @@ server.registerTool('ask_manager', {
   description: 'Ask the person you work for a question and wait for the answer. Use this for every question; '
     + 'never ask in plain text.',
   inputSchema: { question: z.string().min(1) },
-}, async ({ question }) => {
-  const a = await askAndWait('question', question);
+}, async ({ question }, extra) => {
+  const a = await askAndWait({ kind: 'question', text: question, toolUseId: callId(extra) });
   return text(a === STOPPED ? STOPPED_TEXT : a);
 });
 
@@ -111,8 +106,8 @@ server.registerTool('submit_plan', {
   description: 'Submit your plan for approval before changing anything. Returns "approved", or what has to change '
     + '(revise the plan and submit it again).',
   inputSchema: { plan: z.string().min(1) },
-}, async ({ plan }) => {
-  const a = await askAndWait('plan', plan);
+}, async ({ plan }, extra) => {
+  const a = await askAndWait({ kind: 'plan', text: plan, toolUseId: callId(extra) });
   if (a === STOPPED) return text(STOPPED_TEXT);
   return text(/^\s*approved\s*$/i.test(a) ? 'approved' : a);
 });
@@ -137,8 +132,8 @@ server.registerTool('permission', {
     input: z.record(z.string(), z.unknown()),
     tool_use_id: z.string().optional(),
   },
-}, async ({ tool_name, input }) => {
-  const a = await askAndWait('permission', summarize(tool_name, input));
+}, async ({ tool_name, input, tool_use_id }) => {
+  const a = await askAndWait({ kind: 'permission', tool: tool_name, input, toolUseId: tool_use_id });
   const allow = /^\s*allow\s*$/i.test(a);
   const result = allow ? { behavior: 'allow', updatedInput: input }
     : { behavior: 'deny',

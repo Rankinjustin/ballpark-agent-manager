@@ -273,7 +273,7 @@ function enrich(s: BallparkState, ev: HookEvent, now: number, deps: HookDeps): B
  * (a synchronous cache read; the caller refreshes goals with refreshGoals when a branch arrives later).
  */
 export function applyHookEvent(s: BallparkState, ev: HookEvent, now: number, deps: HookDeps = {}): BallparkState {
-  return enrich(applyCore(s, ev, now, deps.rng ?? Math.random), ev, now, deps);
+  return markHelpers(enrich(applyCore(s, ev, now, deps.rng ?? Math.random), ev, now, deps));
 }
 
 export function sweepStale(s: BallparkState, now: number): BallparkState {
@@ -289,19 +289,34 @@ export function sweepStale(s: BallparkState, now: number): BallparkState {
   return { ...s, assignments, unassigned, ...(tombs ? { stoppedChildren: tombs } : {}) };
 }
 
-/** Player status for a manager job phase; undefined (safe/pulled) means the player is freed. */
-export const PHASE_STATUS: Partial<Record<Job['phase'], PlayerStatus>> = {
-  starting: 'working', running: 'working', dugout: 'waiting', umpire: 'done', trainer: 'error',
+/** Player status for a job phase; a resting job has no player. */
+const PHASE_STATUS: Partial<Record<Job['phase'], PlayerStatus>> = {
+  working: 'working', waiting: 'waiting', finished: 'done', broken: 'error',
 };
+
+/** A job's helper with an open request waits; without one it works. Its lead goes on either way. */
+function markHelpers(s: BallparkState): BallparkState {
+  const asking = new Set(s.jobs.flatMap((j) => j.dugout.filter((d) => d.helper && d.answer === undefined).map((d) => d.helper)));
+  const wrong = (a: Assignment) => !!a.parentSessionId?.startsWith('job:') && asking.has(a.sessionId) !== (a.status === 'waiting');
+  if (!s.assignments.some(wrong)) return s;
+  return { ...s, assignments: s.assignments.map((a) => (wrong(a) ? { ...a, status: a.status === 'waiting' ? 'working' : 'waiting' } : a)) };
+}
 
 function setJob(s: BallparkState, id: string, p: Partial<Job>, now: number): BallparkState {
   const cur = s.jobs.find((j) => j.id === id);
   if (!cur) return s;
   const next: Job = { ...cur, ...p, updatedAt: now };
+  if (next.phase === 'working' || next.phase === 'waiting') {
+    next.phase = next.dugout.some((d) => d.answer === undefined && !d.helper) ? 'waiting' : 'working';
+  }
   s = { ...s, jobs: s.jobs.map((j) => (j.id === id ? next : j)) };
   const key = 'job:' + id;
   const status = PHASE_STATUS[next.phase];
   if (!status) return freeSessions(s, new Set([key]));
+  // Nothing of a finished or broken job runs any more, also when a helper's own stop event got lost.
+  if (next.phase !== cur.phase && (next.phase === 'finished' || next.phase === 'broken')) {
+    s = { ...s, assignments: s.assignments.filter((a) => a.parentSessionId !== key) };
+  }
   return patch(s, key, { status, updatedAt: now });
 }
 
@@ -312,43 +327,48 @@ export function isPlayerFree(s: BallparkState, playerId: string): boolean {
   return s.roster.some((r) => r.id === playerId) && !s.assignments.some((a) => a.playerId === playerId);
 }
 
+function seatJob(s: BallparkState, j: Job, now: number): BallparkState {
+  const a: Assignment = {
+    playerId: j.playerId, source: 'manager', sessionId: 'job:' + j.id, label: j.task.slice(0, 80),
+    status: PHASE_STATUS[j.phase] ?? 'working', lastActivity: '', cwd: j.cwd, startedAt: now, updatedAt: now,
+  };
+  return { ...s, assignments: [...s.assignments, a] };
+}
+
 export function applyJobEvent(s: BallparkState, ev: JobEvent, now: number): BallparkState {
+  return markHelpers(applyJob(s, ev, now));
+}
+
+function applyJob(s: BallparkState, ev: JobEvent, now: number): BallparkState {
   if (ev.type === 'created') {
     const j = ev.job;
-    const key = 'job:' + j.id;
-    const a: Assignment = {
-      playerId: j.playerId, source: 'manager', sessionId: key, label: j.task.slice(0, 80),
-      status: PHASE_STATUS[j.phase] ?? 'working', lastActivity: '', cwd: j.cwd, startedAt: now, updatedAt: now,
-    };
     // A busy player is never taken over; the API reports 409 "player busy" (see isPlayerFree).
     if (!isPlayerFree(s, j.playerId)) return s;
-    return { ...s, jobs: [...s.jobs.filter((x) => x.id !== j.id), j], assignments: [...s.assignments, a] };
+    return seatJob({ ...s, jobs: [...s.jobs.filter((x) => x.id !== j.id), j] }, j, now);
   }
   const cur = s.jobs.find((j) => j.id === ev.id);
   if (!cur) return s;
   switch (ev.type) {
     case 'session':
-      return setJob(s, ev.id, { sessionId: ev.sessionId, ...(cur.phase === 'starting' ? { phase: 'running' as const } : {}) }, now);
+      return setJob(s, ev.id, { sessionId: ev.sessionId }, now);
     case 'feed': return setJob(s, ev.id, { feed: pushFeed(cur.feed, ev.line) }, now);
     case 'step': return setJob(s, ev.id, { step: ev.step }, now);
     case 'dugout':
-      return setJob(s, ev.id, { dugout: [...cur.dugout, ev.item], phase: 'dugout' }, now);
-    case 'answered': {
-      const dugout = cur.dugout.map((d) => (d.id === ev.itemId ? { ...d, answer: ev.answer } : d));
-      const open = dugout.some((d) => d.answer === undefined);
-      const phase = !open && cur.phase === 'dugout' ? 'running' : cur.phase;
-      return setJob(s, ev.id, { dugout, phase }, now);
-    }
-    case 'finished': return setJob(s, ev.id, { result: ev.result, phase: 'umpire' }, now);
-    case 'working': return setJob(s, ev.id, { phase: 'running' }, now);
-    case 'died': return setJob(s, ev.id, { error: ev.error, phase: 'trainer' }, now);
-    case 'safe': return setJob(s, ev.id, { phase: 'safe' }, now);
-    case 'out':
-      return setJob(s, ev.id, { feed: pushFeed(cur.feed, 'Out: ' + ev.feedback), phase: 'running' }, now);
-    case 'pulled': return setJob(s, ev.id, { phase: 'pulled' }, now);
+      // A helper's request leaves its lead alone.
+      return setJob(s, ev.id, { dugout: [...cur.dugout, ev.item], ...(ev.item.helper ? {} : { phase: 'waiting' }) }, now);
+    case 'answered':
+      return setJob(s, ev.id, { dugout: cur.dugout.map((d) => (d.id === ev.itemId ? { ...d, answer: ev.answer } : d)) }, now);
+    case 'finished': return setJob(s, ev.id, { result: ev.result, phase: 'finished' }, now);
+    case 'working': return setJob(s, ev.id, { phase: 'working' }, now);
+    case 'died':
+      // The result of a finished job stands without its idle process; a reply starts the session again.
+      return cur.phase === 'finished' || cur.phase === 'resting' ? s : setJob(s, ev.id, { error: ev.error, phase: 'broken' }, now);
+    case 'dismissed': return setJob(s, ev.id, { phase: 'resting' }, now);
     case 'resumed': {
       const { error: _e, ...rest } = cur;
-      return setJob({ ...s, jobs: s.jobs.map((j) => (j.id === ev.id ? rest : j)) }, ev.id, { phase: 'running' }, now);
+      const j: Job = { ...rest, playerId: ev.playerId ?? cur.playerId, phase: 'working' };
+      s = { ...s, jobs: s.jobs.map((x) => (x.id === ev.id ? j : x)) };
+      return setJob(s.assignments.some((a) => a.sessionId === 'job:' + ev.id) ? s : seatJob(s, j, now), ev.id, {}, now);
     }
   }
 }

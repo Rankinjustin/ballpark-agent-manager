@@ -2,9 +2,11 @@ import { createServer as createHttpServer, type IncomingMessage, type ServerResp
 import { mkdirSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
+import { describeRequest } from '@bb/shared';
 import type { BallparkState, DugoutItem, HookEvent, JobEvent, Play, RosterEntry } from '@bb/shared';
 import { applyHookEvent, applyJobEvent, initialState, isPlayerFree, refreshGoals, sweepStale } from './state';
 import { createGitInfo, type GitInfo } from './gitInfo';
+import { feedLine } from './jobs/streamParse';
 import { DEFAULT_CLAUDE_BIN, DEFAULT_MAX_JOBS, JobManager, LimitError } from './jobs/manager';
 import { DUGOUT_KINDS, Dugout, DugoutError } from './jobs/dugout';
 import { folderHolder, localFolder } from './jobs/folders';
@@ -74,7 +76,7 @@ function isHookEvent(v: unknown): v is HookEvent {
 /** Reads a JSON object body; 400/413 as HttpError. */
 async function readJson(req: IncomingMessage, res: ServerResponse): Promise<Record<string, unknown>> {
   let v: unknown;
-  try { v = JSON.parse(await readBody(req)); } catch (e) {
+  try { v = JSON.parse(await readBody(req) || '{}'); } catch (e) {
     if (e instanceof TooLarge) { res.setHeader('connection', 'close'); throw new HttpError(413, 'body too large'); }
     throw new HttpError(400, 'bad body');
   }
@@ -149,7 +151,7 @@ export async function createServer(
     res.end(body);
   };
 
-  // Every job change: state, then broadcast + save, then the dugout (which may answer open items on `pulled`).
+  // Every job change: state, then broadcast + save, then the dugout (which may answer items that are still open).
   let jobs: JobManager | undefined;
   const dugout = new Dugout({ state: () => state, emit: (ev) => onJobEvent(ev), waitMs: opts.waitMs });
   function onJobEvent(ev: JobEvent): void {
@@ -173,6 +175,20 @@ export async function createServer(
     try { return localFolder(raw); } catch (e) { throw new HttpError(400, (e as Error).message); }
   };
 
+  /** Starts a job's session again, with `text` as the next message. A dismissed job first gets a player and its folder back. */
+  const restart = (m: JobManager, id: string, text?: string): void => {
+    const job = state.jobs.find((j) => j.id === id);
+    if (!job) throw new HttpError(404, 'unknown job');
+    if (job.play === 'free' && folderHolder(state, job.cwd, id)) throw new HttpError(409, 'another player is still working in that folder');
+    let playerId = job.playerId;
+    if (!state.assignments.some((a) => a.sessionId === 'job:' + id) && !isPlayerFree(state, playerId)) {
+      const free = state.roster.filter((r) => isPlayerFree(state, r.id));
+      if (!free.length) throw new HttpError(409, 'every player is busy');
+      playerId = free[Math.floor(Math.random() * free.length)]!.id;
+    }
+    m.resume(id, text, playerId);
+  };
+
   /** The job and MCP routes; false when the path is not one of them. */
   const jobRoutes = async (req: IncomingMessage, res: ServerResponse, path: string): Promise<boolean> => {
     const ok = (body: unknown = { ok: true }) => send(res, 200, JSON.stringify(body));
@@ -189,23 +205,34 @@ export async function createServer(
       ok(manage((m) => m.start({ playerId, play, task, cwd })));
       return true;
     }
-    let m = /^\/api\/jobs\/([\w-]+)\/(talk|pull|resume|safe|out)$/.exec(path);
+    let m = /^\/api\/jobs\/([\w-]+)\/(reply|resume|dismiss)$/.exec(path);
     if (req.method === 'POST' && m) {
       const id = m[1]!;
-      const action = m[2]!;
-      const b = action === 'talk' || action === 'out' ? await readJson(req, res) : {};
-      if (action === 'talk') { const text = str(b, 'text'); manage((j) => j.talk(id, text)); }
-      else if (action === 'out') { const fb = str(b, 'feedback'); manage((j) => j.out(id, fb)); }
-      else if (action === 'pull') manage((j) => j.pull(id));
-      else if (action === 'resume') manage((j) => j.resume(id));
-      else manage((j) => j.safe(id));
+      const b = await readJson(req, res);
+      if (m[2] === 'reply') {
+        const text = str(b, 'text');
+        manage((j) => { if (j.isLive(id)) j.talk(id, text); else restart(j, id, text); });
+        onJobEvent({ type: 'feed', id, line: feedLine('You: ' + text) });
+      } else if (m[2] === 'resume') manage((j) => restart(j, id));
+      else {
+        // A Dismiss for a result must not hit a player who went back to work meanwhile; `stop` means it anyway.
+        if (b.stop !== true && state.jobs.find((j) => j.id === id)?.phase === 'working') throw new HttpError(409, 'player is still working');
+        manage((j) => j.dismiss(id));
+      }
       ok();
       return true;
     }
     m = /^\/api\/jobs\/([\w-]+)\/dugout\/([\w-]+)\/answer$/.exec(path);
     if (req.method === 'POST' && m) {
+      const id = m[1]!;
+      const itemId = m[2]!;
       const answer = str(await readJson(req, res), 'answer');
-      dugout.answer(m[1]!, m[2]!, answer);
+      const item = dugout.open(id, itemId, answer);
+      // After a restart nobody waits for the answer any more: the session starts again with it.
+      manage((j) => {
+        if (!j.isLive(id)) restart(j, id, `You were restarted while you waited for an answer to this ${item.kind}:\n${item.text}\n\nThe answer:\n${answer}`);
+      });
+      dugout.answer(id, itemId, answer);
       ok();
       return true;
     }
@@ -215,7 +242,10 @@ export async function createServer(
       if (m[2] === 'step') { dugout.step(m[1]!, str(b, 'step')); ok(); return true; }
       const kind = b.kind as DugoutItem['kind'];
       if (!DUGOUT_KINDS.includes(kind)) throw new HttpError(400, 'bad kind');
-      ok({ itemId: dugout.ask(m[1]!, kind, str(b, 'text')) });
+      // A permission request comes with the tool's whole input: the owner sees all of what he allows.
+      const text = kind === 'permission' ? describeRequest(str(b, 'tool'), (b.input ?? {}) as Record<string, unknown>) : str(b, 'text');
+      const helper = typeof b.toolUseId === 'string' ? jobs?.helperOf(m[1]!, b.toolUseId) : undefined;
+      ok({ itemId: dugout.ask(m[1]!, kind, text, helper) });
       return true;
     }
     m = /^\/api\/mcp\/([\w-]+)\/wait\/([\w-]+)$/.exec(path);

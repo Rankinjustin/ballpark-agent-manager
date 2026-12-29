@@ -1,16 +1,14 @@
-// Pure view logic for manager jobs: which buttons a job's panel shows, dugout counts, helper badges.
+// Pure view logic for manager jobs: which buttons a job's panel shows, helper badges.
 import type { Assignment, BallparkState, DugoutItem, Job } from '@bb/shared';
 
-export type JobAction = 'talk' | 'pull' | 'answer' | 'safe' | 'out' | 'resume';
+export type JobAction = 'reply' | 'answer' | 'stop' | 'resume' | 'dismiss';
 
 const ACTIONS: Record<Job['phase'], JobAction[]> = {
-  starting: ['talk', 'pull'],
-  running: ['talk', 'pull'],
-  dugout: ['answer', 'pull'],
-  umpire: ['safe', 'out'],
-  trainer: ['resume', 'pull'],
-  safe: [],
-  pulled: [],
+  working: ['reply', 'stop'],
+  waiting: ['answer', 'stop'],
+  finished: ['reply', 'dismiss'],
+  broken: ['resume', 'dismiss'],
+  resting: [],
 };
 
 /** The controls a job's side panel offers in its current phase. */
@@ -18,23 +16,9 @@ export function jobActions(job: Job): JobAction[] {
   return ACTIONS[job.phase];
 }
 
-/** Dugout items still waiting for the owner's answer. Only a job in the dugout phase can be waiting. */
+/** A job's requests still waiting for the owner's answer, also those of its helpers. */
 export function openItems(job: Job): DugoutItem[] {
-  return job.phase === 'dugout' ? job.dugout.filter((d) => d.answer === undefined) : [];
-}
-
-/** How many dugout items wait on the owner. */
-export function openDugoutCount(state: Pick<BallparkState, 'jobs'> | null | undefined): number {
-  return (state?.jobs ?? []).reduce((n, j) => n + openItems(j).length, 0);
-}
-
-/** The player whose oldest open dugout item has waited longest (where the HUD count flies to). */
-export function firstOpenDugoutPlayer(state: Pick<BallparkState, 'jobs'>): string | undefined {
-  let best: { at: number; playerId: string } | undefined;
-  for (const j of state.jobs) {
-    for (const d of openItems(j)) if (!best || d.createdAt < best.at) best = { at: d.createdAt, playerId: j.playerId };
-  }
-  return best?.playerId;
+  return job.dugout.filter((d) => d.answer === undefined);
 }
 
 /** The manager job a player is working, if he is on one. */

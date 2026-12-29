@@ -50,7 +50,7 @@ describe('persist', () => {
       goal: { id: 'g', managerId: 'm', phase: 'active', text: 'x', cwd: '/r', busy: true, lineup: [{ key: 'k', jobId: 'j1' }], notes: [], queue: [] } }));
     const s = loadState(f, roster);
     expect(s).not.toHaveProperty('goal');
-    expect(s.jobs).toMatchObject([{ id: 'j1', phase: 'umpire', result: 'done' }]);
+    expect(s.jobs).toMatchObject([{ id: 'j1', phase: 'finished', result: 'done' }]);
     expect(s.assignments).toHaveLength(1);
   });
 });

@@ -23,10 +23,10 @@ export function overlap(a: string, b: string): boolean {
 }
 
 /**
- * The editing job that already has `folder` (or one above or below it). A job keeps its folder until it is safe or
- * pulled, because "out" or a resume can send its player back to work.
+ * The editing job other than `except` that already has `folder` (or one above or below it). A job keeps its folder until it is
+ * dismissed, because a reply or a resume can send its player back to work.
  */
-export function folderHolder(s: Pick<BallparkState, 'jobs'>, folder: string): Job | undefined {
-  return s.jobs.find((j) => j.play === 'free' && j.phase !== 'safe' && j.phase !== 'pulled'
+export function folderHolder(s: Pick<BallparkState, 'jobs'>, folder: string, except?: string): Job | undefined {
+  return s.jobs.find((j) => j.play === 'free' && j.phase !== 'resting' && j.id !== except
     && overlap(j.cwd, folder));
 }

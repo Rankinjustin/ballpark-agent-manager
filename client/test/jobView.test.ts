@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Assignment, BallparkState, DugoutItem, Job, RosterEntry } from '@bb/shared';
-import { firstOpenDugoutPlayer, helperBadge, jobActions, jobForPlayer, openDugoutCount, openItems, startErrorText, tipPosition }
-  from '../src/ui/jobView';
+import { helperBadge, jobActions, jobForPlayer, openItems, startErrorText, tipPosition } from '../src/ui/jobView';
 
 const roster = [
   { id: 'a', name: 'Willy Adames', number: 27, position: 'SS' },
@@ -22,44 +21,20 @@ function asg(playerId: string, over: Partial<Assignment> = {}): Assignment {
     cwd: '', startedAt: 0, updatedAt: 0, ...over };
 }
 
-describe('jobActions', () => {
-  it('running → talk, pull', () => {
-    expect(jobActions(job('running'))).toEqual(['talk', 'pull']);
-    expect(jobActions(job('starting'))).toEqual(['talk', 'pull']);
+describe('job panel', () => {
+  it('offers the controls of the phase', () => {
+    expect(jobActions(job('working'))).toEqual(['reply', 'stop']);
+    expect(jobActions(job('waiting'))).toEqual(['answer', 'stop']);
+    expect(jobActions(job('finished'))).toEqual(['reply', 'dismiss']);
+    expect(jobActions(job('broken'))).toEqual(['resume', 'dismiss']);
+    expect(jobActions(job('resting'))).toEqual([]);
   });
-  it('dugout → answer, pull', () => expect(jobActions(job('dugout'))).toEqual(['answer', 'pull']));
-  it('umpire → safe, out', () => expect(jobActions(job('umpire'))).toEqual(['safe', 'out']));
-  it('trainer → resume, pull', () => expect(jobActions(job('trainer'))).toEqual(['resume', 'pull']));
-  it('safe and pulled jobs have no actions', () => {
-    expect(jobActions(job('safe'))).toEqual([]);
-    expect(jobActions(job('pulled'))).toEqual([]);
-  });
-});
-
-describe('dugout helpers', () => {
-  it('openDugoutCount counts unanswered items across jobs', () => {
-    const state: BallparkState = { roster, assignments: [], unassigned: [], jobs: [
-      job('dugout', { id: 'j1', dugout: [item('1'), item('2', 'yes'), item('3')] }),
-      job('dugout', { id: 'j2', playerId: 'b', dugout: [item('4')] }),
-      // A stopped job's items are answered __stopped__ by the server; a finished job's leftovers don't count.
-      job('safe', { id: 'j3', playerId: 'c', dugout: [item('5')] }),
-    ] };
-    expect(openDugoutCount(state)).toBe(3);
-    expect(openDugoutCount(null)).toBe(0);
-    expect(openItems(state.jobs[0]!).map((d) => d.id)).toEqual(['1', '3']);
-  });
-
-  it('first open dugout player is the one waiting longest', () => {
-    const state: BallparkState = { roster, assignments: [], unassigned: [], jobs: [
-      job('dugout', { id: 'j1', playerId: 'a', dugout: [{ ...item('1'), createdAt: 50 }] }),
-      job('dugout', { id: 'j2', playerId: 'b', dugout: [{ ...item('2'), createdAt: 10 }] }),
-    ] };
-    expect(firstOpenDugoutPlayer(state)).toBe('b');
-    expect(firstOpenDugoutPlayer({ ...state, jobs: [] })).toBeUndefined();
+  it('shows the requests that still need an answer', () => {
+    expect(openItems(job('waiting', { dugout: [item('1'), item('2', 'yes'), item('3')] })).map((d) => d.id)).toEqual(['1', '3']);
   });
 
   it('jobForPlayer finds the manager job behind a player', () => {
-    const j = job('running', { id: 'j9', playerId: 'b' });
+    const j = job('working', { id: 'j9', playerId: 'b' });
     const state: BallparkState = { roster, unassigned: [], jobs: [j],
       assignments: [asg('a'), asg('b', { source: 'manager', sessionId: 'job:j9' })] };
     expect(jobForPlayer(state, 'b')).toBe(j);

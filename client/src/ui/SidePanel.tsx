@@ -9,13 +9,13 @@ import { formatDuration } from './format';
 import { helperBadge, jobActions, jobForPlayer } from './jobView';
 import { JobForm } from './JobForm';
 import { DugoutPanel } from './DugoutPanel';
-import { UmpirePanel } from './UmpirePanel';
+import { ResultPanel } from './ResultPanel';
 import { useAction } from './useAction';
 
 const PLAY_LABEL: Record<Play, string> = { research: 'Research', review: 'Review', free: 'Free task' };
 const FEED_LINES = 50;
 
-/** The live feed (last 50 lines, kept scrolled to the bottom), Talk and Pull, plus the trainer's room. */
+/** The live feed (last 50 lines, kept scrolled to the bottom), a message box and Stop, plus the trainer's room. */
 function JobControls({ job }: { job: Job }) {
   const actions = jobActions(job);
   const [talk, setTalk] = useState('');
@@ -26,36 +26,37 @@ function JobControls({ job }: { job: Job }) {
     const f = feedRef.current;
     if (f) f.scrollTop = f.scrollHeight;
   }, [job.feed.length]);
-  const pull = () => {
-    if (window.confirm('Pull the player? His Claude session is stopped.')) void run(`/api/jobs/${job.id}/pull`);
+  const stop = () => {
+    if (window.confirm('Stop this player in the middle of his work?')) void run(`/api/jobs/${job.id}/dismiss`, { stop: true });
   };
   return (
     <>
-      {job.phase === 'trainer' && (
+      {job.phase === 'broken' && (
         <section className="trainer" aria-label="Trainer's room">
           <div className="jp-title">Trainer's room</div>
           <div className="trainer-err">{job.error || 'The session stopped.'}</div>
           <button className="jp-btn primary" disabled={busy} onClick={() => void run(`/api/jobs/${job.id}/resume`)}>
             Resume
           </button>
+          <button className="jp-btn" disabled={busy} onClick={() => void run(`/api/jobs/${job.id}/dismiss`)}>Dismiss</button>
         </section>
       )}
       <div className="jp-feed" ref={feedRef} aria-label="Live feed">
         {lines.length ? lines.map((l, i) => <div key={job.feed.length - lines.length + i}>{l}</div>)
           : <div className="jp-dim">Nothing yet…</div>}
       </div>
-      {actions.includes('talk') && (
+      {job.phase === 'working' && (
         <form className="jp-row" onSubmit={(e) => {
           e.preventDefault();
           const t = talk.trim();
-          if (t) void run(`/api/jobs/${job.id}/talk`, { text: t }).then((ok) => { if (ok) setTalk(''); });
+          if (t) void run(`/api/jobs/${job.id}/reply`, { text: t }).then((ok) => { if (ok) setTalk(''); });
         }}>
           <input value={talk} onChange={(e) => setTalk(e.target.value)} placeholder="Talk to him…" aria-label="Talk" />
           <button className="jp-btn" type="submit" disabled={busy || !talk.trim()}>Talk</button>
         </form>
       )}
-      {actions.includes('pull') && (
-        <button className="jp-btn danger" disabled={busy} onClick={pull}>Pull the player</button>
+      {actions.includes('stop') && (
+        <button className="jp-btn danger" disabled={busy} onClick={stop}>Stop the player</button>
       )}
       {error && <div className="jp-error" role="alert">{error}</div>}
     </>
@@ -104,7 +105,7 @@ export function SidePanel() {
           onClick={() => helper.parentId && select(helper.parentId)}>{helper.text}</button>
       )}
       {job && <DugoutPanel job={job} />}
-      {job?.phase === 'umpire' && <UmpirePanel job={job} />}
+      {job?.phase === 'finished' && <ResultPanel job={job} />}
       {a ? (
         <dl>
           <dt>Goal</dt>

@@ -28,13 +28,15 @@ Approved with this plan and now part of the spec. They came up while reading the
 
 ## Design
 
-**1. Cards are saved state.** Each has a player, a kind (permission, question, plan, result, broke down), its text and a time. The
-server makes and removes them. The page only draws them, and the line at the manager comes from the same list, so the two can't
-disagree. Cards from terminals have a "show after" time for the 30 seconds.
+**1. Cards come from saved state.** Each has a player, a kind (permission, question, plan, result, broke down), its text and a
+time. One shared function (`shared/src/cards.ts`) makes the list from the saved jobs and sessions. The page draws that list, and the
+line at the manager comes from the same list, so the two can't disagree. Cards from terminals have a "show after" time for the 30
+seconds.
 
 **2. A job's life gets simpler:** working, waiting, finished, resting, broken. The umpire step goes away.
 
-- A result card is held back while the job's helpers are still working.
+- A result card is held back while the job's helpers are still working. Claude Code's own output says which are; a shell command
+  left running in the background doesn't hold it back.
 - **Dismiss** ends the idle process, frees the folder and the player, and keeps the session.
 - **Call back** gives the session a player again, after checking the folder and the limit of six.
 
@@ -57,8 +59,8 @@ app's data folder, behind the page's token and blocked for jobs. They are not pa
 - The full command or change is sent and shown. If it is too long to show, the card has no Allow and points to the terminal.
 - A session that is waiting for a message is no longer dropped after 30 minutes without activity.
 
-**5. Subagents.** Terminal hooks already name the subagent. For app jobs, the server matches the request to the subagent by its tool
-call. Subagents without a request go to the dugout as today.
+**5. Subagents.** Terminal hooks already name the subagent. For app jobs, Claude Code's output says which subagent made
+the tool call that asks. Subagents without a request go to the dugout as today.
 
 **6. Hand-over.** Terminal to app: allowed once Claude Code no longer lists the session as open. Recently closed sessions stay listed
 under their project for this. App to terminal: the app stops its process and shows the command to paste. In the terminal, the

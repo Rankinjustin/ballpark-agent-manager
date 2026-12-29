@@ -21,9 +21,14 @@ export interface GoalMemo {
   /** A test run in flight: the Bash tool_use_id, and whether it runs in the background. */
   testing?: { id?: string; bg: boolean } }
 export type Play = 'research' | 'review' | 'free';
-export type JobPhase = 'starting' | 'running' | 'dugout' | 'umpire' | 'trainer' | 'safe' | 'pulled';
+/** `waiting`: its player asked the owner something. `resting`: dismissed; it has no player and no process, but can be called back. */
+export type JobPhase = 'working' | 'waiting' | 'finished' | 'broken' | 'resting';
 export interface DugoutItem { id: string; kind: 'question' | 'plan' | 'permission'; text: string;
-  createdAt: number; answer?: string }
+  createdAt: number; answer?: string;
+  /** Session key of the helper that asks; unset when it is the job's own player. */
+  helper?: string;
+  /** The text was too long to show in full, so it can't be allowed. */
+  cut?: boolean }
 export interface Job { id: string; playerId: string; play: Play; task: string; cwd: string; sessionId?: string;
   phase: JobPhase; step?: string; dugout: DugoutItem[]; feed: string[]; result?: string; error?: string;
   startedAt: number; updatedAt: number }
@@ -32,8 +37,9 @@ export type JobEvent =
   | { type: 'feed'; id: string; line: string } | { type: 'step'; id: string; step: string }
   | { type: 'dugout'; id: string; item: DugoutItem } | { type: 'answered'; id: string; itemId: string; answer: string }
   | { type: 'finished'; id: string; result: string } | { type: 'died'; id: string; error: string }
-  | { type: 'safe'; id: string } | { type: 'out'; id: string; feedback: string } | { type: 'pulled'; id: string }
-  | { type: 'resumed'; id: string }
+  | { type: 'dismissed'; id: string }
+  /** `playerId`: who takes a job that had no player any more. */
+  | { type: 'resumed'; id: string; playerId?: string }
   /** A finished player started another turn (a message reached him). */
   | { type: 'working'; id: string };
 export interface BallparkState { roster: RosterEntry[]; assignments: Assignment[]; unassigned: { id: string; updatedAt: number }[];

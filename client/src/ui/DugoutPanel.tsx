@@ -14,11 +14,11 @@ function DugoutItemCard({ job, item }: { job: Job; item: DugoutItem }) {
   const answer = (a: string) => run(`/api/jobs/${job.id}/dugout/${item.id}/answer`, { answer: a });
   return (
     <div className={`dg-item ${item.kind}`}>
-      <div className="dg-kind">{KIND_LABEL[item.kind]}</div>
+      <div className="dg-kind">{KIND_LABEL[item.kind]}{item.helper ? ' · from a helper' : ''}</div>
       <div className="dg-text">{item.text}</div>
       {item.kind === 'permission' ? (
         <div className="jp-row">
-          <button className="jp-btn primary" disabled={busy} onClick={() => void answer('allow')}>Allow</button>
+          {!item.cut && <button className="jp-btn primary" disabled={busy} onClick={() => void answer('allow')}>Allow</button>}
           <button className="jp-btn danger" disabled={busy} onClick={() => void answer('deny')}>Deny</button>
         </div>
       ) : (
@@ -44,7 +44,7 @@ export function DugoutPanel({ job }: { job: Job }) {
   if (!items.length) return null;
   return (
     <section className="dg" aria-label="Dugout">
-      <div className="jp-title">In the dugout with the skipper</div>
+      <div className="jp-title">Needs you</div>
       {items.map((d) => <DugoutItemCard key={d.id} job={job} item={d} />)}
     </section>
   );

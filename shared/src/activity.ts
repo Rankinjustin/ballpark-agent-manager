@@ -70,3 +70,11 @@ export function describeActivity(toolName: string, input?: Record<string, unknow
   }
   return clip(out, MAX);
 }
+
+/** A permission request in full, as the owner reads it before allowing it: the tool, then every input. */
+export function describeRequest(tool: string, input: Record<string, unknown>): string {
+  return [tool, ...Object.entries(input).map(([k, v]) => {
+    const t = typeof v === 'string' ? v : JSON.stringify(v);
+    return `${k}:${t.includes('\n') ? '\n' : ' '}${t}`;
+  })].join('\n');
+}

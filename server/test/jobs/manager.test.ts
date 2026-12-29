@@ -19,13 +19,13 @@ const FAKE = resolve(__dirname, '../fixtures/fake-claude.mjs');
 const managers: JobManager[] = [];
 afterEach(() => { for (const m of managers.splice(0)) m.dispose(); });
 
-function setup(extra: { maxJobs?: number; livenessMs?: number; claudeBin?: string; dataDir?: string;
+function setup(extra: { maxJobs?: number; livenessMs?: number; heldMs?: number; claudeBin?: string; dataDir?: string;
   procInfo?: (pid: number) => ProcInfo | undefined; config?: LocalConfig } = {}) {
   const dataDir = extra.dataDir ?? mkdtempSync(join(tmpdir(), 'bb jobs-'));
   const cwd = mkdtempSync(join(tmpdir(), 'bb cwd-'));
   const events: JobEvent[] = [];
   const m = new JobManager({ dataDir, claudeBin: extra.claudeBin ?? `node ${FAKE}`, maxJobs: extra.maxJobs ?? 6,
-    baseUrl: 'http://127.0.0.1:4410', emit: (e) => events.push(e), livenessMs: extra.livenessMs,
+    baseUrl: 'http://127.0.0.1:4410', emit: (e) => events.push(e), livenessMs: extra.livenessMs, heldMs: extra.heldMs,
     procInfo: extra.procInfo, config: extra.config });
   managers.push(m);
   const start = (task: string) => m.start({ playerId: 'p1', play: 'research', task, cwd });
@@ -52,7 +52,7 @@ describe('JobManager', () => {
   it('start spawns with the exact argument list', async () => {
     const { dataDir, cwd, events, start } = setup();
     const job = start('look around');
-    expect(events[0]).toMatchObject({ type: 'created', job: { id: job.id, phase: 'starting', playerId: 'p1' } });
+    expect(events[0]).toMatchObject({ type: 'created', job: { id: job.id, phase: 'working', playerId: 'p1' } });
     const run = await waitFor(() => fakeRun(dataDir, job.id));
     const dir = join(dataDir, 'jobs', job.id);
     expect(run.argv).toEqual(['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose',
@@ -94,18 +94,14 @@ describe('JobManager', () => {
     expect(of(events, 'died', job.id)).toHaveLength(0);
   });
 
-  it('safe is refused mid-turn; a turn that starts after the result is reported as working', async () => {
+  it('a turn that starts after the result is reported as working', async () => {
     const { m, events, start } = setup();
-    const busy = start('HANG');
-    expect(() => m.safe(busy.id)).toThrow(/still working/);
     const job = start('look around');
     await waitFor(() => of(events, 'finished', job.id)[0]);
     // A message that landed as the turn ended: Claude Code runs it as another turn on its own.
     m.procOf(job.id)!.stdin!.write(JSON.stringify({ type: 'user', message: { role: 'user', content: 'late' } }) + '\n');
     await waitFor(() => of(events, 'finished', job.id)[1]);
     expect(of(events, 'working', job.id)).toHaveLength(1);
-    m.safe(job.id);
-    expect(of(events, 'safe', job.id)).toHaveLength(1);
   });
 
   it('result with is_error → died', async () => {
@@ -125,7 +121,7 @@ describe('JobManager', () => {
     expect(of(events, 'finished', job.id)).toHaveLength(0);
   });
 
-  it('silent exit without safe/pulled → died', async () => {
+  it('silent exit → died', async () => {
     const { events, start } = setup();
     const job = start('EXIT0');
     const ev = await waitFor(() => of(events, 'died', job.id)[0]);
@@ -184,38 +180,33 @@ describe('JobManager', () => {
     expect(of(events, 'feed', job.id).map((e) => e.line)).toContain('echo: also check the tests');
   });
 
-  it('out talks and emits out', async () => {
+  it('dismiss ends the process of a finished and of a working job, with no died after exit', async () => {
     const { m, events, start } = setup();
-    const job = start('look around');
-    await waitFor(() => of(events, 'finished', job.id)[0]);
-    m.out(job.id, 'missed a file');
-    expect(of(events, 'out', job.id)[0]!.feedback).toBe('missed a file');
-    const ev = await waitFor(() => of(events, 'finished', job.id)[1]);
-    expect(ev.result).toContain('missed a file');
+    for (const task of ['look around', 'HANG']) {
+      const job = start(task);
+      await waitFor(() => of(events, task === 'HANG' ? 'session' : 'finished', job.id)[0]);
+      const proc = m.procOf(job.id)!;
+      m.dismiss(job.id);
+      expect(of(events, 'dismissed', job.id)).toHaveLength(1);
+      await waitFor(() => proc.exitCode !== null || proc.signalCode !== null);
+      await new Promise((r) => setTimeout(r, 200));
+      expect(of(events, 'died', job.id)).toHaveLength(0);
+    }
   });
 
-  it('safe closes stdin and emits safe, with no died after exit', async () => {
-    const { m, events, start } = setup();
-    const job = start('look around');
-    await waitFor(() => of(events, 'finished', job.id)[0]);
-    const proc = m.procOf(job.id)!;
-    m.safe(job.id);
-    expect(of(events, 'safe', job.id)).toHaveLength(1);
-    await waitFor(() => proc.exitCode !== null || proc.signalCode !== null);
-    await new Promise((r) => setTimeout(r, 200));
-    expect(of(events, 'died', job.id)).toHaveLength(0);
-  });
-
-  it('pull kills the process and emits pulled', async () => {
-    const { m, events, start } = setup();
-    const job = start('HANG');
-    await waitFor(() => of(events, 'session', job.id)[0]);
-    const proc = m.procOf(job.id)!;
-    m.pull(job.id);
-    expect(of(events, 'pulled', job.id)).toHaveLength(1);
-    await waitFor(() => proc.exitCode !== null || proc.signalCode !== null);
-    await new Promise((r) => setTimeout(r, 200));
-    expect(of(events, 'died', job.id)).toHaveLength(0);
+  it('a result waits for the helpers: the turn after them replaces it, or it is reported when no turn comes', async () => {
+    const { m, events, start } = setup({ heldMs: 100 });
+    for (const [end, result] of [['HELPER-DONE', 'late'], ['HELPER-SILENT', 'early']] as const) {
+      const job = start('HELPER');
+      await waitFor(() => of(events, 'feed', job.id).some((e) => e.line === 'Bash'));
+      await new Promise((r) => setTimeout(r, 300));
+      expect(of(events, 'finished', job.id)).toHaveLength(0);
+      expect(m.helperOf(job.id, 'h1')).toBe(of(events, 'session', job.id)[0]!.sessionId + '#ag1');
+      m.talk(job.id, end);
+      await waitFor(() => of(events, 'finished', job.id)[0]);
+      await new Promise((r) => setTimeout(r, 300));
+      expect(of(events, 'finished', job.id).map((e) => e.result)).toEqual([result]);
+    }
   });
 
   it('7th start throws LimitError', async () => {
@@ -263,10 +254,9 @@ describe('JobManager review fixes', () => {
   }
   const gone = (p: { exitCode: number | null; signalCode: unknown }) => p.exitCode !== null || p.signalCode !== null;
 
-  it('restart: exact start time and command line match → orphan killed, died emitted', async () => {
+  it('restart: exact start time and command line match → orphan killed', async () => {
     const { a, job, proc } = await orphan();
-    const b = setup({ dataDir: a.dataDir });
-    expect(of(b.events, 'died', job.id)[0]).toMatchObject({ error: 'server restarted' });
+    setup({ dataDir: a.dataDir });
     // Watch the old child object, not the pid: Windows reuses pids quickly while other tests spawn processes.
     await waitFor(() => gone(proc));
     const rec = JSON.parse(readFileSync(join(a.dataDir, 'jobs', job.id, 'job.json'), 'utf8'));
@@ -278,12 +268,11 @@ describe('JobManager review fixes', () => {
     ['mismatched start time', (real: ProcInfo) => ({ ...real, startTime: '1' })],
     ['mismatched command line', (real: ProcInfo) => ({ ...real, commandLine: 'claude.exe --resume other' })],
     ['lookup failure', () => undefined],
-  ])('restart: %s → not killed, died emitted', async (_name, fake) => {
-    const { a, job, rec, proc } = await orphan();
+  ])('restart: %s → not killed', async (_name, fake) => {
+    const { a, rec, proc } = await orphan();
     const real = readProcInfo(rec.pid)!;
     expect(real.startTime).toBe(rec.startTime);
-    const b = setup({ dataDir: a.dataDir, procInfo: () => fake(real) });
-    expect(of(b.events, 'died', job.id)[0]).toMatchObject({ error: 'server restarted' });
+    setup({ dataDir: a.dataDir, procInfo: () => fake(real) });
     await new Promise((r) => setTimeout(r, 500));
     expect(gone(proc)).toBe(false);
   });
@@ -305,14 +294,12 @@ describe('JobManager review fixes', () => {
     await waitFor(() => of(events, 'finished', job.id)[0]);
   });
 
-  it('talk and out on a finished job respect the limit', async () => {
+  it('talk to a finished job respects the limit', async () => {
     const { m, events, start } = setup({ maxJobs: 1 });
     const job = start('look around');
     await waitFor(() => of(events, 'finished', job.id)[0]);
     start('HANG');
     expect(() => m.talk(job.id, 'more')).toThrow(LimitError);
-    expect(() => m.out(job.id, 'redo')).toThrow(LimitError);
-    expect(of(events, 'out', job.id)).toHaveLength(0);
   });
 
   it('the final result text is redacted', async () => {
