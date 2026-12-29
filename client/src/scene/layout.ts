@@ -1,11 +1,11 @@
 // Pure field layout. Metres; home plate at the origin, +z toward centre field, +y up.
 // Seen from home plate looking out, first base is on the right, which in these axes is -x.
-import { cards, pickDrill, testStation, type Assignment, type BallparkState, type Card, type Drill, type Job, type PlayerStatus,
+import { cards, pickDrill, testStation, type Assignment, type BallparkState, type Drill, type Job, type PlayerStatus,
   type RosterEntry } from '@bb/shared';
 
 export type Vec3 = [number, number, number];
-/** manager / umpire / trainer: where a player with a card stands. */
-export type Target = Drill | 'dugout' | 'cage' | 'bullpen' | 'manager' | 'umpire' | 'trainer';
+/** manager / trainer: where a player with a card stands. */
+export type Target = Drill | 'dugout' | 'cage' | 'bullpen' | 'manager' | 'trainer';
 
 const R2 = Math.SQRT1_2;
 export const BASE_DIAG = 27.432 * R2; // 90 ft base path, projected on x and z
@@ -93,8 +93,6 @@ export const BULLPEN_MOUND_LOCAL: [number, number] = [-8, -1.5];
 export const BULLPEN_PLATE_LOCAL: [number, number] = [-8 + 18.44, -1.5];
 /** The manager stands on the field just outside the home-plate end of the dugout (dugout-local coordinates). */
 export const MANAGER_LOCAL: [number, number] = [9, 3.4];
-/** The plate umpire, behind the batting cage over home plate, facing the field. */
-export const UMPIRE: [number, number] = [0, -4.8];
 /** Where the batting-practice thrower stands, behind an L-screen in front of the mound. */
 export const BP_THROWER: [number, number] = [0, 14.5];
 /** Scoreboard in centre field, facing home plate. */
@@ -142,14 +140,12 @@ function dugoutSpot(s: number): [number, number] {
   return zoneToWorld(ZONES.dugout, -11.2 + col * 1.6 + (row === 1 ? 0.8 : 0), 1.4 - row * 1.4);
 }
 
-/** A huddle in front of the manager: slot 0 faces him, the rest fan out to either side. */
-function managerSpot(s: number): [number, number] {
-  return zoneToWorld(ZONES.dugout, MANAGER_LOCAL[0] + fan(s) * 1.6, MANAGER_LOCAL[1] + 1.8);
-}
+const LINE_ROW = 14;
 
-/** Beside the umpire, alternating sides, a step behind him. */
-function umpireSpot(s: number): [number, number] {
-  return [fan(s + 1) * 1.6, UMPIRE[1] - 0.6];
+/** The line in front of the manager, along the dugout toward the outfield. A full row turns back on the field side. */
+function managerSpot(s: number): [number, number] {
+  const row = Math.floor(s / LINE_ROW), i = s % LINE_ROW;
+  return zoneToWorld(ZONES.dugout, MANAGER_LOCAL[0] - 1.9 - (row % 2 ? LINE_ROW - 1 - i : i) * 1.55, MANAGER_LOCAL[1] + row * 1.55);
 }
 
 /** Two rows of four in the trainer's room. */
@@ -175,7 +171,6 @@ function xz(target: Target, p: RosterEntry, s: number): [number, number] {
   switch (target) {
     case 'dugout': return dugoutSpot(s);
     case 'manager': return managerSpot(s);
-    case 'umpire': return umpireSpot(s);
     case 'trainer': return trainerSpot(s);
     case 'cage':
       // Batter in the box under the turtle; the line waits behind it toward the first-base side.
@@ -223,6 +218,10 @@ function yawToward(fx: number, fz: number, tx: number, tz: number): number {
   return Math.atan2(tx - fx, tz - fz);
 }
 
+export const MANAGER = zoneToWorld(ZONES.dugout, ...MANAGER_LOCAL);
+/** He faces the first in line. */
+export const MANAGER_YAW = yawToward(...MANAGER, ...managerSpot(0));
+
 /** Yaw (0 = facing +z) for a batter at a hitter's spot whose pitch comes from direction (mx, mz). */
 function batterYaw(p: RosterEntry, mx: number, mz: number): number {
   // A right-handed hitter's left shoulder points at the pitcher.
@@ -235,11 +234,7 @@ export function facingFor(target: Target, p: RosterEntry, slot: number): number 
   switch (target) {
     case 'dugout':
     case 'trainer': return ZONES.dugout.yaw;
-    case 'manager': {
-      const m = zoneToWorld(ZONES.dugout, ...MANAGER_LOCAL);
-      return yawToward(x, z, m[0], m[1]);
-    }
-    case 'umpire': return yawToward(x, z, UMPIRE[0], UMPIRE[1]);
+    case 'manager': return yawToward(x, z, ...MANAGER);
     case 'cage': return slot === 0 ? batterYaw(p, 0, 1) : yawToward(x, z, 0, 0);
     case 'bullpen': {
       if (slot > 0) return ZONES.bullpen.yaw;
@@ -287,20 +282,20 @@ export interface Placement {
   slot: number;
 }
 
-/** Where a player with a card stands. */
-const CARD_TARGET: Record<Card['kind'], Target> = {
-  question: 'manager', plan: 'manager', permission: 'manager', result: 'umpire', broke: 'trainer',
-};
-
 /**
- * Where every roster player goes. Players with a card stand where their first card puts them; other idle/waiting/done/error
- * players sit in the dugout.
+ * Where every roster player goes. Players with a card stand in line at the manager, in the order of the cards, or in the
+ * trainer's room; other idle/waiting/done/error players sit in the dugout.
  */
-export function placements(state: Pick<BallparkState, 'roster' | 'assignments'> & { jobs?: Job[] },
+export function placements(state: Pick<BallparkState, 'roster' | 'assignments' | 'terminals'> & { jobs?: Job[] },
   now = Date.now()): Placement[] {
   const byPlayer = new Map(state.assignments.map((a) => [a.playerId, a]));
-  const carded = new Map(cards({ ...state, jobs: state.jobs ?? [] }).reverse()
-    .map((c) => [c.playerId, CARD_TARGET[c.kind]]));
+  const carded = new Map<string, Target>();
+  const line: string[] = [];
+  for (const c of cards({ ...state, jobs: state.jobs ?? [] })) {
+    if (!c.playerId || carded.has(c.playerId)) continue;
+    carded.set(c.playerId, c.kind === 'broke' ? 'trainer' : 'manager');
+    if (c.kind !== 'broke') line.push(c.playerId);
+  }
   const used = new Map<Target, number>();
   // Batting practice is on while some hitter is testing at the turtle; only then do pitchers shag fly balls.
   const bpActive = state.roster.some((player) => {
@@ -316,7 +311,7 @@ export function placements(state: Pick<BallparkState, 'roster' | 'assignments'> 
     else if (a && !DUGOUT_STATUSES.has(status)) {
       target = status === 'testing' ? testStation(player) : pickDrill(player, drillSeed(a, now), { bpActive });
     }
-    const slot = used.get(target) ?? 0;
+    const slot = target === 'manager' ? line.indexOf(player.id) : used.get(target) ?? 0;
     used.set(target, slot + 1);
     return { player, assignment: a, status, target, slot };
   });

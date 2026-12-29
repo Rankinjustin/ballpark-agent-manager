@@ -15,8 +15,9 @@ through the **manager**, a figure on the field. It works for any project on the 
 1. **The work comes first.** A job done here must be as good as one the owner runs in a terminal, with the same
    project rules, skills and tools. A pretty field with untrustworthy work is a failure.
 2. **The field tells the truth.** What a player is doing on the field is what its agent is really doing: practicing
-   means working, batting practice or the bullpen means testing, the dugout means waiting or done, the trainer's room
-   means it broke. The field never shows progress that isn't happening.
+   means working, batting practice or the bullpen means testing, the line at the manager means he needs the owner or has a
+   result, the dugout means free, done or waiting in a session the page can't answer, the trainer's room means it broke. The
+   field never shows progress that isn't happening.
 3. **The owner is in charge.** The owner starts jobs, decides permissions and accepts results. The owner can talk to anyone
    or stop everything at any moment.
 4. **The server enforces limits, not the prompt.** Anything an agent must not do is refused by the server or by

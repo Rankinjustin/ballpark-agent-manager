@@ -166,6 +166,21 @@ describe('job secret', () => {
 });
 
 describe('job routes', () => {
+  it('sends out a free player when none is named, and keeps "no plan first" when the job goes on', async () => {
+    const { api, dir, state } = await start();
+    const one = await api('POST', '/api/jobs', { play: 'free', task: 'x', cwd: cwd(), plan: false });
+    expect(one.status).toBe(200);
+    expect((await state()).assignments).toMatchObject([{ playerId: one.body.playerId, sessionId: 'job:' + one.body.id }]);
+    const rules = () => readFileSync(join(dir, 'jobs', one.body.id, 'play.md'), 'utf8');
+    expect(rules()).not.toContain('submit_plan');
+    await vi.waitFor(async () => expect((await state()).jobs[0]!.phase).toBe('finished'), 8000);
+    await api('POST', `/api/jobs/${one.body.id}/dismiss`);
+    expect((await api('POST', `/api/jobs/${one.body.id}/reply`, { text: 'again' })).status).toBe(200);
+    expect(rules()).not.toContain('submit_plan');
+    const two = await api('POST', '/api/jobs', { play: 'free', task: 'x', cwd: cwd() });
+    expect(readFileSync(join(dir, 'jobs', two.body.id, 'play.md'), 'utf8')).toContain('submit_plan');
+  });
+
   it('busy or unknown player is 409 before anything is spawned; the limit is 409 too', async () => {
     const { api, dir } = await start({ maxJobs: 1 });
     await newJob(api);

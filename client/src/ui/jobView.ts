@@ -1,25 +1,5 @@
-// Pure view logic for manager jobs: which buttons a job's panel shows, helper badges.
-import type { Assignment, BallparkState, DugoutItem, Job } from '@bb/shared';
-
-export type JobAction = 'reply' | 'answer' | 'stop' | 'resume' | 'dismiss';
-
-const ACTIONS: Record<Job['phase'], JobAction[]> = {
-  working: ['reply', 'stop'],
-  waiting: ['answer', 'stop'],
-  finished: ['reply', 'dismiss'],
-  broken: ['resume', 'dismiss'],
-  resting: [],
-};
-
-/** The controls a job's side panel offers in its current phase. */
-export function jobActions(job: Job): JobAction[] {
-  return ACTIONS[job.phase];
-}
-
-/** A job's requests still waiting for the owner's answer, also those of its helpers. */
-export function openItems(job: Job): DugoutItem[] {
-  return job.dugout.filter((d) => d.answer === undefined);
-}
+// Pure view logic for the page: whose card it is, helper badges, where a tooltip goes.
+import { MAX_WAKES, type Assignment, type BallparkState, type Card, type Job, type Terminal } from '@bb/shared';
 
 /** The manager job a player is working, if he is on one. */
 export function jobForPlayer(state: Pick<BallparkState, 'jobs' | 'assignments'>, playerId: string): Job | undefined {
@@ -40,6 +20,27 @@ export function helperBadge(state: Pick<BallparkState, 'roster' | 'assignments'>
   const p = parent && state.roster.find((r) => r.id === parent.playerId);
   if (!p) return { parentId: undefined, text: `Helper · ${type}` };
   return { parentId: p.id, text: `Helper of #${p.number} ${surname(p.name)} · ${type}` };
+}
+
+/** Whose card it is: the player, the folder, and what the job is. */
+export function cardHead(state: Pick<BallparkState, 'roster' | 'assignments' | 'jobs'>, c: Card):
+  { who: string; where: string; what: string; helper?: string } {
+  const lead = state.assignments.find((a) => a.sessionId === (c.jobId ? 'job:' + c.jobId : c.sessionId));
+  const job = state.jobs.find((j) => j.id === c.jobId);
+  const p = state.roster.find((r) => r.id === c.playerId);
+  const asks = c.helper && state.assignments.find((a) => a.playerId === c.playerId);
+  const folder = (job?.cwd ?? lead?.cwd ?? '').split(/[\\/]/).filter(Boolean).pop() ?? '';
+  return { who: p ? `#${p.number} ${surname(p.name)}` : 'No player free', where: [folder, c.jobId ? '' : 'terminal'].filter(Boolean).join(' · '),
+    what: job?.task ?? (lead?.label || lead?.goal || ''),
+    ...(asks ? { helper: helperBadge(state, asks)?.text ?? 'One of his helpers asks' } : {}) };
+}
+
+/** Why a message to a terminal session doesn't go out right away; empty when it does. */
+export function deliveryNote(t: Terminal | undefined): string {
+  if (t && t.wakes >= MAX_WAKES) {
+    return `Claude Code takes ${MAX_WAKES} messages in a row. Type something in that terminal, then the next one goes out.`;
+  }
+  return t?.waiting ? '' : "It can't take a message right now. Yours goes out at the end of its next turn.";
 }
 
 /** The message the job form shows for a refused start. */

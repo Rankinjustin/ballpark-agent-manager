@@ -86,9 +86,13 @@ The page shows the goal, or the latest activity when there is no goal yet.
 The page maps status to a spot: **working** players run fielding drills, **testing** players take batting practice
 (pitchers throw in the bullpen), and **idle**, **waiting**, **done** and **error** players sit in the dugout.
 
+A player with a card stands in line in front of the manager instead, or in the trainer's room when his job broke down. The cards
+on the left and the line are drawn from the same list (`shared/src/cards.ts`), in the same order: requests first, then results,
+oldest first. A session that can't be answered from the page (VS Code panel, desktop app) has no card and waits in the dugout.
+
 ## One editing job per folder
 
-A Free task job holds its folder, and everything above and below it, until it is safe or pulled. Research and review jobs may
+A Free task job holds its folder, and everything above and below it, until it is dismissed. Research and review jobs may
 share a folder: they get no edit tools, and the shell guard blocks the usual file-changing commands (best effort).
 
 ## Manager mode: one job
@@ -107,15 +111,16 @@ share a folder: they get no edit tools, and the shell guard blocks the usual fil
                            --permission-prompt-tool                                         BALLPARK_JOB_SECRET
  feed / step <--WS------ stream-json lines -> feed <-------- output
                                                              calls ask_manager / ---------> POST /api/mcp/<id>/ask
- dugout item <--WS------ dugout item (question/plan/permission)                              (job secret)
+ card       <--WS------ dugout item (question/plan/permission)                              (job secret)
  Answer     --POST .../dugout/<item>/answer (token)-->                                      long-poll /wait
                          answer ---------------------------------------------------------> tool result
                                                              ... works ... final result
- umpire     <--WS------ phase "umpire"
- Safe / Out --POST /api/jobs/<id>/safe|out (token)-->        Out: feedback sent as a new turn
+ card       <--WS------ phase "finished"
+ Reply      --POST /api/jobs/<id>/reply (token)-->           sent as a new turn
+ Dismiss    --POST /api/jobs/<id>/dismiss (token)-->         process ends, the session is kept
 ```
 
-- **Plays.** Research (read-only), Review (read-only code review of a branch or the working tree), Free task (must `submit_plan` before changing files).
+- **Plays.** Research (read-only), Review (read-only code review of a branch or the working tree), Free task (must `submit_plan` before changing files, unless the job was started without "Show me the plan first").
   The play rules go in `play.md`, appended to Claude Code's system prompt.
 - **Hard blocks** (every job, in its `settings.json` `permissions.deny`): `git push`, `stash`, `reset`, `checkout`,
   `switch`, `commit`; reading or editing the app's `data/token` and `data/jobs/**`; editing anything in the app's
@@ -124,11 +129,12 @@ share a folder: they get no edit tools, and the shell guard blocks the usual fil
   like `git -C . push` or `git -c k=v commit`, every job also runs `hooks/readonly-guard.mjs --git-only` as a
   PreToolUse hook for those git verbs. A job started inside one of your `readOnlyDirs` instead gets the full guard
   (file writes, deletes, downloads, archive extraction, package installs and builds, git writes), edit denies there
-  and permission mode `default`, so anything unusual becomes a permission question in the dugout. The guard matches
+  and permission mode `default`, so anything unusual becomes a permission card. The guard matches
   command text: it is best effort, not a sandbox.
 - **Permissions.** Other jobs run in permission mode `auto` (override with `BALLPARK_PERMISSION_MODE`). Anything
-  Claude Code would ask you about goes through the `permission` tool to the dugout, and you allow or deny it.
-- **Pull** stops a job (kills its process tree). **Resume** restarts a stopped job from its saved session id.
+  Claude Code would ask you about goes through the `permission` tool to a card, and you allow or deny it.
+- **Stop the player** ends a job in the middle of its work (kills its process tree). **Resume** restarts a job that broke down
+  from its saved session id.
 - **Limits.** At most `maxJobs` (default 6) jobs mid-turn at once. If the server stops, its jobs are stopped too;
   on the next start they show in the trainer's room and can be resumed. A leftover process is only killed when its
   start time and command line prove it is that job's (process ids get reused).

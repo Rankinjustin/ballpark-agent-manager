@@ -1,4 +1,4 @@
-// "Hand him a job": play, task and folder for an idle player; Start posts /api/jobs.
+// "New job": what the manager sends a player out with; Start posts /api/jobs. The server picks the player.
 import { useState } from 'react';
 import type { Play } from '@bb/shared';
 import { apiPost, useBallpark } from '../store';
@@ -6,8 +6,10 @@ import { startErrorText } from './jobView';
 
 const PLAYS: [Play, string][] = [['research', 'Research'], ['review', 'Review'], ['free', 'Free task']];
 
-export function JobForm({ playerId }: { playerId: string }) {
+export function JobForm() {
+  const select = useBallpark((s) => s.select);
   const [play, setPlay] = useState<Play>('research');
+  const [plan, setPlan] = useState(true);
   const [task, setTask] = useState('');
   const defaultCwd = useBallpark((s) => s.state?.defaultCwd);
   const [typed, setCwd] = useState<string | undefined>(undefined);
@@ -17,13 +19,14 @@ export function JobForm({ playerId }: { playerId: string }) {
   const start = async () => {
     setBusy(true);
     setError('');
-    const r = await apiPost('/api/jobs', { playerId, play, task: task.trim(), cwd: cwd.trim() });
+    const r = await apiPost('/api/jobs', { play, task: task.trim(), cwd: cwd.trim(), plan });
     setBusy(false);
-    if (!r.ok) setError(startErrorText(r.status, r.error));
+    if (r.ok) select((r.data as { playerId: string }).playerId);
+    else setError(startErrorText(r.status, r.error));
   };
   return (
     <form className="jp-form" onSubmit={(e) => { e.preventDefault(); void start(); }}>
-      <div className="jp-title">Hand him a job</div>
+      <div className="jp-title">New job</div>
       <div className="jp-plays" role="radiogroup" aria-label="Play">
         {PLAYS.map(([k, label]) => (
           <button type="button" key={k} role="radio" aria-checked={play === k}
@@ -31,13 +34,18 @@ export function JobForm({ playerId }: { playerId: string }) {
         ))}
       </div>
       <label>Task
-        <textarea value={task} onChange={(e) => setTask(e.target.value)} rows={4} aria-label="Task"
+        <textarea value={task} onChange={(e) => setTask(e.target.value)} rows={4} aria-label="Task" autoFocus
           placeholder={play === 'review' ? 'Branch or ticket to review' : 'What should he do?'} />
       </label>
       <label>Working folder
         <input value={cwd} onChange={(e) => setCwd(e.target.value)} aria-label="Working folder" spellCheck={false}
           placeholder="Full path of the project folder" />
       </label>
+      {play === 'free' && (
+        <label className="jp-check">
+          <input type="checkbox" checked={plan} onChange={(e) => setPlan(e.target.checked)} />Show me the plan first
+        </label>
+      )}
       <button type="submit" className="jp-btn primary" disabled={busy || !task.trim() || !cwd.trim()}>
         {busy ? 'Starting…' : 'Start'}
       </button>

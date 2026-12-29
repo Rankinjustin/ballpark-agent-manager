@@ -1,22 +1,27 @@
 # Acceptance 02: Players report to the manager
 
 Checks from [spec.md](spec.md), with the real `claude` unless marked (test). Claude Code 2.1.358 on Windows, Haiku, in throwaway
-terminals driven by a script, against a server on a spare port with its own data folder and settings file.
+terminals driven by a script, against a server on a spare port with its own data folder and settings file. "In the page" means
+clicked in a browser on the built page; the rest went through the app's routes.
 
 | Check | Result | What was seen |
 |---|---|---|
+| C1 | Passed (2026-12-29) | In the page: clicked the manager, started a Free task, approved its plan, got the result card, dismissed it. |
+| C2 | Passed (2026-12-29) | In the page: the same player answered a question about the job he had just done. |
 | C4 | Passed (2026-12-29) | The card named the subagent's player and its lead. Allow reached it, it finished, and the lead reported once. |
 | C5 | Passed, except the hour | A message woke an idle session in 0.4 s and Claude treated it as a normal request. After an hour: see below. |
 | C6 | Passed | Sent during a 6 s command, it arrived after that turn. |
-| C7 | Passed | Allow and Deny from the card. In the terminal: no (Esc or menu) cleared the card in 0.5 s, yes to a 9 s command in 5 s. |
-| C8 | Passed | 8 messages arrived one after the other. The 9th stayed queued and went out after typing in the terminal. |
+| C7 | Passed | Allow in the page, Deny through the route. In the terminal: no (Esc or menu) cleared the card within 1 s, yes to a 9 s command in 5 s. |
+| C8 | Passed | 8 messages arrived one after the other. The page said to type in the terminal; the 9th went out after that. |
 | C9 | Passed | With nothing listening on the port, a session started, worked and asked permission as usual. |
-| C11 | Passed | No card after 25 s, a card at 30 s. Typing removes it (test). |
+| C11 | Passed | No card after 25 s, a card at 30 s. Typing in the terminal took it off the page. |
+| C15 | Open: the owner looks | The line and the cards come from one list (test). In screenshots with 1, 6 and 21 players they agreed. |
 | C13 | Terminals passed | App killed and started again: the idle terminal was reachable again, and nothing was lost or repeated. |
 
 Also seen:
 
-- A question dialog with two questions, one of them with several choices, was answered from outside.
+- A question dialog with two questions, one of them with several choices, was answered in the page.
+- A long reply is shortened on its card; Show all gives the whole text.
 - A plan can be approved from outside. The session goes back to the permission mode it had before planning: from manual mode it still
   asked before the first edit.
 - After the window was closed, the session was no longer shown as reachable.

@@ -85,8 +85,9 @@ Step by step:
    "goal" for each player, such as *"Fixing priceLabel.ts for WEB-42"*, from the latest real prompt, the files the
    tools touched, and the ticket key in the prompt or git branch.
 4. **The page gets the new state over a WebSocket** and moves the players: fielding drills while working, batting
-   practice (pitchers: the bullpen) while testing, and back to the dugout when waiting for you or done. Hover or
-   click a player to read his goal and latest activity.
+   practice (pitchers: the bullpen) while testing, and in line in front of the manager when he needs you or has a result.
+   Each player in line has a card on the left, where you answer him. Hover or click a player to read his goal and latest
+   activity.
 5. **Sessions in a terminal can be answered.** When a turn ends, `ballpark-wait.mjs` waits in the background with Claude's
    reply, and a message from the ballpark wakes the session. Beside a permission prompt it waits for Allow or Deny, while the
    terminal's own prompt keeps working. It leaves at once when the app isn't running, and anywhere that isn't a terminal
@@ -113,7 +114,7 @@ The full table of events and what each one changes is in [docs/how-it-works.md](
 
 ## Handing a player a job
 
-Click a player in the dugout, pick a play (Research, Review or Free task), type the job and a working folder, and
+Click the manager (or **New job**), pick a play (Research, Review or Free task), type the job and a working folder, and
 press Start. The server then:
 
 1. starts `claude -p` (headless Claude Code) in that folder with your normal settings, its output streamed back as
@@ -122,11 +123,13 @@ press Start. The server then:
    folder; no shell commands that name the app's address or data folder);
 2. gives the job the **ballpark tools** (an MCP server in `mcp/`): `ask_manager` for questions, `submit_plan` to
    get a plan approved, `report_step` for progress, and `permission` for any action Claude Code would normally ask
-   you about. Each of these walks the player back to the dugout and waits for your answer there;
+   you about. Except for progress, each of these sends the player to the manager and waits for your answer on his card;
 3. gives each job its **own secret**, which only opens that job's own ballpark routes. A job can never answer its own
    permission prompt or steer another job;
-4. when the job finishes, the player walks to the umpire: you call him *safe* (done) or *out* (with feedback, and he
-   goes back to work).
+4. when the job finishes, the player goes to the manager and his card shows the result: **Reply** sends him back to work,
+   **Dismiss** sends him to the dugout.
+
+A Free task shows you its plan before it changes files, unless you turn off **Show me the plan first**.
 
 At most 6 jobs work at once (change it with `maxJobs`). Jobs use your Claude Code subscription like any other
 session. Details: [docs/how-it-works.md](docs/how-it-works.md#manager-mode).

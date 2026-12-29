@@ -1,23 +1,20 @@
 // HTML overlay for the selected player.
 import { useEffect, useRef, useState } from 'react';
 import type { Job, Play } from '@bb/shared';
-import { useBallpark } from '../store';
+import { NEW_JOB, useBallpark } from '../store';
 import { STATUS_COLOR } from '../scene/PlayerFigure';
 import { placements } from '../scene/layout';
 import { drillLabel, statusText } from '../scene/drillLabels';
 import { formatDuration } from './format';
-import { helperBadge, jobActions, jobForPlayer } from './jobView';
+import { deliveryNote, helperBadge, jobForPlayer } from './jobView';
 import { JobForm } from './JobForm';
-import { DugoutPanel } from './DugoutPanel';
-import { ResultPanel } from './ResultPanel';
 import { useAction } from './useAction';
 
 const PLAY_LABEL: Record<Play, string> = { research: 'Research', review: 'Review', free: 'Free task' };
 const FEED_LINES = 50;
 
-/** The live feed (last 50 lines, kept scrolled to the bottom), a message box and Stop, plus the trainer's room. */
+/** The live feed (last 50 lines, kept scrolled to the bottom), a message box and Stop. */
 function JobControls({ job }: { job: Job }) {
-  const actions = jobActions(job);
   const [talk, setTalk] = useState('');
   const { busy, error, run } = useAction();
   const feedRef = useRef<HTMLDivElement>(null);
@@ -31,16 +28,6 @@ function JobControls({ job }: { job: Job }) {
   };
   return (
     <>
-      {job.phase === 'broken' && (
-        <section className="trainer" aria-label="Trainer's room">
-          <div className="jp-title">Trainer's room</div>
-          <div className="trainer-err">{job.error || 'The session stopped.'}</div>
-          <button className="jp-btn primary" disabled={busy} onClick={() => void run(`/api/jobs/${job.id}/resume`)}>
-            Resume
-          </button>
-          <button className="jp-btn" disabled={busy} onClick={() => void run(`/api/jobs/${job.id}/dismiss`)}>Dismiss</button>
-        </section>
-      )}
       <div className="jp-feed" ref={feedRef} aria-label="Live feed">
         {lines.length ? lines.map((l, i) => <div key={job.feed.length - lines.length + i}>{l}</div>)
           : <div className="jp-dim">Nothing yet…</div>}
@@ -55,7 +42,7 @@ function JobControls({ job }: { job: Job }) {
           <button className="jp-btn" type="submit" disabled={busy || !talk.trim()}>Talk</button>
         </form>
       )}
-      {actions.includes('stop') && (
+      {(job.phase === 'working' || job.phase === 'waiting') && (
         <button className="jp-btn danger" disabled={busy} onClick={stop}>Stop the player</button>
       )}
       {error && <div className="jp-error" role="alert">{error}</div>}
@@ -83,11 +70,20 @@ export function SidePanel() {
     return () => window.removeEventListener('keydown', onKey);
   }, [select]);
 
+  if (selected === NEW_JOB) {
+    return (
+      <aside className="side-panel wide" aria-label="New job">
+        <button className="sp-close" onClick={() => select(null)} aria-label="Close">×</button>
+        <JobForm />
+      </aside>
+    );
+  }
   const player = selected ? state?.roster.find((p) => p.id === selected) : undefined;
   if (!player || !state) return null;
   const a = state.assignments.find((x) => x.playerId === player.id);
   const job = jobForPlayer(state, player.id);
   const helper = a ? helperBadge(state, a) : undefined;
+  const terminal = a && state.terminals?.[a.sessionId];
   // Same placement rule the field uses, so the drill shown matches what he is doing (rotates every 90 s).
   const target = placements(state, now).find((x) => x.player.id === player.id)?.target;
   return (
@@ -104,8 +100,13 @@ export function SidePanel() {
         <button className="sp-helper" disabled={!helper.parentId}
           onClick={() => helper.parentId && select(helper.parentId)}>{helper.text}</button>
       )}
-      {job && <DugoutPanel job={job} />}
-      {job?.phase === 'finished' && <ResultPanel job={job} />}
+      {terminal && terminal.queue.length > 0 && (
+        <section className="dg" aria-label="Messages on their way">
+          <div className="jp-title">On its way</div>
+          {terminal.queue.map((m) => <div key={m.at} className="dg-text">{m.text}</div>)}
+          <div className="card-note">{deliveryNote(terminal) || 'Sent.'}</div>
+        </section>
+      )}
       {a ? (
         <dl>
           <dt>Goal</dt>
@@ -141,10 +142,7 @@ export function SidePanel() {
           <dd>{formatDuration(now - a.startedAt)}</dd>
         </dl>
       ) : (
-        <>
-          <p className="sp-free">In the dugout — available</p>
-          <JobForm playerId={player.id} />
-        </>
+        <p className="sp-free">In the dugout — available</p>
       )}
       {job && <JobControls job={job} />}
     </aside>

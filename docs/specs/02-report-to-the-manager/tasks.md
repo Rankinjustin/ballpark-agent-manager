@@ -13,7 +13,7 @@ the owner asks.
       session, no message is lost, and install and uninstall leave other hooks alone. (part of C6, C7, C8, C9, C11, C16)
 - [ ] **4. First real terminal run,** before building the page.
       *Done when:* C4 to C10 are recorded with real sessions, including a reply after an hour. Problems are fixed here.
-- [ ] **5. The left side and the line.** Cards, the job form on the manager, players lining up in front of him, no umpire.
+- [x] **5. The left side and the line.** Cards, the job form on the manager, players lining up in front of him, no umpire.
       *Done when:* a job and a terminal session can be run from the page alone. (C1, C11, C15)
 - [ ] **6. Player page.** Conversation, files changed, helpers, message box, messages left, hand-over.
       *Done when:* a session goes terminal to app and back from the page. (C10)

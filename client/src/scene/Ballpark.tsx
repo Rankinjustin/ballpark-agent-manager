@@ -12,9 +12,8 @@ import { onField, placements, type Placement } from './layout';
 import { playerObjects } from './registry';
 import { hiddenHelpers, makeScene } from './drillScenes';
 import { Manager } from './Manager';
-import { Umpire } from './Umpire';
-import { helperBadge, jobForPlayer, openItems } from '../ui/jobView';
-import type { BallparkState, DugoutItem } from '@bb/shared';
+import { helperBadge } from '../ui/jobView';
+import { cards, type BallparkState, type Card } from '@bb/shared';
 
 const PLACEMENT_TICK_MS = 5000;
 const SUN = new THREE.Vector3(-45, 160, -25);
@@ -47,14 +46,13 @@ function Players() {
   );
 }
 
-const BUBBLE: Record<DugoutItem['kind'], string> = { question: 'Question, Skip?', plan: 'Plan OK?', permission: 'May I?' };
+const BUBBLE: Record<Card['kind'], string> = { question: 'Question, Skip?', plan: 'Plan OK?', permission: 'May I?',
+  result: 'All done, Skip!', broke: '' };
 
-/** Speech bubble for a player huddled with the manager: his oldest open item, plus a count when there are more. */
+/** What the first in line says; bubbles for the whole line would cover each other. */
 function bubbleFor(state: BallparkState, pl: Placement): string | undefined {
-  if (pl.target !== 'manager') return undefined;
-  const items = (() => { const j = jobForPlayer(state, pl.player.id); return j ? openItems(j) : []; })();
-  if (!items.length) return undefined;
-  return BUBBLE[items[0]!.kind] + (items.length > 1 ? ` (+${items.length - 1})` : '');
+  const c = pl.target === 'manager' && pl.slot === 0 ? cards(state).find((x) => x.playerId === pl.player.id) : undefined;
+  return c && BUBBLE[c.kind];
 }
 
 const LINK_MAX = 16;
@@ -168,7 +166,6 @@ export function Ballpark() {
       <Field />
       <Facilities />
       <Manager />
-      <Umpire />
       <Stadium />
       <Players />
       <OrbitControls ref={controls} makeDefault enableDamping dampingFactor={0.08} target={[0, 0, 42]}

@@ -106,7 +106,9 @@ export class Terminals {
     const at = Date.now();
     this.log(sid, 'player', text(b.reply));
     // With helpers still at work, Claude goes on by itself when they are done; that turn's reply is the one to show.
-    const reply = b.helpers === true ? undefined : { text: redact(text(b.reply)).slice(0, REPLY_MAX), at };
+    const full = redact(text(b.reply));
+    const reply = b.helpers === true ? undefined
+      : { text: full.slice(0, REPLY_MAX), at, ...(full.length > REPLY_MAX ? { cut: true } : {}) };
     this.set(sid, { turn: text(b.id), queue, reply });
     this.o.save(); // after a crash the same hook must not count as a new turn
     if (reply) this.showLater(sid, at);

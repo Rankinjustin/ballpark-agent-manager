@@ -13,7 +13,7 @@ export interface Card {
   helper?: boolean;
   text: string;
   at: number;
-  /** The text is not complete, so it can't be allowed. */
+  /** The text is not complete, so a request can't be allowed. */
   cut?: boolean;
   questions?: TerminalAsk['questions'];
 }
@@ -36,7 +36,8 @@ export function cards(s: Pick<BallparkState, 'jobs' | 'assignments' | 'terminals
     for (const { helper, ...ask } of t.asks) {
       all.push({ ...base, ...ask, ...(helper ? { helper: true, playerId: playerOf.get(helper) ?? base.playerId } : {}) });
     }
-    if (t.reply?.shown) all.push({ ...base, id: sessionId, kind: 'result', text: t.reply.text, at: t.reply.at });
+    if (t.reply?.shown) all.push({ ...base, id: sessionId, kind: 'result', text: t.reply.text, at: t.reply.at,
+      ...(t.reply.cut ? { cut: true } : {}) });
   }
   const later = (c: Card) => Number(c.kind === 'result' || c.kind === 'broke');
   return all.sort((a, b) => later(a) - later(b) || a.at - b.at);

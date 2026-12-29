@@ -104,6 +104,8 @@ Research, Review and Free task jobs stay.
 
 - **What this is:** "A ballpark where one person (the **owner**) runs a team of coding agents (the **players**). Players report
   back to the owner through the **manager**, a figure on the field."
+- **Principle 2:** the line at the manager means the player needs the owner or has a result; the dugout means free, done or
+  waiting in a session the page can't answer.
 - **Principle 3:** "The owner is in charge. The owner starts jobs, decides permissions and accepts results. The owner can talk to
   anyone or stop everything at any moment." Lineup approval goes away.
 - **Principle 8:** "Jobs, cards and waiting messages survive a restart" instead of goals and lineups.

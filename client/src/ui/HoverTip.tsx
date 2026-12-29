@@ -20,7 +20,7 @@ export function HoverTip() {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el || !hover) { setPos(null); return; }
-    const avoid = [...document.querySelectorAll('.hud-legend, .hud-title, .hud-hint')]
+    const avoid = [...document.querySelectorAll('.hud-legend, .hud-title, .hud-hint, .card')]
       .map((n) => n.getBoundingClientRect());
     setPos(tipPosition(hover.x, hover.y, el.offsetWidth, el.offsetHeight, window.innerWidth, window.innerHeight,
       avoid));

@@ -221,11 +221,11 @@ export class JobManager {
     this.watchdog.unref();
   }
 
-  start(req: { playerId: string; play: Play; task: string; cwd: string }): Job {
+  start(req: { playerId: string; play: Play; task: string; cwd: string; noPlan?: boolean }): Job {
     this.checkLimit();
     const id = randomBytes(6).toString('hex');
     const base = { id, playerId: req.playerId, play: req.play, task: req.task, cwd: req.cwd };
-    const rec: JobRecord = { ...base, secret: newSecret() };
+    const rec: JobRecord = { ...base, secret: newSecret(), ...(req.noPlan ? { noPlan: true } : {}) };
     const now = Date.now();
     const job: Job = { ...base, phase: 'working', dugout: [], feed: [], startedAt: now, updatedAt: now };
     writeJobFiles(this.o.dataDir, rec, this.o.mcpScript, this.o.config, this.o.baseUrl);

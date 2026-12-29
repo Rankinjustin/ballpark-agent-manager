@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { drillsFor, loadRoster, testStation, type Drill } from '@bb/shared';
-import type { Job } from '@bb/shared';
+import { cards, drillsFor, loadRoster, testStation, type Drill } from '@bb/shared';
+import type { Job, PlayerStatus } from '@bb/shared';
 import { anchorFor, COACH_BOX, coachBoxLines, DRILL_ROTATION_MS, facingFor, fenceDistance, FT, onField, drillSeed,
-  hashString, inZone, MOUND, ON_DECK, placements, UMPIRE, ZONES, zoneToWorld } from '../src/scene/layout';
+  hashString, inZone, MOUND, ON_DECK, placements, ZONES, zoneToWorld } from '../src/scene/layout';
 import { penWeight, profile, ringFromBoundary } from '../src/scene/bowlProfile';
 
 const roster = loadRoster('brewers2026');
@@ -39,7 +39,7 @@ describe('layout', () => {
   });
 
   it('slots do not overlap', () => {
-    const targets = [...ALL_DRILLS, 'dugout', 'cage', 'bullpen', 'manager', 'umpire', 'trainer'] as const;
+    const targets = [...ALL_DRILLS, 'dugout', 'cage', 'bullpen', 'manager', 'trainer'] as const;
     for (const p of roster) {
       for (const d of targets) {
         const n = d === 'dugout' ? roster.length : 8;
@@ -109,19 +109,6 @@ describe('layout', () => {
     expect(onField(...[ZONES.dugout.center[0] - 3, ZONES.dugout.center[1] - 3] as [number, number])).toBe(false);
   });
 
-  it('umpire anchor behind home plate', () => {
-    expect(UMPIRE[1]).toBeLessThan(-3.5); // behind the turtle over the plate
-    expect(Math.abs(UMPIRE[0])).toBeLessThan(0.5);
-    for (const p of roster) {
-      for (let s = 0; s < 6; s++) {
-        const [x, , z] = anchorFor('umpire', p, s);
-        expect(z, `${p.id} umpire ${s} z`).toBeLessThan(-3.5);
-        expect(Math.abs(x), `${p.id} umpire ${s} x`).toBeLessThanOrEqual(6);
-        expect(onField(x, z), `${p.id} umpire ${s} on field`).toBe(true);
-      }
-    }
-  });
-
   it('trainer players in trainer zone', () => {
     for (const p of roster) {
       for (let s = 0; s < 8; s++) {
@@ -130,33 +117,36 @@ describe('layout', () => {
     }
   });
 
-  it('manager huddle is on the field in front of the dugout', () => {
-    for (let s = 0; s < 6; s++) {
-      const [x, , z] = anchorFor('manager', roster[0]!, s);
-      expect(onField(x, z), `manager ${s}`).toBe(true);
-      expect(inZone(ZONES.dugout, [x, 0, z]), `manager ${s} outside the dugout`).toBe(false);
+  it('the line at the manager has room for the whole roster', () => {
+    const spots = roster.map((p, s) => anchorFor('manager', p, s));
+    for (const [s, [x, y, z]] of spots.entries()) {
+      expect(onField(x, z), `line ${s}`).toBe(true);
+      for (const zone of [ZONES.dugout, ZONES.trainer]) expect(inZone(zone, [x, y, z]), `line ${s} outside`).toBe(false);
+      const off = (-x - z) * Math.SQRT1_2, along = (-x + z) * Math.SQRT1_2;
+      const box = along > COACH_BOX.near && along < COACH_BOX.far && off > COACH_BOX.line && off < COACH_BOX.line + COACH_BOX.depth;
+      expect(box, `line ${s} outside the coach's box`).toBe(false);
     }
   });
 
-  it('players with a card go to the manager, umpire or trainer', () => {
-    const [a, b, c, d, e] = roster;
-    const job = (id: string, playerId: string, phase: Job['phase'], open = false): Job => ({
-      id, playerId, play: 'research', task: 't', cwd: 'C:/x', phase, feed: [], startedAt: 0, updatedAt: 0,
-      dugout: [{ id: 'q', kind: 'question', text: '?', createdAt: 0, ...(open ? {} : { answer: 'yes' }) }] });
-    const mk = (playerId: string, id: string, status: 'working' | 'waiting' | 'done' | 'error') => ({
-      playerId, status, source: 'manager' as const, sessionId: 'job:' + id, label: '', lastActivity: '', cwd: '',
-      startedAt: 0, updatedAt: 0 });
+  it('players with a card stand in line in the order of the cards, or in the trainer\'s room', () => {
+    const [a, b, c, d, e, f] = roster.map((p) => p.id);
+    const job = (id: string, phase: Job['phase'], at: number, ask = false): Job => ({
+      id, playerId: 'x', play: 'research', task: 't', cwd: 'C:/x', phase, feed: [], startedAt: 0, updatedAt: at,
+      dugout: ask ? [{ id: 'q' + id, kind: 'question', text: '?', createdAt: at }] : [] });
+    const seat = (playerId: string, sessionId: string, status: PlayerStatus) => ({
+      playerId, status, source: 'watch' as const, sessionId, label: '', lastActivity: '', cwd: '', startedAt: 0, updatedAt: 0 });
     const state = { roster, unassigned: [],
-      assignments: [mk(a!.id, 'j1', 'waiting'), mk(b!.id, 'j2', 'done'), mk(c!.id, 'j3', 'error'),
-        mk(d!.id, 'j4', 'working'), mk(e!.id, 'j5', 'waiting')],
-      jobs: [job('j1', a!.id, 'waiting', true), job('j2', b!.id, 'finished'), job('j3', c!.id, 'broken'),
-        job('j4', d!.id, 'working'), job('j5', e!.id, 'waiting')] };
-    const by = new Map(placements(state).map((x) => [x.player.id, x.target]));
-    expect(by.get(a!.id)).toBe('manager');
-    expect(by.get(b!.id)).toBe('umpire');
-    expect(by.get(c!.id)).toBe('trainer');
-    expect(by.get(d!.id)).not.toMatch(/dugout|manager|umpire|trainer/);
-    expect(by.get(e!.id)).toBe('dugout'); // waiting but nothing open: sits on the bench
+      assignments: [seat(a!, 'job:j1', 'done'), seat(b!, 'job:j2', 'waiting'), seat(c!, 'job:j3', 'error'), seat(d!, 's1', 'done'),
+        seat(e!, 's1#h', 'working'), seat(f!, 's2', 'waiting')],
+      jobs: [job('j1', 'finished', 10), job('j2', 'waiting', 20, true), job('j3', 'broken', 1)],
+      terminals: { s1: { asks: [{ id: 'p', kind: 'permission' as const, text: 'rm', at: 15, helper: 's1#h' }], queue: [], wakes: 0,
+        updatedAt: 0, reply: { text: 'ok', at: 5, shown: true } } } };
+    const at = placements(state).filter((x) => x.assignment);
+    const line = at.filter((x) => x.target === 'manager').sort((x, y) => x.slot - y.slot);
+    expect(line.map((x) => [x.player.id, x.slot])).toEqual([[e, 0], [b, 1], [d, 2], [a, 3]]);
+    expect(line.map((x) => x.player.id)).toEqual(cards(state).filter((x) => x.kind !== 'broke').map((x) => x.playerId));
+    expect(at.find((x) => x.player.id === c)!.target).toBe('trainer');
+    expect(at.find((x) => x.player.id === f)!.target).toBe('dugout'); // waits in a session that can't be answered from here
   });
 
   it('home bullpen sits behind the left-centre wall, clear of the field and the stands', () => {

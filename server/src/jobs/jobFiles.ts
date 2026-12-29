@@ -150,6 +150,8 @@ export function jobSettings(cwd: string, dataDir?: string, config: LocalConfig =
 
 /** The job record kept on disk so a job can be resumed after a server restart. */
 export interface JobRecord { id: string; playerId: string; play: Play; task: string; cwd: string; sessionId?: string;
+  /** A Free task that may change files without showing its plan first. */
+  noPlan?: boolean;
   /** The job's own MCP secret (env BALLPARK_JOB_SECRET); kept on disk so a resume reuses it. Never in state. */
   secret?: string;
   /** Pid of the job's claude process while it runs unsettled; used to clean up orphans after a restart. */
@@ -175,7 +177,7 @@ export function writeJobFiles(dataDir: string, rec: JobRecord, mcpScript = DEFAU
   mkdirSync(p.dir, { recursive: true });
   writeFileSync(p.mcp, JSON.stringify({ mcpServers: { ballpark: { command: 'node', args: [mcpScript] } } }, null, 2));
   writeFileSync(p.settings, JSON.stringify(jobSettings(rec.cwd, dataDir, config, baseUrl, rec.play), null, 2));
-  writeFileSync(p.play, playPrompt(rec.play, rec.task));
+  writeFileSync(p.play, playPrompt(rec.play, rec.task, rec.noPlan));
   saveJobRecord(dataDir, rec);
   return p;
 }

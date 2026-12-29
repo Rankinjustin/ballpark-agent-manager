@@ -1,15 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import type { Assignment, BallparkState, DugoutItem, Job, RosterEntry } from '@bb/shared';
-import { helperBadge, jobActions, jobForPlayer, openItems, startErrorText, tipPosition } from '../src/ui/jobView';
+import { cards, type Assignment, type BallparkState, type Job, type RosterEntry, type Terminal } from '@bb/shared';
+import { cardHead, deliveryNote, helperBadge, jobForPlayer, startErrorText, tipPosition } from '../src/ui/jobView';
 
 const roster = [
   { id: 'a', name: 'Willy Adames', number: 27, position: 'SS' },
   { id: 'b', name: 'Jackson Chourio', number: 11, position: 'LF' },
   { id: 'c', name: 'William Contreras', number: 24, position: 'C' },
 ] as RosterEntry[];
-
-const item = (id: string, answer?: string): DugoutItem =>
-  ({ id, kind: 'question', text: 'q?', createdAt: 0, ...(answer === undefined ? {} : { answer }) });
 
 function job(phase: Job['phase'], over: Partial<Job> = {}): Job {
   return { id: 'j1', playerId: 'a', play: 'research', task: 't', cwd: 'C:/x', phase, dugout: [], feed: [],
@@ -22,17 +19,6 @@ function asg(playerId: string, over: Partial<Assignment> = {}): Assignment {
 }
 
 describe('job panel', () => {
-  it('offers the controls of the phase', () => {
-    expect(jobActions(job('working'))).toEqual(['reply', 'stop']);
-    expect(jobActions(job('waiting'))).toEqual(['answer', 'stop']);
-    expect(jobActions(job('finished'))).toEqual(['reply', 'dismiss']);
-    expect(jobActions(job('broken'))).toEqual(['resume', 'dismiss']);
-    expect(jobActions(job('resting'))).toEqual([]);
-  });
-  it('shows the requests that still need an answer', () => {
-    expect(openItems(job('waiting', { dugout: [item('1'), item('2', 'yes'), item('3')] })).map((d) => d.id)).toEqual(['1', '3']);
-  });
-
   it('jobForPlayer finds the manager job behind a player', () => {
     const j = job('working', { id: 'j9', playerId: 'b' });
     const state: BallparkState = { roster, unassigned: [], jobs: [j],
@@ -55,6 +41,26 @@ describe('helperBadge', () => {
     // Parent not seated (yet): still a helper, without the name.
     expect(helperBadge(state, state.assignments[2]!)).toEqual({ parentId: undefined, text: 'Helper · subagent' });
     expect(helperBadge(state, state.assignments[0]!)).toBeUndefined();
+  });
+});
+
+describe('cards of terminals', () => {
+  const terminal = (over: Partial<Terminal> = {}): Terminal => ({ waiting: true, asks: [], queue: [], wakes: 0, updatedAt: 0, ...over });
+  it('name the player, the folder and the helper who asks', () => {
+    const state: BallparkState = { roster, unassigned: [], jobs: [job('finished', { result: 'ok', cwd: '/home/me/shop/' })],
+      assignments: [asg('a', { sessionId: 'job:j1' }), asg('b', { sessionId: 's1', cwd: 'C:\\work\\app', label: 'fix it' }),
+        asg('c', { sessionId: 's1#h', parentSessionId: 's1', agentType: 'Explore' })],
+      terminals: { s1: terminal({ asks: [{ id: 'x', kind: 'permission', text: 'rm x', at: 5, helper: 's1#h' }] }),
+        full: terminal({ reply: { text: 'done', at: 9, shown: true } }) } };
+    expect(cards(state).map((c) => cardHead(state, c))).toEqual([
+      { who: '#24 Contreras', where: 'app · terminal', what: 'fix it', helper: 'Helper of #11 Chourio · Explore' },
+      { who: '#27 Adames', where: 'shop', what: 't' },
+      { who: 'No player free', where: 'terminal', what: '' }]);
+  });
+  it('say why a message has to wait', () => {
+    expect(deliveryNote(terminal())).toBe('');
+    expect(deliveryNote(terminal({ waiting: false }))).toMatch(/end of its next turn/);
+    expect(deliveryNote(terminal({ wakes: 8 }))).toMatch(/Type something in that terminal/);
   });
 });
 

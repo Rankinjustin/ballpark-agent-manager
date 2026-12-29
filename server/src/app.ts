@@ -186,17 +186,19 @@ export async function createServer(
     try { return localFolder(raw); } catch (e) { throw new HttpError(400, (e as Error).message); }
   };
 
+  const freePlayer = (): string => {
+    const free = state.roster.filter((r) => isPlayerFree(state, r.id));
+    if (!free.length) throw new HttpError(409, 'every player is busy');
+    return free[Math.floor(Math.random() * free.length)]!.id;
+  };
+
   /** Starts a job's session again, with `text` as the next message. A dismissed job first gets a player and its folder back. */
   const restart = (m: JobManager, id: string, text?: string): void => {
     const job = state.jobs.find((j) => j.id === id);
     if (!job) throw new HttpError(404, 'unknown job');
     if (job.play === 'free' && folderHolder(state, job.cwd, id)) throw new HttpError(409, 'another player is still working in that folder');
     let playerId = job.playerId;
-    if (!state.assignments.some((a) => a.sessionId === 'job:' + id) && !isPlayerFree(state, playerId)) {
-      const free = state.roster.filter((r) => isPlayerFree(state, r.id));
-      if (!free.length) throw new HttpError(409, 'every player is busy');
-      playerId = free[Math.floor(Math.random() * free.length)]!.id;
-    }
+    if (!state.assignments.some((a) => a.sessionId === 'job:' + id) && !isPlayerFree(state, playerId)) playerId = freePlayer();
     m.resume(id, text, playerId);
   };
 
@@ -205,7 +207,7 @@ export async function createServer(
     const ok = (body: unknown = { ok: true }) => send(res, 200, JSON.stringify(body));
     if (req.method === 'POST' && path === '/api/jobs') {
       const b = await readJson(req, res);
-      const playerId = str(b, 'playerId');
+      const playerId = b.playerId === undefined ? freePlayer() : str(b, 'playerId');
       const task = str(b, 'task');
       const cwd = folder(str(b, 'cwd'));
       const play = b.play as Play;
@@ -213,7 +215,7 @@ export async function createServer(
       // Checked before spawning: a busy or unknown player never gets a process.
       if (!isPlayerFree(state, playerId)) throw new HttpError(409, 'player busy');
       if (play === 'free' && folderHolder(state, cwd)) throw new HttpError(409, 'another player is still working in that folder');
-      ok(manage((m) => m.start({ playerId, play, task, cwd })));
+      ok(manage((m) => m.start({ playerId, play, task, cwd, noPlan: b.plan === false })));
       return true;
     }
     let m = /^\/api\/jobs\/([\w-]+)\/(reply|resume|dismiss)$/.exec(path);

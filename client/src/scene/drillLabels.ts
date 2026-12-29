@@ -1,7 +1,7 @@
 // Plain-English names for what a player is doing on the field.
 import type { Assignment, Drill } from '@bb/shared';
 
-export type LabelTarget = Drill | 'cage' | 'bullpen' | 'dugout' | 'manager' | 'umpire' | 'trainer';
+export type LabelTarget = Drill | 'cage' | 'bullpen' | 'dugout' | 'manager' | 'trainer';
 
 const LABEL: Record<LabelTarget, string> = {
   longToss: 'Long toss',
@@ -19,8 +19,7 @@ const LABEL: Record<LabelTarget, string> = {
   cage: 'Batting practice (testing)',
   bullpen: 'Bullpen session (testing)',
   dugout: 'In the dugout',
-  manager: 'Talking to the manager',
-  umpire: 'Reporting to the umpire',
+  manager: 'Reporting to the manager',
   trainer: "In the trainer's room",
 };
 

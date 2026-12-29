@@ -116,8 +116,11 @@ describe('messages to a terminal session', () => {
   it('typing in the terminal takes the card away and lets the hook go; Dismiss keeps it waiting', async () => {
     const t = await setup();
     const a = t.session();
-    const h = await a.ends('Done.');
+    const h = await a.ends('Done. ' + 'long '.repeat(200));
     await until(async () => (await t.cards()).length);
+    // The card has the start; the page gets the rest from the conversation.
+    expect((await t.cards())[0]).toMatchObject({ cut: true, text: expect.stringMatching(/^Done\. long/) });
+    expect((await a.said())[0]!.length).toBeGreaterThan(1000);
     expect((await t.call('POST', `/api/terminals/${a.sid}/dismiss`)).status).toBe(200);
     expect(await t.cards()).toEqual([]);
     expect((await a.term())!.waiting).toBe(true);

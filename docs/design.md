@@ -53,13 +53,14 @@ pretty field with untrustworthy work is a failure.
 - **Detail by distance:** far away, each player has a status light (working / waiting on you / testing / done /
   error). Up close, a nameplate shows his name, number and current job.
 - **Side panel** for the selected player: job, play and current step, live feed of what the agent is doing, result
-  report, plus the **Talk** and **Pull the player** buttons (section 6).
+  report, plus the **Talk** and **Stop the player** buttons (section 6).
 - **Scoreboard** (outfield): a line per job showing its stage, plus active and finished counts.
 - **Places on the field and what they mean:**
 
 | Place | Meaning |
 |---|---|
-| Dugout | Available (idle), or waiting on you and talking with the manager |
+| Dugout | Available (idle), done, or waiting in a session that can't be answered from the page |
+| In line in front of the manager | Needs you, or has a result; each has a card on the left |
 | Field positions / drill areas | Working |
 | Batting practice at home plate for hitters / Bullpen for pitchers | Tests running |
 | Trainer's room (by the dugout) | Agent died or errored; can be resumed with one click |
@@ -68,10 +69,9 @@ pretty field with untrustworthy work is a failure.
 
 1. **Watch mode: sessions you start yourself.** You run Claude Code in a terminal as usual. A hook installed in your
    Claude Code settings reports session events to the app. A player comes out of the dugout and drills while the
-   session works. When the session waits for approval or input, the player shows it (e.g. the umpire calls time over
-   him). You keep driving that session from your terminal; the app only shows it. Subagents appear as extra
-   players.
-2. **Manager mode: jobs handed out in the ballpark.** You click a player in the dugout, pick a play (section 6),
+   session works. When the session waits for approval or input, or has finished, the player goes to the
+   manager and gets a card. You can answer a terminal session there or in the terminal. Subagents appear as extra players.
+2. **Manager mode: jobs handed out in the ballpark.** You click the manager, pick a play (section 6),
    give the details, and the app runs the job.
 
 On the field the two look the same. A small marker shows which kind each player is.
@@ -89,10 +89,8 @@ On the field the two look the same. A small marker shows which kind each player 
   - **Catchers:** blocking and framing drills, and they may catch a pitcher's bullpen session (paired animation, nice
     to have).
 - Players switch between drills of their role while a job runs, so the field looks alive.
-- **The manager** stands in the dugout. Players with a question come back and talk with him (section 6).
-- **The umpire** makes the call at the end of a job. When a player finishes, he goes to the umpire, and you review
-  the result there. The call is **"safe"** (accept) or **"out"** (send back with feedback, and the player goes back
-  to work). Players don't stop for the umpire mid-job (section 6, permissions).
+- **The manager** stands in front of the dugout. Players with a question or a result line up in front of him, in the order of
+  the cards on the left (section 6). He is only a figure: the owner answers.
 
 ## 6. How a job runs (manager mode)
 
@@ -104,25 +102,24 @@ Jobs aren't free-form by default. Each job runs from a **play**, a scripted work
 |---|---|
 | **Research** | read-only investigation, then a report. No file changes. |
 | **Review** | read-only review of a branch or the working tree, then a report. |
-| **Free task** | anything you type; the player must submit a plan and get it approved before changing files |
+| **Free task** | anything you type; the player must submit a plan and get it approved before changing files (can be turned off per job) |
 
 Plays are data (not hard-coded one-offs), so more can be added later.
 
 ### Rules every job follows
 
-- **Questions go to the dugout.** Any time a player needs info from you, he goes back to the dugout and talks with
-  the manager until the question is answered, then returns to his drill.
-- **The plan gets OK'd in the dugout** for plays that change files. You approve it or give feedback there, and then
-  the player goes back out.
+- **Questions and plans go to the manager.** Any time a player needs something from you, he lines up in front of the manager
+  until you answer his card, then returns to his drill.
+- **Results too.** Reply sends the player back to work, Dismiss sends him to the dugout.
 - **No "done" without an honest report.** The report states plainly what is still unverified.
-- **Pull the player:** stops a job that's going off the rails. **Talk:** sends the player a message mid-job, like
+- **Stop the player:** stops a job that's going off the rails. **Talk:** sends the player a message mid-job, like
   typing into a session.
 - **Trainer's room:** if the agent process dies or errors (for example, network errors), the player goes to the
   trainer's room. **Resume** continues the same session.
 - **Permissions:** players run with your normal Claude Code permission settings, plus a set of hard blocks that
   apply no matter the settings: no `git push`, no destructive git commands in your checkout, and the read-only and
   protected folders from your local config. If something your settings would normally prompt for still comes up in
-  a headless session, it goes to the dugout as a question, not to the umpire.
+  a headless session, it becomes a card.
 - **Limit:** at most **6 players working at once** by default (adjustable). They share your subscription usage
   limits.
 

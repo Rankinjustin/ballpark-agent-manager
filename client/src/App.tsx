@@ -1,10 +1,10 @@
 import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
-import { cards } from '@bb/shared';
 import type { PlayerStatus } from '@bb/shared';
 import { Ballpark } from './scene/Ballpark';
 import { STATUS_COLOR } from './scene/PlayerFigure';
 import { placements } from './scene/layout';
+import { Cards } from './ui/Cards';
 import { SidePanel } from './ui/SidePanel';
 import { HoverTip } from './ui/HoverTip';
 import { useBallpark, useConnection } from './store';
@@ -17,20 +17,12 @@ const LEGEND: [PlayerStatus, string][] = [
 function Hud() {
   const state = useBallpark((s) => s.state);
   const connected = useConnection((s) => s.connected);
-  const select = useBallpark((s) => s.select);
   const pl = state ? placements(state) : [];
   const count = (f: (t: string) => boolean) => pl.filter((p) => f(p.target)).length;
-  const offField = new Set(['dugout', 'cage', 'bullpen', 'manager', 'umpire', 'trainer']);
+  const offField = new Set(['dugout', 'cage', 'bullpen', 'manager', 'trainer']);
   const onField = count((t) => !offField.has(t));
   const testing = count((t) => t === 'cage' || t === 'bullpen');
-  const dugout = count((t) => t === 'dugout' || t === 'manager');
-  const waiting = state ? cards(state) : [];
-  // The panel of the lead also shows what his helpers ask.
-  const goToFirst = () => {
-    const c = waiting[0];
-    const lead = c?.jobId ? 'job:' + c.jobId : c?.sessionId;
-    select(state?.assignments.find((a) => a.sessionId === lead)?.playerId ?? null);
-  };
+  const dugout = count((t) => t === 'dugout');
   return (
     <>
       <div className="hud-title">
@@ -44,11 +36,6 @@ function Hud() {
             <span className="sep">·</span>{testing} testing
             <span className="sep">·</span>{dugout} in dugout
           </div>
-          {waiting.length > 0 && (
-            <button className="hud-dugout" onClick={goToFirst} title="Fly to him">
-              {waiting.length} waiting on you
-            </button>
-          )}
         </div>
       </div>
       <div className="hud-legend">
@@ -58,7 +45,7 @@ function Hud() {
           </span>
         ))}
       </div>
-      <div className="hud-hint">Drag to orbit · right-drag to pan · scroll to zoom · click a player</div>
+      <div className="hud-hint">Drag to orbit · right-drag to pan · scroll to zoom · click a player or the manager</div>
     </>
   );
 }
@@ -78,6 +65,7 @@ export function App() {
         <Ballpark />
       </Canvas>
       <Hud />
+      <Cards />
       <SidePanel />
       <HoverTip />
     </>

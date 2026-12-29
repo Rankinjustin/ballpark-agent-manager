@@ -53,7 +53,7 @@ export interface Terminal {
   /** Its hook waits, so a message gets there now. */
   waiting?: boolean;
   /** The start of its last reply, until the owner answers, dismisses it or types in the terminal. `shown`: it has its card. */
-  reply?: { text: string; at: number; shown?: boolean };
+  reply?: { text: string; at: number; cut?: boolean; shown?: boolean };
   /** The hook that brought the last reply. */
   turn?: string;
   asks: TerminalAsk[];

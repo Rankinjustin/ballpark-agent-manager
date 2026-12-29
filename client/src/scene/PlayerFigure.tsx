@@ -63,16 +63,16 @@ interface PlayerProps {
   onSelect(id: string): void;
   /** Comma-separated scene actor indices not to draw (helper caps); a string so the prop compares by value. */
   hiddenHelpers?: string;
-  /** Speech bubble over his head (open dugout items). */
+  /** Speech bubble over his head (first in line at the manager). */
   bubble?: string;
   /** "Helper of #27 Adames · Explore" for a subagent player. */
   helper?: string;
 }
 
-const STANDING: ReadonlySet<Target> = new Set(['dugout', 'manager', 'umpire', 'trainer']);
+const STANDING: ReadonlySet<Target> = new Set(['dugout', 'manager', 'trainer']);
 
 /**
- * What drives a player's pose: a drill, the cage, or nothing (idle in the dugout, with the manager, at the umpire,
+ * What drives a player's pose: a drill, the cage, or nothing (idle in the dugout, with the manager,
  * in the trainer's room, or in a waiting line).
  */
 export function poseSource(target: Target, slot: number): PoseKind | null {

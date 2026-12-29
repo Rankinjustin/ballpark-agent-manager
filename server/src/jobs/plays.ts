@@ -11,6 +11,7 @@ const TAIL = 'You are a player in the Brewers Ballpark. Use ask_manager for any 
   + 'Only end your turn when the job is done. Ask questions only through ask_manager, never in plain text.';
 
 /** The text of a job's play.md, appended to Claude Code's system prompt. */
-export function playPrompt(play: Play, task: string): string {
-  return `${RULES[play]}\n\nThe job: ${task}\n\n${TAIL}\n`;
+export function playPrompt(play: Play, task: string, noPlan = false): string {
+  const rule = play === 'free' && noPlan ? 'This is a Free play: do the task.' : RULES[play];
+  return `${rule}\n\nThe job: ${task}\n\n${TAIL}\n`;
 }
