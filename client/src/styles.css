@@ -199,6 +199,7 @@ canvas { display: block; }
 .side-panel summary { cursor: pointer; font-size: 13px; font-weight: 700; margin-top: 10px; }
 .side-panel button.card-who { display: block; width: 100%; }
 .group { margin: 12px 0; }
+.group .jp-check { display: flex; gap: 6px; align-items: baseline; font-size: 13px; margin: 8px 0; }
 .group-name { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid rgba(255, 255, 255, 0.2); padding-bottom: 3px; }
 .group-sub { font-size: 11px; opacity: 0.7; margin-top: 6px; }
 .check { font-size: 13px; font-weight: 700; }

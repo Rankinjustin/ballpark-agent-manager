@@ -86,7 +86,9 @@ export interface BallparkState { roster: RosterEntry[]; assignments: Assignment[
   stoppedChildren?: { key: string; until: number }[];
   goalMemo?: Record<string, GoalMemo>;
   /** Added to the client copy only: the working folder the job form starts with (`ballpark.local.json`). */
-  defaultCwd?: string }
+  defaultCwd?: string;
+  /** Whether the app starts when the owner signs in; missing where that isn't available. Only sent, not saved. */
+  startAtLogin?: boolean }
 export interface HookEvent { hook_event_name: string; session_id: string; cwd?: string; tool_name?: string;
   prompt?: string; message?: string; notification_type?: string;
   ballpark_job?: string; agent_id?: string; agent_type?: string; tool_use_id?: string; permission_mode?: string; prompt_id?: string;

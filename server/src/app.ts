@@ -13,6 +13,7 @@ import { feedLine } from './jobs/streamParse';
 import { DEFAULT_CLAUDE_BIN, DEFAULT_MAX_JOBS, JobManager, LimitError } from './jobs/manager';
 import { runCheck, type RunningCheck } from './jobs/check';
 import { planCopy, removeCopy, repoOf, saveCopy, unsaved } from './jobs/copies';
+import type { LoginStart } from './login';
 import { DUGOUT_KINDS, Dugout, DugoutError, STOPPED } from './jobs/dugout';
 import { folderHolder, localFolder } from './jobs/folders';
 import type { LocalConfig } from './jobs/jobFiles';
@@ -38,7 +39,7 @@ const EARLIER_MAX = 50;
  * What clients may see: the state without the server-side goal bookkeeping (prompt text, descriptions, tool targets). Of what is
  * over, only the latest, and only what a list needs: this goes out on every change.
  */
-function clientState(s: BallparkState, defaultCwd?: string): Omit<BallparkState, 'goalMemo'> {
+function clientState(s: BallparkState, extra: Pick<BallparkState, 'defaultCwd' | 'startAtLogin'>): Omit<BallparkState, 'goalMemo'> {
   const { goalMemo: _memo, ...all } = s;
   const latest = <T extends { updatedAt: number }>(list: T[]) => new Set(list.sort((a, b) => b.updatedAt - a.updatedAt).slice(0, EARLIER_MAX));
   // A copy can hold work that isn't saved, so its job always stays in sight.
@@ -46,10 +47,9 @@ function clientState(s: BallparkState, defaultCwd?: string): Omit<BallparkState,
   const resting = new Set([...latest(over), ...over.filter((j) => j.copy)]);
   const terminals = Object.entries(s.terminals ?? {});
   const closed = latest(terminals.map(([, t]) => t).filter((t) => t.ended));
-  const rest = { ...all,
+  return { ...all, ...extra,
     jobs: s.jobs.filter((j) => j.phase !== 'resting' || resting.has(j)).map((j) => (resting.has(j) ? { ...j, feed: [], dugout: [], result: undefined } : j)),
     terminals: Object.fromEntries(terminals.filter(([, t]) => !t.ended || closed.has(t))) };
-  return defaultCwd ? { ...rest, defaultCwd } : rest;
 }
 
 /** A request the route refuses; answered as `{"error": message}` with `status`. */
@@ -122,6 +122,8 @@ export interface ServerOpts { stateFile: string; roster: RosterEntry[]; port: nu
   clientDir?: string;
   /** Where jobs' own copies go; default `ballpark-copies` in the home folder. */
   copiesDir?: string;
+  /** Starting at sign-in, where that is available, and how the page stops the app. */
+  login?: LoginStart; quit?: () => void;
   /** Terminal sessions (tests): see `Terminals`. */
   cardDelayMs?: number; checkMs?: number; sessions?: () => Promise<SessionInfo[]>;
   /** Branch lookup for goal tickets (tests); defaults to real `git`. */
@@ -135,6 +137,7 @@ export async function createServer(
   let token = '';
   try { mkdirSync(dirname(opts.stateFile), { recursive: true }); } catch { /* save will report */ }
   let state: BallparkState = loadState(opts.stateFile, opts.roster) ?? initialState(opts.roster);
+  const extra = { defaultCwd: opts.config?.defaultCwd, startAtLogin: opts.login?.on() };
   const clients = new Set<WebSocket>();
   let saveTimer: NodeJS.Timeout | undefined;
 
@@ -144,7 +147,7 @@ export async function createServer(
     try { saveState(opts.stateFile, state); } catch (e) { console.error('save failed', e); }
   };
   const changed = () => {
-    const msg = JSON.stringify({ type: 'state', state: clientState(state, opts.config?.defaultCwd) });
+    const msg = JSON.stringify({ type: 'state', state: clientState(state, extra) });
     for (const c of clients) if (c.readyState === c.OPEN) c.send(msg);
     // Not restarted by the next change: with players at work there is always one.
     saveTimer ??= setTimeout(save, SAVE_DEBOUNCE_MS);
@@ -356,6 +359,21 @@ export async function createServer(
         ...(copy ? { copy, setup: project?.setup } : {}) })));
       return true;
     }
+    if (req.method === 'POST' && path === '/api/login') {
+      const { on } = await readJson(req, res);
+      if (!opts.login) throw new HttpError(409, "starting at sign-in isn't available on this system yet");
+      if (on === true && !opts.clientDir) throw new HttpError(409, 'start the ballpark with "npm start" first: at sign-in it uses the page that builds');
+      try { opts.login.set(on === true); } catch (e) { throw new HttpError(409, (e as Error).message); }
+      extra.startAtLogin = opts.login.on();
+      changed();
+      ok();
+      return true;
+    }
+    if (req.method === 'POST' && path === '/api/quit' && opts.quit) {
+      res.on('finish', opts.quit);
+      ok();
+      return true;
+    }
     let m = /^\/api\/jobs\/([\w-]+)\/copy\/(save|remove)$/.exec(path);
     if (req.method === 'POST' && m) {
       const id = m[1]!;
@@ -513,7 +531,7 @@ export async function createServer(
       }
       if (req.method === 'GET' && path === '/state') {
         if (!checkToken(req, token)) return send(res, 401, '{"error":"unauthorized"}');
-        return send(res, 200, JSON.stringify(clientState(state, opts.config?.defaultCwd)));
+        return send(res, 200, JSON.stringify(clientState(state, extra)));
       }
       if (opts.clientDir && (req.method === 'GET' || req.method === 'HEAD')) {
         const file = staticPath(opts.clientDir, dataDir, path);
@@ -543,7 +561,7 @@ export async function createServer(
       clients.add(ws);
       ws.on('close', () => clients.delete(ws));
       ws.on('error', () => clients.delete(ws));
-      ws.send(JSON.stringify({ type: 'state', state: clientState(state, opts.config?.defaultCwd) }));
+      ws.send(JSON.stringify({ type: 'state', state: clientState(state, extra) }));
     });
   });
 

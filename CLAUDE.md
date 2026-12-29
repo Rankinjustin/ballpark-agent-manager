@@ -12,7 +12,7 @@ npm workspaces, TypeScript everywhere, Node >= 22, vitest.
 | Folder | What it is |
 |---|---|
 | `shared/` | Types (`types.ts`), roster, drills, goal sentences (`goal.ts`), activity text + secret redaction (`activity.ts`), test-command detection |
-| `server/` | HTTP + WebSocket server on 127.0.0.1 (`app.ts`), hook-event reducer (`state.ts`), persistence, token, hook installer, config (`config.ts`), terminal sessions (`terminals.ts`), what was said per session (`conversations.ts`) |
+| `server/` | HTTP + WebSocket server on 127.0.0.1 (`app.ts`), hook-event reducer (`state.ts`), persistence, token, hook installer, config (`config.ts`), terminal sessions (`terminals.ts`), what was said per session (`conversations.ts`), starting at sign-in on Windows (`login.ts`, which registers `login.js`) |
 | `server/src/jobs/` | Manager mode: spawns/kills `claude -p` (`manager.ts`), per-job settings and deny rules (`jobFiles.ts`), plays (`plays.ts`), dugout questions/permissions (`dugout.ts`), one editing job per folder (`folders.ts`), check and setup commands (`check.ts`), a job's own copy (`copies.ts`), git (`runGit.ts`) |
 | `client/` | React + React Three Fiber page: `scene/` (stadium, players, drills), `ui/` (cards, player panel, job form) |
 | `mcp/` | `index.ts`: the players' MCP server (`ask_manager`, `submit_plan`, `report_step`, `permission`) |
@@ -38,6 +38,7 @@ there is no AI behind him. In code, `source: 'manager'` and "manager job" mean a
 
 - **Never run `npm run setup` or `npm run hook:install` from a scratch clone or test folder.** They rewrite the hook in
   the user's real `~/.claude/settings.json` to point at that folder. Ask before running them at all.
+  The same goes for **Start when I sign in** on the page: it changes the user's real sign-in list. Tests use a scratch registry key.
 - **Throwaway servers:** use `BALLPARK_PORT=<other port>` and `BALLPARK_DATA=<scratch folder>` so the user's running
   ballpark and its `data/` (token, state, jobs) are untouched, and `BALLPARK_COPIES=<scratch folder>` for jobs' copies. Stop every process you start.
 - **Portability check before a release:** clone into an empty folder, `npm ci`, `npm run typecheck`, `npm test`,

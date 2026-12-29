@@ -82,6 +82,7 @@ own session files aren't used, because their format changes between versions. Co
 ## Starting at login
 
 A setting, off by default. It starts the server in the background; the page opens when the owner wants it.
+Without a window there is no Ctrl+C, so the page can also stop the app.
 Windows first; on macOS and Linux the setting says it isn't available yet.
 
 ## What goes away

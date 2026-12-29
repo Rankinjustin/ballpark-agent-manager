@@ -41,6 +41,11 @@ any terminal, in any project. A player walks onto the field for each session.
 (`~/.claude/settings.json`, or `%USERPROFILE%\.claude\settings.json` on Windows). It makes a backup first (see
 [The hook](#the-hook)). Sessions that were already running before the install only show up after you restart them.
 
+**Start at sign-in (Windows).** Under **All work → This app**, turn on **Start when I sign in to Windows**. The app then runs without a
+window; open its page whenever you want it, and stop it with **Stop the ballpark** in the same place. It is off unless you turn it on.
+It adds one entry to your own sign-in list (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`), which runs `server/login.js`; turning it
+off removes the entry. On macOS and Linux this isn't available yet.
+
 To try it without Claude Code, run `npm run demo` while the server is running: it plays fake sessions.
 
 ## How the app knows what your agents are doing
@@ -250,7 +255,9 @@ deselect.
 - **The field stops updating, or buttons fail with "unauthorized", after a server restart.** Reload the page: its
   token changes on every start. If it still doesn't connect, type the address into the address bar instead of
   following a link (a page opened from another site gets no token).
-- **"Port 4410 is in use" on start.** The ballpark is probably already running (open its page). To run a second
+- **It doesn't start at sign-in.** Its output is in `data/ballpark.log`. Windows can also switch the entry off: look for *Microsoft Windows
+  Based Script Host* or *Brewers Ballpark* under Task Manager → Startup apps. After moving the folder, turn the setting off and on again.
+- **"Port 4410 is in use" on start.** The ballpark is probably already running (open its page; **All work → Stop the ballpark** stops it). To run a second
   one, set `port` in `ballpark.local.json` or `BALLPARK_PORT`.
 
 ## Credits

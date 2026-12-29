@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 import { loadRoster } from '@bb/shared';
 import { createServer } from './app';
 import { loadLocalConfig, runSettings } from './config';
+import { loginStart } from './login';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 // BALLPARK_DATA moves the runtime folder (token, state, jobs), e.g. for a second server beside the usual one, and
@@ -22,9 +23,10 @@ if (serveClient && !existsSync(resolve(clientDir, 'index.html'))) {
 
 mkdirSync(dirname(stateFile), { recursive: true });
 const srv = await createServer({ stateFile, roster: loadRoster(kind), port, dataDir, config,
-  copiesDir: process.env.BALLPARK_COPIES ? resolve(process.env.BALLPARK_COPIES) : undefined, maxJobs, ...(serveClient ? { clientDir } : {}) }).catch((e: NodeJS.ErrnoException) => {
+  copiesDir: process.env.BALLPARK_COPIES ? resolve(process.env.BALLPARK_COPIES) : undefined, maxJobs,
+  login: loginStart(resolve(root, 'server', 'login.js')), quit: () => stop(), ...(serveClient ? { clientDir } : {}) }).catch((e: NodeJS.ErrnoException) => {
   if (e?.code !== 'EADDRINUSE') throw e;
-  console.error(`Port ${port} is in use. Is the ballpark already running? `
+  console.error(`Port ${port} is in use. Is the ballpark already running? Its page can stop it, under All work. `
     + 'To use another port, set "port" in ballpark.local.json or BALLPARK_PORT.');
   process.exit(1);
 });

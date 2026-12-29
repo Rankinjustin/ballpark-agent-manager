@@ -19,7 +19,7 @@ the owner asks.
       *Done when:* a session goes terminal to app and back from the page. (C10)
 - [x] **7. Projects and copies.** Add a project, check and setup commands, own copy, Save to branch, list by project.
       *Done when:* two editing jobs run side by side in one project and the real folder is unchanged. (C12)
-- [ ] **8. Start at login** on Windows, off by default.
+- [ ] **8. Start at login** on Windows, off by default. Built and tried by hand; the box waits for a real sign-in after task 10.
       *Done when:* the app is running after signing in, with no window, and turning it off removes it. (C17)
 - [ ] **9. Full check and docs.** README, `CLAUDE.md`, `docs/`, a fresh clone, and every check recorded in `acceptance.md`.
       *Done when:* C1 to C17 are recorded, with anything unverified said plainly.

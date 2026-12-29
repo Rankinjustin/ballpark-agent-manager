@@ -35,7 +35,35 @@ export function AllWork() {
         </section>
       ))}
       <button className="jp-btn" onClick={() => select(NEW_PROJECT)}>Add a project</button>
+      <ThisApp atLogin={state.startAtLogin} atWork={state.jobs.filter((j) => j.phase === 'working').length} />
     </>
+  );
+}
+
+function ThisApp({ atLogin, atWork }: { atLogin?: boolean; atWork: number }) {
+  const [error, setError] = useState('');
+  const [stopped, setStopped] = useState(false);
+  const post = async (path: string, body = {}) => {
+    const r = await apiPost(path, body);
+    setError(r.ok ? '' : r.error || `Failed (${r.status})`);
+    return r.ok;
+  };
+  const stop = () => {
+    const jobs = atWork ? `${atWork === 1 ? 'The job' : `The ${atWork} jobs`} at work now can be resumed later. ` : '';
+    if (window.confirm(`Stop the ballpark? ${jobs}Your terminal sessions go on. Start it again with npm start.`)) void post('/api/quit').then(setStopped);
+  };
+  if (stopped) return <div className="card-note" role="status">The ballpark is stopped. Start it again with npm start.</div>;
+  return (
+    <section className="group" aria-label="This app">
+      <div className="group-name"><b>This app</b></div>
+      {atLogin === undefined ? <div className="jp-dim">Starting when you sign in isn't available on this system yet.</div> : (
+        <label className="jp-check">
+          <input type="checkbox" checked={atLogin} onChange={(e) => void post('/api/login', { on: e.target.checked })} />Start when I sign in to Windows, without a window
+        </label>
+      )}
+      <button className="jp-btn" onClick={stop}>Stop the ballpark</button>
+      {error && <div className="jp-error" role="alert">{error}</div>}
+    </section>
   );
 }
 
