@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cards, type Assignment, type BallparkState, type Job, type RosterEntry, type Terminal } from '@bb/shared';
-import { cardHead, deliveryNote, earlierWork, helperBadge, startErrorText, tipPosition } from '../src/ui/jobView';
+import { cardHead, deliveryNote, earlierWork, helperBadge, workByProject, startErrorText, tipPosition } from '../src/ui/jobView';
 
 const roster = [
   { id: 'a', name: 'Willy Adames', number: 27, position: 'SS' },
@@ -25,6 +25,14 @@ describe('earlierWork', () => {
       job('finished', { id: '3', sessionId: 's3' }), job('resting', { id: '4', updatedAt: 9 })],
     terminals: { s1: t({ updatedAt: 6 }), s2: t({ ended: false }), s3: t({}), s4: t({ title: 'fix it', updatedAt: 7 }), s5: t({ title: undefined }) } };
     expect(earlierWork(state)).toEqual([{ key: 's4', title: 'fix it', folder: 'app', at: 7 }, { key: 'job:1', title: 't', folder: 'x', at: 5 }]);
+  });
+  it('groups work by project: a copy by its project, a folder by the closest project around it', () => {
+    const projects = [{ id: 'p', name: 'Shop', folder: 'C:\\work\\shop' }, { id: 'q', name: 'Admin', folder: 'c:/work/shop/admin/' }];
+    const state = { projects, terminals: {}, jobs: [job('working', { id: '1', projectId: 'p', cwd: '/copies/shop-1' }), job('resting', { id: '2', sessionId: 's', cwd: '/copies/shop-2', projectId: 'p' })],
+      assignments: [asg('a', { sessionId: 'job:1', cwd: '/copies/shop-1' }), asg('b', { cwd: 'C:\\Work\\shop\\admin\\src' }), asg('c', { cwd: 'C:\\work\\shopping' }),
+        asg('d', { parentSessionId: 'job:1' })] };
+    expect(workByProject(state).map((g) => [g.project?.name, g.live.map((x) => x.playerId), g.earlier.map((x) => x.key)]))
+      .toEqual([['Shop', ['a'], ['job:2']], ['Admin', ['b'], []], [undefined, ['c'], []]]);
   });
 });
 

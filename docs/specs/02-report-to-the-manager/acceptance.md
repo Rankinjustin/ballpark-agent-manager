@@ -16,8 +16,9 @@ clicked in a browser on the built page; the rest went through the app's routes.
 | C9 | Passed | With nothing listening on the port, a session started, worked and asked permission as usual. |
 | C10 | Passed (2026-12-29) | In the page: refused while open; after `/exit` and after closing the window he knew the code word as a player, then in a terminal again, then called back as the same job. Refused again while the terminal was open. |
 | C11 | Passed | No card after 25 s, a card at 30 s. Typing in the terminal took it off the page. |
+| C12 | Passed (2026-12-29) | In the page: a project with a check and a setup command, whose real folder had uncommitted work. Two Free tasks ran side by side, each in its own copy, and both checks passed. Commit, branch, status and files of the real folder were the same after every step. |
 | C15 | Open: the owner looks | The line and the cards come from one list (test). In screenshots with 1, 6 and 21 players they agreed. |
-| C13 | Terminals passed | App killed and started again: the idle terminal was reachable again, and nothing was lost or repeated. |
+| C13 | Terminals passed | App killed and started again: the idle terminal was reachable again, and nothing was lost or repeated. A job killed while its copy was being set up came back with Resume, and finished. |
 
 Also seen:
 
@@ -27,10 +28,16 @@ Also seen:
   asked before the first edit.
 - After the window was closed, the session was under "Continue earlier work" within 2 s.
 - A 9th message that never got there was filled in as the first message when the session went on as a player.
+- A player told to overwrite a file in the real folder by its full path was refused.
+- Save to branch put one commit on the copy's branch. After Dismiss the copy was still there, and calling the player back used it again.
+  Removing a copy with unsaved work asked first.
+- A permission rule in the project's own `.claude/settings.json` worked in a fresh copy.
 
 Found and fixed in this run:
 
 - A reply was recorded twice when the app was killed within half a second of it.
 - Approving a plan did nothing: Claude Code wants the plan sent back with the yes.
+- `git worktree remove` emptied a real folder that was linked into the copy. The app now deletes copies itself.
+- With changes coming in all the time, the state wasn't saved to disk. It is now, within half a second.
 
 Not tried: a subagent asking a question (not a permission), the VS Code panel and desktop app, macOS and Linux.

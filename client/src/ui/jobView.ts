@@ -1,17 +1,29 @@
 // Pure view logic for the page: whose card it is, helper badges, where a tooltip goes.
-import { MAX_WAKES, type Assignment, type BallparkState, type Card, type Terminal } from '@bb/shared';
+import { MAX_WAKES, projectOf, type Assignment, type BallparkState, type Card, type Project, type Terminal } from '@bb/shared';
+
+export interface Earlier { key: string; title: string; folder: string; at: number; project?: Project }
 
 /** Dismissed jobs and closed terminal sessions that can go on, latest first. One entry per session, none that is open again. */
-export function earlierWork(s: Pick<BallparkState, 'jobs' | 'terminals'>): { key: string; title: string; folder: string; at: number }[] {
+export function earlierWork(s: Pick<BallparkState, 'jobs' | 'terminals' | 'projects'>): Earlier[] {
   const terminals = Object.entries(s.terminals ?? {});
   const open = new Set(terminals.filter(([, t]) => !t.ended).map(([sid]) => sid));
   const jobs = new Set(s.jobs.map((j) => j.sessionId));
   return [
     ...s.jobs.filter((j) => j.phase === 'resting' && j.sessionId && !open.has(j.sessionId))
-      .map((j) => ({ key: 'job:' + j.id, title: j.task, folder: folderName(j.cwd), at: j.updatedAt })),
+      .map((j) => ({ key: 'job:' + j.id, title: j.task, folder: folderName(j.cwd), at: j.updatedAt, project: projectOf(s.projects, j) })),
     ...terminals.filter(([sid, t]) => t.ended && t.title && t.cwd && !jobs.has(sid))
-      .map(([sid, t]) => ({ key: sid, title: t.title!, folder: folderName(t.cwd!), at: t.updatedAt })),
+      .map(([sid, t]) => ({ key: sid, title: t.title!, folder: folderName(t.cwd!), at: t.updatedAt, project: projectOf(s.projects, t) })),
   ].sort((a, b) => b.at - a.at);
+}
+
+/** Every project with its players at work and its earlier work, then what is in other folders. Helpers are with their lead. */
+export function workByProject(s: Pick<BallparkState, 'jobs' | 'terminals' | 'projects' | 'assignments'>):
+  { project?: Project; live: Assignment[]; earlier: Earlier[] }[] {
+  const jobs = new Map(s.jobs.map((j) => ['job:' + j.id, j]));
+  const live = s.assignments.filter((a) => !a.parentSessionId).map((a) => ({ a, project: projectOf(s.projects, jobs.get(a.sessionId) ?? a) }));
+  const earlier = earlierWork(s);
+  return [...(s.projects ?? []), undefined].map((project) => ({ project, live: live.filter((x) => x.project === project).map((x) => x.a),
+    earlier: earlier.filter((x) => x.project === project) })).filter((g) => g.project || g.live.length + g.earlier.length);
 }
 
 const folderName = (cwd: string) => cwd.split(/[\\/]/).filter(Boolean).pop() ?? '';
@@ -30,13 +42,13 @@ export function helperBadge(state: Pick<BallparkState, 'roster' | 'assignments'>
 }
 
 /** Whose card it is: the player, the folder, and what the job is. */
-export function cardHead(state: Pick<BallparkState, 'roster' | 'assignments' | 'jobs'>, c: Card):
+export function cardHead(state: Pick<BallparkState, 'roster' | 'assignments' | 'jobs' | 'projects'>, c: Card):
   { who: string; where: string; what: string; helper?: string } {
   const lead = state.assignments.find((a) => a.sessionId === (c.jobId ? 'job:' + c.jobId : c.sessionId));
   const job = state.jobs.find((j) => j.id === c.jobId);
   const p = state.roster.find((r) => r.id === c.playerId);
   const asks = c.helper && state.assignments.find((a) => a.playerId === c.playerId);
-  const folder = folderName(job?.cwd ?? lead?.cwd ?? '');
+  const folder = projectOf(state.projects, job ?? lead ?? {})?.name ?? folderName(job?.cwd ?? lead?.cwd ?? '');
   return { who: p ? `#${p.number} ${surname(p.name)}` : 'No player free', where: [folder, c.jobId ? '' : 'terminal'].filter(Boolean).join(' · '),
     what: job?.task ?? (lead?.label || lead?.goal || ''),
     ...(asks ? { helper: helperBadge(state, asks)?.text ?? 'One of his helpers asks' } : {}) };

@@ -151,7 +151,7 @@ canvas { display: block; }
 .jp-form label { display: flex; flex-direction: column; gap: 3px; font-size: 10.5px; text-transform: uppercase;
   letter-spacing: 0.1em; opacity: 0.85; }
 .jp-title { font-size: 12px; font-weight: 900; letter-spacing: 0.1em; text-transform: uppercase; color: var(--gold); }
-.side-panel textarea, .side-panel input:not([type=checkbox]), .card textarea {
+.side-panel textarea, .side-panel input:not([type=checkbox]), .side-panel select, .card textarea {
   font: inherit; font-size: 13px; text-transform: none; letter-spacing: normal; color: var(--cream);
   background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.22); border-radius: 6px;
   padding: 6px 8px; box-sizing: border-box; width: 100%; resize: vertical;
@@ -193,10 +193,22 @@ canvas { display: block; }
 .sp-row b { font-size: 13px; }
 .sp-row i { width: 9px; height: 9px; border-radius: 50%; display: inline-block; margin-right: 6px; }
 .sp-code { margin: 6px 0; padding: 8px; border-radius: 6px; background: rgba(0, 0, 0, 0.35); font-size: 12px; white-space: pre-wrap; word-break: break-all; user-select: all; }
+.side-panel option { color: #000; }
+.card summary { cursor: pointer; }
+.card .copy-box { margin: 0; }
 .side-panel summary { cursor: pointer; font-size: 13px; font-weight: 700; margin-top: 10px; }
 .side-panel button.card-who { display: block; width: 100%; }
-.earlier { margin-top: 16px; max-height: 40vh; overflow: auto; }
-.earlier b { display: inline-block; max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
+.group { margin: 12px 0; }
+.group-name { display: flex; justify-content: space-between; align-items: baseline; border-bottom: 1px solid rgba(255, 255, 255, 0.2); padding-bottom: 3px; }
+.group-sub { font-size: 11px; opacity: 0.7; margin-top: 6px; }
+.check { font-size: 13px; font-weight: 700; }
+.check.passed { color: #6fe39a; }
+.check.failed { color: #ff8a8a; }
+.copy-box { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.copy-box:empty { display: none; }
+.copy-box pre { max-height: 200px; overflow: auto; }
+.jp-btn.solid { background: rgba(12, 26, 52, 0.92); }
+.group .sp-row b { display: inline-block; max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
 .dg-kind { font-size: 10.5px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.1em; color: #ffb020; }
 .dg-text {
   font-size: 13px; white-space: pre-wrap; word-break: break-word; max-height: 260px; overflow: auto;

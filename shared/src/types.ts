@@ -29,7 +29,15 @@ export interface DugoutItem { id: string; kind: 'question' | 'plan' | 'permissio
   helper?: string;
   /** The text was too long to show in full, so it can't be allowed. */
   cut?: boolean }
+/** A folder the owner works on. `check` runs after an editing job, `setup` in every new copy; `copies`: jobs may get their own. */
+export interface Project { id: string; name: string; folder: string; check?: string; setup?: string; copies?: boolean }
+/** A job's own copy: a git worktree at `root`, on `branch`, of the repository at `repo`. */
+export interface JobCopy { root: string; branch: string; repo: string }
+export interface JobCheck { state: 'running' | 'passed' | 'failed' | 'stopped'; output?: string }
 export interface Job { id: string; playerId: string; play: Play; task: string; cwd: string; sessionId?: string;
+  projectId?: string; copy?: JobCopy;
+  /** The project's check of his last turn, and the commit that holds it. */
+  check?: JobCheck; saved?: string;
   phase: JobPhase; step?: string; dugout: DugoutItem[]; feed: string[]; result?: string; error?: string;
   startedAt: number; updatedAt: number }
 export type JobEvent =
@@ -38,6 +46,9 @@ export type JobEvent =
   | { type: 'dugout'; id: string; item: DugoutItem } | { type: 'answered'; id: string; itemId: string; answer: string }
   | { type: 'finished'; id: string; result: string } | { type: 'died'; id: string; error: string }
   | { type: 'dismissed'; id: string }
+  | { type: 'check'; id: string; check: JobCheck } | { type: 'saved'; id: string; commit: string }
+  /** His copy is removed, so he can't go on. */
+  | { type: 'gone'; id: string }
   /** `playerId`: who takes a job that had no player any more. */
   | { type: 'resumed'; id: string; playerId?: string }
   /** A finished player started another turn (a message reached him). */
@@ -68,6 +79,7 @@ export const MAX_WAKES = 8;
 export interface ConversationLine { at: number; who: 'owner' | 'player' | 'file'; text: string }
 export interface BallparkState { roster: RosterEntry[]; assignments: Assignment[]; unassigned: { id: string; updatedAt: number }[];
   jobs: Job[];
+  projects?: Project[];
   /** By session id. */
   terminals?: Record<string, Terminal>;
   /** Recently stopped subagent child keys; late async tool events for them are ignored. */

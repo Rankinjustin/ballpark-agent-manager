@@ -13,7 +13,7 @@ npm workspaces, TypeScript everywhere, Node >= 22, vitest.
 |---|---|
 | `shared/` | Types (`types.ts`), roster, drills, goal sentences (`goal.ts`), activity text + secret redaction (`activity.ts`), test-command detection |
 | `server/` | HTTP + WebSocket server on 127.0.0.1 (`app.ts`), hook-event reducer (`state.ts`), persistence, token, hook installer, config (`config.ts`), terminal sessions (`terminals.ts`), what was said per session (`conversations.ts`) |
-| `server/src/jobs/` | Manager mode: spawns/kills `claude -p` (`manager.ts`), per-job settings and deny rules (`jobFiles.ts`), plays (`plays.ts`), dugout questions/permissions (`dugout.ts`), one editing job per folder (`folders.ts`). Not wired up yet: check commands (`check.ts`) and git (`runGit.ts`), for spec 02 task 7 |
+| `server/src/jobs/` | Manager mode: spawns/kills `claude -p` (`manager.ts`), per-job settings and deny rules (`jobFiles.ts`), plays (`plays.ts`), dugout questions/permissions (`dugout.ts`), one editing job per folder (`folders.ts`), check and setup commands (`check.ts`), a job's own copy (`copies.ts`), git (`runGit.ts`) |
 | `client/` | React + React Three Fiber page: `scene/` (stadium, players, drills), `ui/` (cards, player panel, job form) |
 | `mcp/` | `index.ts`: the players' MCP server (`ask_manager`, `submit_plan`, `report_step`, `permission`) |
 | `hooks/` | Installed into the user's Claude Code settings: `ballpark-hook.mjs` (reports events), `ballpark-wait.mjs` (waits for the owner's answer to a terminal session). `readonly-guard.mjs` is the job shell guard |
@@ -39,7 +39,7 @@ there is no AI behind him. In code, `source: 'manager'` and "manager job" mean a
 - **Never run `npm run setup` or `npm run hook:install` from a scratch clone or test folder.** They rewrite the hook in
   the user's real `~/.claude/settings.json` to point at that folder. Ask before running them at all.
 - **Throwaway servers:** use `BALLPARK_PORT=<other port>` and `BALLPARK_DATA=<scratch folder>` so the user's running
-  ballpark and its `data/` (token, state, jobs) are untouched. Stop every process you start.
+  ballpark and its `data/` (token, state, jobs) are untouched, and `BALLPARK_COPIES=<scratch folder>` for jobs' copies. Stop every process you start.
 - **Portability check before a release:** clone into an empty folder, `npm ci`, `npm run typecheck`, `npm test`,
   `BALLPARK_PORT=4499 npm start`, load the page. A file ignored by mistake only shows up this way.
 - **Keep the repo generic.** It is public. Examples in code, tests and docs use made-up tickets, paths and names
@@ -50,6 +50,9 @@ there is no AI behind him. In code, `source: 'manager'` and "manager job" mean a
 
 ## Things that have bitten before
 
+- `git worktree remove` on Windows (seen with git 2.20) follows a linked folder in the copy and empties the real one, and it stops
+  halfway when a program has the copy open. `copies.ts` renames and deletes the copy itself.
+- Git run in a folder without its own `.git` uses a repository further up, such as a home folder. `copies.ts` checks first.
 - Claude Code only honours `Edit(path)` permission rules for file changes (they cover Write and NotebookEdit) and
   prints a warning for `Write(path)`/`NotebookEdit(path)` rules. Emit Edit rules only.
 - The UI token changes on every server start. The page gets it only on a real browser navigation (`Sec-Fetch-*`

@@ -114,8 +114,8 @@ The full table of events and what each one changes is in [docs/how-it-works.md](
 
 ## Handing a player a job
 
-Click the manager (or **New job**), pick a play (Research, Review or Free task), type the job and a working folder, and
-press Start. The server then:
+Click the manager (or **New job**), pick a play (Research, Review or Free task), type the job, choose a project or a
+folder, and press Start. The server then:
 
 1. starts `claude -p` (headless Claude Code) in that folder with your normal settings, its output streamed back as
    JSON lines, plus a small rules file for the play and a few hard blocks (no `git push`, `commit`, `reset`,
@@ -140,9 +140,29 @@ session. Details: [docs/how-it-works.md](docs/how-it-works.md#manager-mode).
 > text) in the default `auto` permission mode. Any program running as you can also read `data/token` and drive the
 > app, just as it could read your other files.
 
+## Projects, checks and copies
+
+Add a project under **All work** or in the job form: a name, a folder and, if you like, a **check command** (such as `npm test`).
+The check runs by itself each time a Free task finishes, and its result is on the card. **All work** lists players and earlier work
+by project.
+
+Two Free tasks can't share a folder. If a project allows it, a job can work **in its own copy**: a git worktree on its own branch,
+in `ballpark-copies` in your home folder (`BALLPARK_COPIES` picks another place).
+
+- A copy starts from the last commit. Uncommitted and git-ignored files (`.env`, `node_modules`) aren't in it; the project's
+  **setup command** (such as `npm install`) runs in every new copy and can bring them.
+- **Save to branch** commits everything in the copy to its local branch, with your git hooks. Nothing is ever pushed; merging is up
+  to you.
+- **Dismiss** keeps the copy. To remove it, open the dismissed job under **All work** and choose **Remove his copy**. It asks first
+  when there is work you haven't saved. The branch stays, unless the branch you have checked out already contains all of it.
+- While a job works in a copy, its edit tools can't change the real folder, and your read-only and protected folders are protected
+  in the copy too. Like the other blocks this is not a sandbox: a shell command can still reach the real folder.
+
+The check and setup commands run as you. The check runs code a player has just changed.
+
 ## Moving a session between a terminal and the ballpark
 
-- **Terminal to ballpark:** close the session in its terminal, then pick it under **New job → Continue earlier work**. A player
+- **Terminal to ballpark:** close the session in its terminal, then pick it under **All work → Continue earlier work**. A player
   goes on with everything the session knows.
 - **Ballpark to terminal:** open the player and choose **Continue in a terminal instead**. The page shows the two lines to run. The
   ballpark's blocks (commit, push and so on) don't apply there.
@@ -177,7 +197,7 @@ Example: a large monorepo whose vendor folder jobs may read but never change:
 
 In JSON, Windows paths need double backslashes. On macOS/Linux write `/home/you/monorepo/vendor`. A typo in a key or
 a broken file stops the server with a message naming the file, so a protection is never dropped silently. Restart
-the server after editing. Environment variables `BALLPARK_PORT`, `BALLPARK_ROSTER` and `BALLPARK_MAX_JOBS` override
+the server after editing. Projects are not in this file; add them on the page. Environment variables `BALLPARK_PORT`, `BALLPARK_ROSTER` and `BALLPARK_MAX_JOBS` override
 the file.
 
 ## The hook

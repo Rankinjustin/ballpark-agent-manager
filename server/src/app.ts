@@ -1,14 +1,18 @@
 import { createServer as createHttpServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { mkdirSync } from 'node:fs';
-import { dirname } from 'node:path';
+import { randomBytes } from 'node:crypto';
+import { existsSync, mkdirSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { describeRequest } from '@bb/shared';
-import type { BallparkState, DugoutItem, HookEvent, Job, JobEvent, Play, RosterEntry } from '@bb/shared';
+import { describeRequest, projectOf } from '@bb/shared';
+import type { BallparkState, DugoutItem, HookEvent, Job, JobCopy, JobEvent, Play, Project, RosterEntry } from '@bb/shared';
 import { Conversations } from './conversations';
 import { applyHookEvent, applyJobEvent, freeSessions, initialState, isPlayerFree, refreshGoals, sweepStale } from './state';
 import { createGitInfo, type GitInfo } from './gitInfo';
 import { feedLine } from './jobs/streamParse';
 import { DEFAULT_CLAUDE_BIN, DEFAULT_MAX_JOBS, JobManager, LimitError } from './jobs/manager';
+import { runCheck, type RunningCheck } from './jobs/check';
+import { planCopy, removeCopy, repoOf, saveCopy, unsaved } from './jobs/copies';
 import { DUGOUT_KINDS, Dugout, DugoutError, STOPPED } from './jobs/dugout';
 import { folderHolder, localFolder } from './jobs/folders';
 import type { LocalConfig } from './jobs/jobFiles';
@@ -37,7 +41,9 @@ const EARLIER_MAX = 50;
 function clientState(s: BallparkState, defaultCwd?: string): Omit<BallparkState, 'goalMemo'> {
   const { goalMemo: _memo, ...all } = s;
   const latest = <T extends { updatedAt: number }>(list: T[]) => new Set(list.sort((a, b) => b.updatedAt - a.updatedAt).slice(0, EARLIER_MAX));
-  const resting = latest(s.jobs.filter((j) => j.phase === 'resting'));
+  // A copy can hold work that isn't saved, so its job always stays in sight.
+  const over = s.jobs.filter((j) => j.phase === 'resting');
+  const resting = new Set([...latest(over), ...over.filter((j) => j.copy)]);
   const terminals = Object.entries(s.terminals ?? {});
   const closed = latest(terminals.map(([, t]) => t).filter((t) => t.ended));
   const rest = { ...all,
@@ -114,6 +120,8 @@ export interface ServerOpts { stateFile: string; roster: RosterEntry[]; port: nu
   config?: LocalConfig;
   /** Built client folder (`client/dist`) to serve on this port (`npm start`); unset in dev, where Vite serves it. */
   clientDir?: string;
+  /** Where jobs' own copies go; default `ballpark-copies` in the home folder. */
+  copiesDir?: string;
   /** Terminal sessions (tests): see `Terminals`. */
   cardDelayMs?: number; checkMs?: number; sessions?: () => Promise<SessionInfo[]>;
   /** Branch lookup for goal tickets (tests); defaults to real `git`. */
@@ -131,13 +139,15 @@ export async function createServer(
   let saveTimer: NodeJS.Timeout | undefined;
 
   const save = () => {
+    clearTimeout(saveTimer);
+    saveTimer = undefined;
     try { saveState(opts.stateFile, state); } catch (e) { console.error('save failed', e); }
   };
   const changed = () => {
     const msg = JSON.stringify({ type: 'state', state: clientState(state, opts.config?.defaultCwd) });
     for (const c of clients) if (c.readyState === c.OPEN) c.send(msg);
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(save, SAVE_DEBOUNCE_MS);
+    // Not restarted by the next change: with players at work there is always one.
+    saveTimer ??= setTimeout(save, SAVE_DEBOUNCE_MS);
   };
 
   // Branch lookups never block /hook: branchOf answers from cache, and a lookup that finds a new branch
@@ -186,11 +196,34 @@ export async function createServer(
       talk.add(job.sessionId, 'owner', ev.answer);
     }
   }
+  const checks = new Map<string, RunningCheck>();
+  function stopCheck(id: string, sync = false): void {
+    checks.get(id)?.kill(sync);
+    checks.delete(id);
+  }
+  /** Runs the project's check after a turn of an editing job. */
+  function startCheck(id: string): void {
+    const job = state.jobs.find((j) => j.id === id);
+    const command = job?.play === 'free' && projectOf(state.projects, job)?.check;
+    if (!command) return;
+    stopCheck(id);
+    const run = runCheck(command, job.cwd);
+    checks.set(id, run);
+    onJobEvent({ type: 'check', id, check: { state: 'running' } });
+    void run.done.then(({ passed, output }) => {
+      if (checks.get(id) !== run) return;
+      checks.delete(id);
+      onJobEvent({ type: 'check', id, check: { state: passed ? 'passed' : 'failed', output } });
+    });
+  }
   function onJobEvent(ev: JobEvent): void {
     noteTalk(ev);
+    if (['working', 'resumed', 'dismissed'].includes(ev.type) && 'id' in ev) stopCheck(ev.id);
     state = applyJobEvent(state, ev, Date.now());
     changed();
     dugout.onJobEvent(ev);
+    if (ev.type === 'finished') startCheck(ev.id);
+    if (['created', 'gone'].includes(ev.type)) save();
   }
 
   const onHook = (ev: HookEvent) => {
@@ -215,6 +248,20 @@ export async function createServer(
 
   const folder = (raw: string): string => {
     try { return localFolder(raw); } catch (e) { throw new HttpError(400, (e as Error).message); }
+  };
+
+  /** What git said, as a refusal. */
+  const attempt = async <T>(p: Promise<T>): Promise<T> => {
+    try { return await p; } catch (e) { throw e instanceof HttpError ? e : new HttpError(409, (e as Error).message); }
+  };
+
+  const copiesDir = opts.copiesDir ?? join(homedir(), 'ballpark-copies');
+  /** Jobs whose copy or process is being changed: one thing at a time. */
+  const busy = new Set<string>();
+  const alone = async <T>(id: string, f: () => Promise<T>): Promise<T> => {
+    if (busy.has(id)) throw new HttpError(409, 'one moment, the last thing is still running');
+    busy.add(id);
+    try { return await f(); } finally { busy.delete(id); }
   };
 
   const freePlayer = (): string => {
@@ -245,6 +292,8 @@ export async function createServer(
     if (sid) await mustBeClosed(sid);
     const job = state.jobs.find((j) => j.id === id);
     if (!job) throw new HttpError(404, 'unknown job');
+    // Unless the copy was never made: then that happens now.
+    if (job.sessionId && !existsSync(job.cwd)) throw new HttpError(409, 'his folder is gone: ' + job.cwd);
     if (job.play === 'free' && folderHolder(state, job.cwd, id)) throw new HttpError(409, 'another player is still working in that folder');
     const seat = sid && leaveTerminal(sid);
     let playerId = job.playerId;
@@ -286,26 +335,78 @@ export async function createServer(
       const b = await readJson(req, res);
       const task = str(b, 'task');
       if (b.sessionId !== undefined) { ok(await continueTerminal(str(b, 'sessionId'), task, b.plan === false)); return true; }
-      const playerId = b.playerId === undefined ? freePlayer() : str(b, 'playerId');
-      const cwd = folder(str(b, 'cwd'));
+      const project = b.projectId === undefined ? undefined : state.projects?.find((p) => p.id === b.projectId);
+      if (b.projectId !== undefined && !project) throw new HttpError(404, 'unknown project');
+      let cwd = folder(project?.folder ?? str(b, 'cwd'));
       const play = b.play as Play;
       if (!PLAYS.includes(play)) throw new HttpError(400, 'bad play');
+      let copy: JobCopy | undefined;
+      if (b.copy === true) {
+        if (!project?.copies || play !== 'free') throw new HttpError(400, 'only a Free task in a project that allows copies gets its own copy');
+        ({ copy, cwd } = await attempt(planCopy(project.name, project.folder, copiesDir)));
+      }
+      const playerId = b.playerId === undefined ? freePlayer() : str(b, 'playerId');
       // Checked before spawning: a busy or unknown player never gets a process.
       if (!isPlayerFree(state, playerId)) throw new HttpError(409, 'player busy');
-      if (play === 'free' && folderHolder(state, cwd)) throw new HttpError(409, 'another player is still working in that folder');
-      ok(manage((m) => m.start({ playerId, play, task, cwd, noPlan: b.plan === false })));
+      if (play === 'free' && folderHolder(state, cwd)) {
+        throw new HttpError(409, 'another player is still working in that folder' + (project?.copies ? ': give this one his own copy' : ''));
+      }
+      ok(manage((m) => m.start({ playerId, play, task, cwd, noPlan: b.plan === false, projectId: project?.id,
+        ...(copy ? { copy, setup: project?.setup } : {}) })));
       return true;
     }
-    let m = /^\/api\/jobs\/([\w-]+)\/(reply|resume|dismiss)$/.exec(path);
+    let m = /^\/api\/jobs\/([\w-]+)\/copy\/(save|remove)$/.exec(path);
+    if (req.method === 'POST' && m) {
+      const id = m[1]!;
+      const b = await readJson(req, res);
+      const job = state.jobs.find((j) => j.id === id);
+      if (!job?.copy) throw new HttpError(404, 'that job has no copy');
+      const { copy, task, phase } = job;
+      ok(await alone(id, async () => {
+        if (m![2] === 'save') {
+          if (phase === 'working' || phase === 'waiting') throw new HttpError(409, 'player is still working');
+          const commit = await attempt(saveCopy(copy, task.split('\n')[0]!.slice(0, 72)));
+          if (commit) onJobEvent({ type: 'saved', id, commit });
+          return { commit, branch: copy.branch };
+        }
+        if (phase !== 'resting') throw new HttpError(409, 'dismiss him first');
+        const n = b.force === true || !existsSync(copy.root) ? 0 : await attempt(unsaved(copy));
+        if (n) return { unsaved: n };
+        await attempt(removeCopy(copy));
+        onJobEvent({ type: 'gone', id });
+        return { removed: true };
+      }));
+      return true;
+    }
+    m = /^\/api\/projects(?:\/([\w-]+)\/remove)?$/.exec(path);
+    if (req.method === 'POST' && m) {
+      const b = await readJson(req, res);
+      const others = (id: unknown) => (state.projects ?? []).filter((p) => p.id !== id);
+      let projects = others(m[1]);
+      if (!m[1]) {
+        const opt = (k: 'check' | 'setup') => (typeof b[k] === 'string' && b[k].trim() ? { [k]: b[k].trim() } : {});
+        const p: Project = { id: typeof b.id === 'string' && state.projects?.some((x) => x.id === b.id) ? b.id : randomBytes(4).toString('hex'),
+          name: str(b, 'name').trim().slice(0, 60), folder: folder(str(b, 'folder').trim()), ...opt('check'), ...opt('setup'), ...(b.copies === true ? { copies: true } : {}) };
+        if (p.copies) await attempt(repoOf(p.folder, copiesDir));
+        projects = [...others(p.id), p].sort((x, y) => x.name.localeCompare(y.name));
+      }
+      state = { ...state, projects };
+      changed();
+      save();
+      ok();
+      return true;
+    }
+    m = /^\/api\/jobs\/([\w-]+)\/(reply|resume|dismiss)$/.exec(path);
     if (req.method === 'POST' && m) {
       const id = m[1]!;
       const b = await readJson(req, res);
       if (m[2] === 'reply') {
         const text = str(b, 'text');
-        if (jobs?.isLive(id)) manage((j) => j.talk(id, text)); else await restart(id, text);
+        if (busy.has(id)) throw new HttpError(409, 'one moment, the last thing is still running');
+        if (jobs?.isLive(id)) manage((j) => j.talk(id, text)); else await alone(id, () => restart(id, text));
         talk.add(state.jobs.find((j) => j.id === id)?.sessionId, 'owner', text);
         onJobEvent({ type: 'feed', id, line: feedLine('You: ' + text) });
-      } else if (m[2] === 'resume') await restart(id);
+      } else if (m[2] === 'resume') await alone(id, () => restart(id));
       else {
         // A Dismiss for a result must not hit a player who is in the middle of a turn again; `stop` means it anyway.
         const phase = state.jobs.find((j) => j.id === id)?.phase;
@@ -469,12 +570,16 @@ export async function createServer(
     port,
     token,
     jobs: manager,
-    killAllSync() { manager.killAllSync(); },
+    killAllSync() {
+      for (const id of [...checks.keys()]) stopCheck(id, true);
+      manager.killAllSync();
+    },
     async close() {
       closed = true;
       clearInterval(sweeper);
       dugout.close();
       terminals?.close();
+      for (const id of [...checks.keys()]) stopCheck(id, true);
       manager.dispose();
       clearTimeout(saveTimer);
       save();

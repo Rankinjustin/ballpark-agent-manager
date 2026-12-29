@@ -1,8 +1,11 @@
 import { create } from 'zustand';
 import type { BallparkState } from '@bb/shared';
 
-/** `selected` is a player's id, the key of a job (`job:<id>`) or session that has no player, or this: the job form. */
+/** `selected` is a player's id, the key of a job (`job:<id>`) or session that has no player, or one of these panels. */
 export const NEW_JOB = 'new-job';
+export const ALL_WORK = 'all-work';
+export const projectKey = (id: string) => 'project:' + id;
+export const NEW_PROJECT = projectKey('');
 
 export interface BallparkStore {
   state: BallparkState | null;

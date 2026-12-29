@@ -1,13 +1,15 @@
 // HTML overlay for the selected player, or for a job or session that has none any more.
 import { useEffect, useRef, useState } from 'react';
 import type { Job, Play } from '@bb/shared';
-import { NEW_JOB, useBallpark } from '../store';
+import { ALL_WORK, NEW_JOB, projectKey, useBallpark } from '../store';
 import { STATUS_COLOR } from '../scene/PlayerFigure';
 import { placements } from '../scene/layout';
 import { drillLabel, statusText } from '../scene/drillLabels';
 import { formatDuration } from './format';
 import { helperBadge } from './jobView';
-import { EarlierWork, JobForm } from './JobForm';
+import { AllWork, ProjectForm } from './AllWork';
+import { CopyBox } from './CopyBox';
+import { JobForm } from './JobForm';
 import { SessionPage } from './SessionPage';
 import { useAction } from './useAction';
 
@@ -59,16 +61,17 @@ export function SidePanel() {
     return () => window.removeEventListener('keydown', onKey);
   }, [select]);
 
-  if (selected === NEW_JOB) {
+  if (!state || !selected) return null;
+  const form = selected === NEW_JOB ? <JobForm /> : selected === ALL_WORK ? <AllWork />
+    : selected.startsWith(projectKey('')) ? <ProjectForm key={selected} project={state.projects?.find((p) => projectKey(p.id) === selected)} /> : null;
+  if (form) {
     return (
-      <aside className="side-panel wide" aria-label="New job">
+      <aside className="side-panel wide" aria-label="Jobs and projects">
         <button className="sp-close" onClick={() => select(null)} aria-label="Close">×</button>
-        <JobForm />
-        <EarlierWork />
+        {form}
       </aside>
     );
   }
-  if (!state || !selected) return null;
   // A dismissed job or a closed session is selected by its own key: it has no player.
   const a = state.assignments.find((x) => x.playerId === selected || x.sessionId === selected);
   const player = state.roster.find((p) => p.id === (a?.playerId ?? selected));
@@ -101,6 +104,7 @@ export function SidePanel() {
       )}
       {folder && <div className="sp-cwd">{folder}</div>}
       {key && !a?.parentSessionId && <SessionPage key={key} sessionKey={key} state={state} />}
+      {job && <CopyBox job={job} />}
       {job && <JobControls job={job} />}
       {a ? (
         <details>

@@ -4,9 +4,11 @@ import { extname, win32 } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import readline from 'node:readline';
 import { redact } from '@bb/shared';
-import type { Job, JobEvent, Play } from '@bb/shared';
+import type { Job, JobCopy, JobEvent, Play } from '@bb/shared';
 import { parseStreamLine, feedLine } from './streamParse';
-import { jobPaths, listJobRecords, loadJobRecord, saveJobRecord, underAny, writeJobFiles,
+import { runCheck } from './check';
+import { copyConfig, makeCopy } from './copies';
+import { DEFAULT_CONFIG, jobPaths, listJobRecords, loadJobRecord, saveJobRecord, underAny, writeJobFiles,
   type JobRecord, type LocalConfig } from './jobFiles';
 
 export { parseStreamLine } from './streamParse';
@@ -206,7 +208,9 @@ interface Run { proc: ChildProcess; settled: boolean; stderr: string;
   /** Agent call -> agent id, and tool call -> id of the helper that made it. */
   agents: Map<string, string>; callers: Map<string, string> }
 
-interface Entry { rec: JobRecord; run?: Run; turnDone: boolean }
+interface Entry { rec: JobRecord; run?: Run; turnDone: boolean;
+  /** His copy is being made; `kill` ends a setup command that runs. */
+  prep?: { stopped: boolean; kill?: (sync?: boolean) => void } }
 
 /** Runs each job as a headless `claude -p` stream-json session and turns its output into JobEvents. */
 export class JobManager {
@@ -221,21 +225,61 @@ export class JobManager {
     this.watchdog.unref();
   }
 
-  /** `sessionId`: a Claude session that goes on as this job. */
-  start(req: { playerId: string; play: Play; task: string; cwd: string; noPlan?: boolean; sessionId?: string }): Job {
+  /** `sessionId`: a Claude session that goes on as this job. `copy` is made first, then `setup` runs in it. */
+  start(req: { playerId: string; play: Play; task: string; cwd: string; noPlan?: boolean; sessionId?: string;
+    projectId?: string; copy?: JobCopy; setup?: string }): Job {
     this.checkLimit();
     const id = randomBytes(6).toString('hex');
     const base = { id, playerId: req.playerId, play: req.play, task: req.task, cwd: req.cwd,
-      ...(req.sessionId ? { sessionId: req.sessionId } : {}) };
-    const rec: JobRecord = { ...base, secret: newSecret(), ...(req.noPlan ? { noPlan: true } : {}) };
+      ...(req.sessionId ? { sessionId: req.sessionId } : {}), ...(req.projectId ? { projectId: req.projectId } : {}),
+      ...(req.copy ? { copy: req.copy } : {}) };
+    const rec: JobRecord = { ...base, secret: newSecret(), ...(req.noPlan ? { noPlan: true } : {}),
+      ...(req.setup ? { setup: req.setup } : {}) };
     const now = Date.now();
     const job: Job = { ...base, phase: 'working', dugout: [], feed: [], startedAt: now, updatedAt: now };
-    writeJobFiles(this.o.dataDir, rec, this.o.mcpScript, this.o.config, this.o.baseUrl);
+    this.writeFiles(rec);
     const entry: Entry = { rec, turnDone: false };
     this.jobs.set(id, entry);
     this.o.emit({ type: 'created', job });
-    this.spawnRun(entry, req.task, req.sessionId);
+    this.begin(entry, req.task);
     return job;
+  }
+
+  private config(rec: JobRecord): LocalConfig { return copyConfig(this.o.config ?? DEFAULT_CONFIG, rec.copy); }
+
+  private writeFiles(rec: JobRecord): void {
+    writeJobFiles(this.o.dataDir, rec, this.o.mcpScript, this.config(rec), this.o.baseUrl);
+  }
+
+  /** Starts the session, after making the job's copy if it has none yet. */
+  private begin(e: Entry, message: string): void {
+    if (!e.rec.copy || e.rec.ready) { this.spawnRun(e, message, e.rec.sessionId); return; }
+    const prep: NonNullable<Entry['prep']> = { stopped: false };
+    e.prep = prep;
+    const over = () => { if (e.prep === prep) e.prep = undefined; return !prep.stopped; };
+    this.prepare(e.rec, prep).then(() => {
+      if (!over()) return;
+      e.rec.ready = true;
+      this.spawnRun(e, message);
+    }, (err: Error) => { if (over()) this.o.emit({ type: 'died', id: e.rec.id, error: redact(err.message) }); });
+  }
+
+  private async prepare({ id, copy, cwd, setup }: JobRecord, prep: NonNullable<Entry['prep']>): Promise<void> {
+    this.o.emit({ type: 'step', id, step: 'Making his own copy' });
+    await makeCopy(copy!);
+    if (!setup || prep.stopped) return;
+    this.o.emit({ type: 'step', id, step: 'Setting up his copy' });
+    const run = runCheck(setup, cwd);
+    prep.kill = run.kill;
+    const { passed, output } = await run.done;
+    if (!passed) throw new Error(`the setup command failed:\n${output}`);
+  }
+
+  private stopPrep(e: Entry, sync = false): void {
+    if (!e.prep) return;
+    e.prep.stopped = true;
+    e.prep.kill?.(sync);
+    e.prep = undefined;
   }
 
   /** True while the job's process can take a message. */
@@ -259,21 +303,23 @@ export class JobManager {
   /** Ends the job's process, also in the middle of a turn. The session stays and can be resumed. */
   dismiss(id: string): void {
     const e = this.entry(id);
+    this.stopPrep(e);
     if (e.run) this.settle(e, e.run, true);
     this.o.emit({ type: 'dismissed', id });
   }
 
-  /** `playerId`: who takes a job that had no player any more. */
-  resume(id: string, message = 'You were restarted. Continue the job where you left off.', playerId?: string): void {
+  /** `playerId`: who takes a job that had no player any more. A job that never got to its session starts with its task. */
+  resume(id: string, message?: string, playerId?: string): void {
     const e = this.entry(id);
-    if (!e.rec.sessionId) throw new Error('job has no session to resume');
+    if (e.prep) throw new Error('his copy is still being made');
     if (e.run && !e.run.settled && alive(e.run.proc)) throw new Error('job is still running');
     this.checkLimit();
     if (e.run) this.settle(e, e.run, true);
     e.rec.secret ??= newSecret();
-    writeJobFiles(this.o.dataDir, e.rec, this.o.mcpScript, this.o.config, this.o.baseUrl);
+    this.writeFiles(e.rec);
     this.o.emit({ type: 'resumed', id, ...(playerId ? { playerId } : {}) });
-    this.spawnRun(e, message, e.rec.sessionId);
+    this.begin(e, e.rec.sessionId ? message ?? 'You were restarted. Continue the job where you left off.'
+      : [e.rec.task, message].filter(Boolean).join('\n\n'));
   }
 
   /** The job's MCP secret (in memory, else from job.json); undefined for an unknown job. */
@@ -304,6 +350,7 @@ export class JobManager {
    */
   killAllSync(): void {
     for (const e of this.jobs.values()) {
+      this.stopPrep(e, true);
       if (!e.run || e.run.settled) continue;
       e.run.settled = true;
       killTree(e.run.proc, true);
@@ -316,7 +363,10 @@ export class JobManager {
   /** Stops the watchdog and kills every running job (server shutdown). */
   dispose(): void {
     clearInterval(this.watchdog);
-    for (const e of this.jobs.values()) if (e.run && !e.run.settled) this.settle(e, e.run, true);
+    for (const e of this.jobs.values()) {
+      this.stopPrep(e, true);
+      if (e.run && !e.run.settled) this.settle(e, e.run, true);
+    }
   }
 
   /**
@@ -362,7 +412,7 @@ export class JobManager {
   /** Counts jobs with a process mid-turn (working or waiting for the owner). */
   private checkLimit(): void {
     let n = 0;
-    for (const e of this.jobs.values()) if (e.run && !e.run.settled && !e.turnDone) n++;
+    for (const e of this.jobs.values()) if (e.prep || (e.run && !e.run.settled && !e.turnDone)) n++;
     if (n >= this.o.maxJobs) throw new LimitError(this.o.maxJobs);
   }
 
@@ -396,7 +446,7 @@ export class JobManager {
     const p = jobPaths(this.o.dataDir, id);
     const [bin, ...pre] = splitCommand(this.o.claudeBin);
     // Jobs in a read-only dir always run in default mode so edits and unknown commands reach the permission tool.
-    const mode = underAny(e.rec.cwd, this.o.config?.readOnlyDirs ?? []) ? 'default' : this.mode;
+    const mode = underAny(e.rec.cwd, this.config(e.rec).readOnlyDirs) ? 'default' : this.mode;
     const args = [...pre, '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose',
       '--permission-mode', mode, '--permission-prompt-tool', 'mcp__ballpark__permission',
       '--mcp-config', p.mcp, '--settings', p.settings, '--append-system-prompt-file', p.play,

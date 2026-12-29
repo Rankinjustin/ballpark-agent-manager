@@ -107,6 +107,23 @@ when a session is resumed. So a session that moves keeps one conversation.
 A Free task job holds its folder, and everything above and below it, until it is dismissed. Research and review jobs may
 share a folder: they get no edit tools, and the shell guard blocks the usual file-changing commands (best effort).
 
+A job in its own copy holds only the copy, so it never blocks another one.
+
+### Projects and copies
+
+Projects are in `state.json` (`POST /api/projects`, `POST /api/projects/<id>/remove`). A job or session belongs to the project it was
+started for, else to the closest project around its folder. When a Free task finishes, the project's check runs in the job's folder
+(10 minutes at most) and its result goes on the card; a reply, Dismiss or closing the app stops it.
+
+A job with a copy goes out first; then the server runs `git worktree add` from the last commit, runs the setup command, and starts
+Claude Code. The copy is of the whole repository, also when the project is a folder inside it. If making the copy or the setup fails or
+is cut off, **Resume** does it again. In the job's settings the real repository can't be edited, and every `readOnlyDirs` and
+`protectedDirs` entry in or around the repository also holds at the same place in the copy.
+
+`POST /api/jobs/<id>/copy/save` commits to the copy's branch and is refused while the player works.
+`POST /api/jobs/<id>/copy/remove` needs a dismissed job; with unsaved work it only answers how many files that is, until the page
+sends `force`. Jobs that still have a copy never drop off the list of earlier work.
+
 ## Manager mode: one job
 
 ```

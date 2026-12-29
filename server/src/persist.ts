@@ -33,7 +33,8 @@ function afterRestart(j: Job): Job {
   const dugout = j.dugout.map((d) => (d.answer === undefined && (d.kind === 'permission' || d.helper) ? { ...d, answer: STOPPED } : d));
   const asks = dugout.some((d) => d.answer === undefined);
   const cutOff = phase === 'working' || (phase === 'waiting' && !asks);
-  return { ...j, dugout, ...(cutOff ? { phase: 'broken', error: 'server restarted' } : { phase }) };
+  const check = j.check?.state === 'running' ? { check: { state: 'stopped' as const } } : {};
+  return { ...j, dugout, ...check, ...(cutOff ? { phase: 'broken', error: 'server restarted' } : { phase }) };
 }
 
 export function loadState(file: string, roster: RosterEntry[]): BallparkState {
@@ -57,7 +58,7 @@ export function loadState(file: string, roster: RosterEntry[]): BallparkState {
       .filter(([, t]) => t && Array.isArray(t.queue) && Number.isFinite(t.wakes) && Number.isFinite(t.updatedAt))
       .map(([sid, t]) => [sid, { ...t, asks: [], waiting: false }]));
     return {
-      roster, unassigned: p.unassigned, jobs, ...(p.terminals ? { terminals } : {}),
+      roster, unassigned: p.unassigned, jobs, ...(p.terminals ? { terminals } : {}), ...(Array.isArray(p.projects) ? { projects: p.projects } : {}),
       ...(validMemo(p.goalMemo) ? { goalMemo: p.goalMemo } : {}),
       assignments: assignments.filter((a) => !a.parentSessionId?.startsWith('job:')).map((a) => (dead.has(a.sessionId) ? { ...a, status: 'error' as const } : a)),
     };

@@ -17,7 +17,7 @@ the owner asks.
       *Done when:* a job and a terminal session can be run from the page alone. (C1, C11, C15)
 - [x] **6. Player page.** Conversation, files changed, helpers, message box, messages left, hand-over.
       *Done when:* a session goes terminal to app and back from the page. (C10)
-- [ ] **7. Projects and copies.** Add a project, check and setup commands, own copy, Save to branch, list by project.
+- [x] **7. Projects and copies.** Add a project, check and setup commands, own copy, Save to branch, list by project.
       *Done when:* two editing jobs run side by side in one project and the real folder is unchanged. (C12)
 - [ ] **8. Start at login** on Windows, off by default.
       *Done when:* the app is running after signing in, with no window, and turning it off removes it. (C17)

@@ -1,7 +1,8 @@
 // The left side: what players report or ask, in the order they stand in line. This is the only place to answer them.
 import { useState } from 'react';
 import { cards, type BallparkState, type Card } from '@bb/shared';
-import { apiFetch, NEW_JOB, useBallpark } from '../store';
+import { ALL_WORK, apiFetch, NEW_JOB, useBallpark } from '../store';
+import { CopyBox } from './CopyBox';
 import { cardHead, deliveryNote } from './jobView';
 import { useAction } from './useAction';
 
@@ -22,6 +23,7 @@ function CardView({ card, state }: { card: Card; state: BallparkState }) {
   const { busy, error, setError, run } = useAction();
   const { kind, jobId, playerId, questions } = card;
   const head = cardHead(state, card);
+  const job = state.jobs.find((j) => j.id === jobId);
   const base = jobId ? `/api/jobs/${jobId}` : `/api/terminals/${card.sessionId}`;
   const request = `${base}/${jobId ? `dugout/${card.id}/answer` : `asks/${card.id}`}`;
   const yesNo = (yes: boolean) => run(request, { answer: !yes ? 'deny' : jobId && kind === 'plan' ? 'approved' : 'allow' });
@@ -66,6 +68,7 @@ function CardView({ card, state }: { card: Card; state: BallparkState }) {
       {card.cut && kind === 'result' && !full && <button className="card-link" onClick={() => void showAll()}>Show all</button>}
       {card.cut && kind !== 'result' && card.sessionId && <div className="card-note">Answer this one in the terminal, or deny it here.</div>}
       {note && <div className="card-note">{note}</div>}
+      {kind === 'result' && job && <CopyBox job={job} />}
       <div className="jp-row">
         {questions && (
           <button className="jp-btn primary" disabled={busy || !questions.every((q) => picked[q.question]?.length)}
@@ -100,7 +103,10 @@ export function Cards() {
   const list = cards(state);
   return (
     <section className="cards" aria-label="Reports to the manager">
-      <button className="jp-btn primary" onClick={() => select(NEW_JOB)}>New job</button>
+      <div className="jp-row">
+        <button className="jp-btn primary" onClick={() => select(NEW_JOB)}>New job</button>
+        <button className="jp-btn solid" onClick={() => select(ALL_WORK)}>All work</button>
+      </div>
       {list.length > 0 && <div className="jp-title" role="status">{list.length} waiting on you</div>}
       {list.map((c) => <CardView key={c.id} card={c} state={state} />)}
     </section>

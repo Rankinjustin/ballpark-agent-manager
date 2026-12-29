@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, posix, resolve, win32 } from 'node:path';
-import type { Play } from '@bb/shared';
+import type { JobCopy, Play } from '@bb/shared';
 import { playPrompt } from './plays';
 
 /**
@@ -152,6 +152,9 @@ export function jobSettings(cwd: string, dataDir?: string, config: LocalConfig =
 export interface JobRecord { id: string; playerId: string; play: Play; task: string; cwd: string; sessionId?: string;
   /** A Free task that may change files without showing its plan first. */
   noPlan?: boolean;
+  projectId?: string; copy?: JobCopy;
+  /** Command that has to run in the copy before the job starts, and whether the copy is ready. */
+  setup?: string; ready?: boolean;
   /** The job's own MCP secret (env BALLPARK_JOB_SECRET); kept on disk so a resume reuses it. Never in state. */
   secret?: string;
   /** Pid of the job's claude process while it runs unsettled; used to clean up orphans after a restart. */

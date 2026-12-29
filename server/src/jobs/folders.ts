@@ -14,7 +14,7 @@ export function localFolder(raw: string): string {
   return dir;
 }
 
-const real = (p: string) => { try { return realpathSync.native(p); } catch { return p; } };
+export const real = (p: string) => { try { return realpathSync.native(p); } catch { return p; } };
 
 /** True when the folders are the same or one holds the other, also through links. */
 export function overlap(a: string, b: string): boolean {

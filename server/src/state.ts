@@ -377,13 +377,16 @@ function applyJob(s: BallparkState, ev: JobEvent, now: number): BallparkState {
     case 'answered':
       return setJob(s, ev.id, { dugout: cur.dugout.map((d) => (d.id === ev.itemId ? { ...d, answer: ev.answer } : d)) }, now);
     case 'finished': return setJob(s, ev.id, { result: ev.result, phase: 'finished' }, now);
-    case 'working': return setJob(s, ev.id, { phase: 'working' }, now);
+    case 'working': return setJob(s, ev.id, { phase: 'working', check: undefined, saved: undefined }, now);
+    case 'check': return setJob(s, ev.id, { check: ev.check }, now);
+    case 'saved': return setJob(s, ev.id, { saved: ev.commit }, now);
+    case 'gone': return { ...s, jobs: s.jobs.filter((j) => j.id !== ev.id) };
     case 'died':
       // The result of a finished job stands without its idle process; a reply starts the session again.
       return cur.phase === 'finished' || cur.phase === 'resting' ? s : setJob(s, ev.id, { error: ev.error, phase: 'broken' }, now);
-    case 'dismissed': return setJob(s, ev.id, { phase: 'resting' }, now);
+    case 'dismissed': return setJob(s, ev.id, { phase: 'resting', check: undefined }, now);
     case 'resumed': {
-      const { error: _e, ...rest } = cur;
+      const { error: _e, check: _c, saved: _s, ...rest } = cur;
       const j: Job = { ...rest, playerId: ev.playerId ?? cur.playerId, phase: 'working' };
       s = { ...s, jobs: s.jobs.map((x) => (x.id === ev.id ? j : x)) };
       return setJob(s.assignments.some((a) => a.sessionId === 'job:' + ev.id) ? s : seatJob(s, j, now), ev.id, {}, now);
