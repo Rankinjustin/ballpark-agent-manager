@@ -8,6 +8,7 @@ clicked in a browser on the built page; the rest went through the app's routes.
 |---|---|---|
 | C1 | Passed (2026-12-29) | In the page: clicked the manager, started a Free task, approved its plan, got the result card, dismissed it. |
 | C2 | Passed (2026-12-29) | In the page: the same player answered a question about the job he had just done. |
+| C3 | Passed (2026-12-29) | A Research job started two subagents: both were on the field at once, both were gone when done, and there was one result card. |
 | C4 | Passed (2026-12-29) | The card named the subagent's player and its lead. Allow reached it, it finished, and the lead reported once. |
 | C5 | Passed (2026-12-29) | A message woke an idle session in 0.4 s and Claude treated it as a normal request. After 62 idle minutes it was answered in 1.7 s, with what was said before still known. |
 | C6 | Passed | Sent during a 6 s command, it arrived after that turn. |
@@ -18,7 +19,9 @@ clicked in a browser on the built page; the rest went through the app's routes.
 | C11 | Passed | No card after 25 s, a card at 30 s. Typing in the terminal took it off the page. |
 | C12 | Passed (2026-12-29) | In the page: a project with a check and a setup command, whose real folder had uncommitted work. Two Free tasks ran side by side, each in its own copy, and both checks passed. Commit, branch, status and files of the real folder were the same after every step. |
 | C15 | Open: the owner looks | The line and the cards come from one list (test). In screenshots with 1, 6 and 21 players they agreed. |
-| C13 | Terminals passed | App killed and started again: the idle terminal was reachable again, and nothing was lost or repeated. A job killed while its copy was being set up came back with Resume, and finished. |
+| C13 | Passed (2026-12-29) | App killed and started again: the idle terminal was reachable again, and nothing was lost or repeated. A job killed while its copy was being set up came back with Resume, and finished. A finished job's result, a job's open question and a message waiting for a busy terminal were all still there; the answer finished the job and the message arrived after the turn. |
+| C14 | Passed (2026-12-29) | A search of the page, server, tools and hooks found only the lines that let old settings and old saved jobs still load. |
+| C16 | Passed (2026-12-29), except `npm run setup` as one command | From a fresh clone of the local branch: install, typecheck, all tests and the build passed, `npm start` came up, and in the page a project was added and a Free task planned, approved, finished and checked. `npm run setup` changes the real Claude Code settings, so the hook installer was run on a scratch settings file that had other hooks in it: installed, installed again without changes, and after uninstalling the settings were the same as before. |
 | C17 | Open: a real sign-in | The setting was clicked on and off in the page, against a scratch registry key. The exact command it registers was then run by hand, with only the program paths Windows has at sign-in: the app answered within 2 s, ran a job with a shell command, and no window appeared. Starting it twice changed nothing. Stop the ballpark ended every process. Signing in to Windows with it on has not been tried. |
 
 Also seen:
@@ -47,4 +50,7 @@ Found and fixed in this run:
 After the switch to the normal folder (2026-12-29), with the owner's real settings: the app started hidden, two jobs saved by the old
 version opened as earlier work, and a new terminal showed up and answered a message from the ballpark in 1.8 s.
 
-Not tried: whether a copy of a trusted project counts as trusted, a subagent asking a question (not a permission), the VS Code panel and desktop app, macOS and Linux.
+Security updates (2026-12-29): `npm audit` named seven packages. The four with a small update were updated (ws, hono, cross-spawn, vite),
+and all tests passed again. What is left is vitest and its parts, used only for the tests; that needs its next major version.
+
+Not tried: the clone address in the README, because this version hasn't been pushed; whether a copy of a trusted project counts as trusted, a subagent asking a question (not a permission), the VS Code panel and desktop app, macOS and Linux.

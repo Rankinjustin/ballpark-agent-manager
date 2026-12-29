@@ -21,7 +21,7 @@ the owner asks.
       *Done when:* two editing jobs run side by side in one project and the real folder is unchanged. (C12)
 - [ ] **8. Start at login** on Windows, off by default. Built and tried by hand; the box waits for a real sign-in after task 10.
       *Done when:* the app is running after signing in, with no window, and turning it off removes it. (C17)
-- [ ] **9. Full check and docs.** README, `CLAUDE.md`, `docs/`, a fresh clone, and every check recorded in `acceptance.md`.
+- [x] **9. Full check and docs.** README, `CLAUDE.md`, `docs/`, a fresh clone, and every check recorded in `acceptance.md`.
       *Done when:* C1 to C17 are recorded, with anything unverified said plainly.
 - [ ] **10. Switch over, with the owner's OK.** Switched on 2026-12-29, before task 9, at the owner's request; the owner's own look is open.
       Bring it to the normal folder, reinstall the hook, restart the app and the terminals.
