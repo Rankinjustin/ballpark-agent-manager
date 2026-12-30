@@ -1,14 +1,20 @@
-import type { RosterEntry } from './types';
+import type { RosterEntry, Sport } from './types';
 import brewers from '../data/roster.brewers2026.json' with { type: 'json' };
 import fictional from '../data/roster.fictional.json' with { type: 'json' };
+import packers from '../data/roster.packers2026.json' with { type: 'json' };
+import fictionalFootball from '../data/roster.fictional-football.json' with { type: 'json' };
 
-export function loadRoster(kind: 'brewers2026' | 'fictional'): RosterEntry[] {
-  return (kind === 'brewers2026' ? brewers : fictional).players as RosterEntry[];
-}
+const FILES = { brewers2026: brewers, fictional, packers2026: packers, 'fictional-football': fictionalFootball };
+export type RosterKind = keyof typeof FILES;
+export const ROSTERS = Object.keys(FILES) as RosterKind[];
+
+export const loadRoster = (kind: RosterKind) => FILES[kind].players as RosterEntry[];
+/** Every roster belongs to a sport, so the choice of a roster is also the choice of the sport. */
+export const sportOf = (kind: RosterKind) => FILES[kind].sport as Sport;
 
 /** The roster plus a made-up call-up for every jersey number that is still free, for when all regulars are taken. */
-export function withCallUps(roster: RosterEntry[]): RosterEntry[] {
-  const base = fictional.players as RosterEntry[], n = base.length;
+export function withCallUps(roster: RosterEntry[], sport: Sport = 'baseball'): RosterEntry[] {
+  const base = loadRoster(sport === 'football' ? 'fictional-football' : 'fictional'), n = base.length;
   const used = new Set(roster.map((p) => p.number));
   const numbers = Array.from({ length: 100 }, (_, i) => i).filter((i) => !used.has(i));
   return [...roster, ...numbers.map((number, i) => {

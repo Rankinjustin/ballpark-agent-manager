@@ -24,7 +24,7 @@ if (import.meta.env.DEV) Object.assign(window, { __ballpark: useBallpark });
 
 export const useConnection = create<{ connected: boolean }>()(() => ({ connected: false }));
 
-declare global { interface Window { __BALLPARK_TOKEN__?: string } }
+declare global { interface Window { __BALLPARK_TOKEN__?: string; __BALLPARK_SPORT__?: string } }
 
 /** fetch() for /api/* routes: adds the per-start token header the Vite plugin injected into the page. */
 export function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {

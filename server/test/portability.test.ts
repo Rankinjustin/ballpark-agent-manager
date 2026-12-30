@@ -4,7 +4,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { createServer as createHttpServer, request } from 'node:http';
-import { loadRoster, type HookEvent, type RosterEntry } from '@bb/shared';
+import { loadRoster, sportOf, type BallparkState, type HookEvent, type RosterEntry, type RosterKind } from '@bb/shared';
 import { loadLocalConfig, runSettings } from '../src/config';
 import { APP_ROOT, DEFAULT_CONFIG, jobSettings, ruleRoots, underAny, type LocalConfig } from '../src/jobs/jobFiles';
 import { applyHookEvent, initialState } from '../src/state';
@@ -122,8 +122,7 @@ describe('npm start: the server serves the built client', () => {
   let srv: Awaited<ReturnType<typeof createServer>> | undefined;
   afterEach(async () => { await srv?.close(); srv = undefined; });
 
-  const start = async () => {
-    const root = tmp('bb-static-');
+  const start = async (kind: RosterKind = 'brewers2026', root = tmp('bb-static-')) => {
     const clientDir = join(root, 'dist');
     const dataDir = join(root, 'data');
     mkdirSync(join(clientDir, 'assets'), { recursive: true });
@@ -131,9 +130,9 @@ describe('npm start: the server serves the built client', () => {
       '<!doctype html><html><head><script>window.__BALLPARK_TOKEN__="stale"</script><title>x</title></head>'
       + '<body></body></html>');
     writeFileSync(join(clientDir, 'assets', 'app.js'), 'console.log(1)');
-    srv = await createServer({ stateFile: join(dataDir, 'state.json'), dataDir, roster: loadRoster('brewers2026'),
+    srv = await createServer({ stateFile: join(dataDir, 'state.json'), dataDir, roster: loadRoster(kind), sport: sportOf(kind),
       port: 0, clientDir });
-    return { base: `http://127.0.0.1:${srv.port}`, port: srv.port };
+    return { root, base: `http://127.0.0.1:${srv.port}`, port: srv.port };
   };
   /** Raw GET so the path goes out exactly as written (fetch normalizes `..`). */
   const raw = (port: number, path: string, headers: Record<string, string> = {}) =>
@@ -166,6 +165,23 @@ describe('npm start: the server serves the built client', () => {
     const js = await fetch(base + '/assets/app.js');
     expect(js.status).toBe(200);
     expect(js.headers.get('content-type')).toMatch(/javascript/);
+  });
+
+  it('another roster after a restart: the page gets its sport, and the open session gets one of its players', async () => {
+    const seen = async (at: { base: string; port: number }) => {
+      const state = await (await fetch(at.base + '/state', { headers: { 'x-ballpark-token': srv!.token } })).json() as BallparkState;
+      return { sport: /__BALLPARK_SPORT__="(\w+)"/.exec((await raw(at.port, '/', NAV)).body)?.[1],
+        who: state.assignments.map((a) => [a.sessionId, state.roster.some((p) => p.id === a.playerId), a.playerId.startsWith('gb-')]) };
+    };
+    const baseball = await start();
+    await fetch(baseball.base + '/hook', { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ hook_event_name: 'SessionStart', session_id: 's1', cwd: baseball.root }) });
+    expect(await seen(baseball)).toEqual({ sport: 'baseball', who: [['s1', true, false]] });
+    await srv!.close();
+    const football = await start('packers2026', baseball.root);
+    expect(await seen(football)).toEqual({ sport: 'football', who: [['s1', true, true]] });
+    await srv!.close();
+    expect(await seen(await start('brewers2026', baseball.root))).toEqual({ sport: 'baseball', who: [['s1', true, false]] });
   });
 
   it('GET / without browser navigation headers gets the page without any token', async () => {

@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadRoster, withCallUps } from '@bb/shared';
+import { loadRoster, sportOf, withCallUps } from '@bb/shared';
 import { createServer } from './app';
 import { loadLocalConfig, runSettings } from './config';
 
@@ -30,7 +30,7 @@ const openPage = (p: number) => {
 };
 
 mkdirSync(dirname(stateFile), { recursive: true });
-const srv = await createServer({ stateFile, roster: withCallUps(loadRoster(kind)), port, dataDir, config,
+const srv = await createServer({ stateFile, roster: withCallUps(loadRoster(kind), sportOf(kind)), sport: sportOf(kind), port, dataDir, config,
   copiesDir: process.env.BALLPARK_COPIES ? resolve(process.env.BALLPARK_COPIES) : undefined, maxJobs,
   quit: () => stop(), ...(serveClient ? { clientDir } : {}) }).catch((e: NodeJS.ErrnoException) => {
   if (e?.code !== 'EADDRINUSE') throw e;

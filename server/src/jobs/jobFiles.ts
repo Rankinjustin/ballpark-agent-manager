@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, posix, resolve, win32 } from 'node:path';
-import type { Job, JobCopy, Play } from '@bb/shared';
+import type { Job, JobCopy, Play, RosterKind } from '@bb/shared';
 import { playPrompt } from './plays';
 
 /**
@@ -16,8 +16,8 @@ export interface LocalConfig {
   extraDeny: string[];
   /** Working folder the job form starts with (default: the user's home folder). */
   defaultCwd?: string;
-  /** Player names: real 2026 Brewers or fictional ones (env BALLPARK_ROSTER wins). */
-  roster?: 'brewers2026' | 'fictional';
+  /** Who plays, and with that which sport the page shows: real names or invented ones (env BALLPARK_ROSTER wins). */
+  roster?: RosterKind;
   /** Server port, default 4410 (env BALLPARK_PORT wins). The hook script also reads BALLPARK_URL. */
   port?: number;
   /** Most manager jobs working at once, default 6 (env BALLPARK_MAX_JOBS wins). */

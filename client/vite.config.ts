@@ -4,7 +4,7 @@ import react from '@vitejs/plugin-react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
-/** Injects the server's per-start token (data/token) into index.html; re-read on every dev page request. */
+/** Injects the server's per-start token (data/token) and the sport into index.html; re-read on every dev page request. */
 function ballparkToken(): Plugin {
   return {
     name: 'ballpark-token',
@@ -13,9 +13,17 @@ function ballparkToken(): Plugin {
     transformIndexHtml() {
       let token = '';
       try { token = readFileSync(resolve(__dirname, '../data/token'), 'utf8').trim(); } catch { /* server not started */ }
-      return [{ tag: 'script', children: `window.__BALLPARK_TOKEN__=${JSON.stringify(token)}`, injectTo: 'head-prepend' }];
+      const children = `window.__BALLPARK_TOKEN__=${JSON.stringify(token)};window.__BALLPARK_SPORT__=${JSON.stringify(sport())}`;
+      return [{ tag: 'script', children, injectTo: 'head-prepend' }];
     },
   };
+}
+
+/** The sport of the roster the server uses: env BALLPARK_ROSTER, else `roster` in ballpark.local.json. */
+function sport(): string {
+  const json = (f: string) => { try { return JSON.parse(readFileSync(resolve(__dirname, '..', f), 'utf8')); } catch { return {}; } };
+  const roster = process.env.BALLPARK_ROSTER ?? json('ballpark.local.json').roster;
+  return json(`shared/data/roster.${roster}.json`).sport ?? 'baseball';
 }
 
 /** The API server's port: env BALLPARK_PORT, else `port` in ballpark.local.json, else 4410 (same as the server). */

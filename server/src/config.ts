@@ -1,12 +1,12 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { isAbsolute, win32 } from 'node:path';
+import { ROSTERS, type RosterKind } from '@bb/shared';
 import { DEFAULT_CONFIG, type LocalConfig } from './jobs/jobFiles';
 
 const LIST_KEYS = ['readOnlyDirs', 'protectedDirs', 'extraDeny'] as const;
 // `managerModel` did something in older versions; a file that still has it keeps working.
 const KEYS: readonly string[] = [...LIST_KEYS, 'defaultCwd', 'roster', 'port', 'maxJobs', 'managerModel'];
-const ROSTERS = ['brewers2026', 'fictional'] as const;
 
 const absolute = (p: string) => isAbsolute(p) || win32.isAbsolute(p);
 
@@ -41,8 +41,8 @@ export function loadLocalConfig(file: string): LocalConfig {
     cfg.defaultCwd = o.defaultCwd as string;
   }
   if (o.roster !== undefined) {
-    if (!ROSTERS.includes(o.roster as never)) fail(`"roster" must be "${ROSTERS.join('" or "')}"`);
-    cfg.roster = o.roster as LocalConfig['roster'];
+    if (!ROSTERS.includes(o.roster as RosterKind)) fail(`"roster" must be "${ROSTERS.join('" or "')}"`);
+    cfg.roster = o.roster as RosterKind;
   }
   if (o.port !== undefined) {
     const n = o.port as number;
@@ -59,11 +59,11 @@ export function loadLocalConfig(file: string): LocalConfig {
 
 /** Port, roster and job limit: env `BALLPARK_PORT` / `BALLPARK_ROSTER` / `BALLPARK_MAX_JOBS` win over the file. */
 export function runSettings(cfg: LocalConfig, env: NodeJS.ProcessEnv = process.env):
-  { port: number; roster: 'brewers2026' | 'fictional'; maxJobs: number } {
-  const r = env.BALLPARK_ROSTER;
+  { port: number; roster: RosterKind; maxJobs: number } {
+  const r = env.BALLPARK_ROSTER as RosterKind;
   return {
     port: env.BALLPARK_PORT ? Number(env.BALLPARK_PORT) : cfg.port ?? 4410,
-    roster: r === 'fictional' || r === 'brewers2026' ? r : cfg.roster ?? 'brewers2026',
+    roster: ROSTERS.includes(r) ? r : cfg.roster ?? 'brewers2026',
     maxJobs: Number(env.BALLPARK_MAX_JOBS) || cfg.maxJobs || 6,
   };
 }

@@ -1,0 +1,31 @@
+{
+  "_source": "Invented names; same position groups as the regulars of roster.packers2026.json.",
+  "sport": "football",
+  "players": [
+    {"id": "ff01", "name": "Buck Halvorsen", "number": 12, "position": "QB", "throws": "R"},
+    {"id": "ff02", "name": "Teddy Marchetti", "number": 4, "position": "QB", "throws": "R"},
+    {"id": "ff03", "name": "Roscoe Tillman", "number": 34, "position": "RB", "throws": "R"},
+    {"id": "ff04", "name": "Deke Lindqvist", "number": 80, "position": "WR", "throws": "R"},
+    {"id": "ff05", "name": "Marvin Oduya", "number": 11, "position": "WR", "throws": "R"},
+    {"id": "ff06", "name": "Chip Ballantine", "number": 17, "position": "WR", "throws": "R"},
+    {"id": "ff07", "name": "Gus Petrakis", "number": 88, "position": "TE", "throws": "R"},
+    {"id": "ff08", "name": "Olaf Brandvold", "number": 64, "position": "OL", "throws": "R"},
+    {"id": "ff09", "name": "Hank Dombrowski", "number": 66, "position": "OL", "throws": "R"},
+    {"id": "ff10", "name": "Moses Tuiasa", "number": 74, "position": "OL", "throws": "R"},
+    {"id": "ff11", "name": "Earl Vandersloot", "number": 76, "position": "OL", "throws": "R"},
+    {"id": "ff12", "name": "Rufus Krantz", "number": 68, "position": "OL", "throws": "R"},
+    {"id": "ff13", "name": "Tiny Abernathy", "number": 97, "position": "DL", "throws": "R"},
+    {"id": "ff14", "name": "Bruno Szymanski", "number": 92, "position": "DL", "throws": "R"},
+    {"id": "ff15", "name": "Cash Redfern", "number": 50, "position": "LB", "throws": "R"},
+    {"id": "ff16", "name": "Leroy Haugland", "number": 53, "position": "LB", "throws": "R"},
+    {"id": "ff17", "name": "Duncan Prewitt", "number": 56, "position": "LB", "throws": "R"},
+    {"id": "ff18", "name": "Knox Ferraro", "number": 94, "position": "LB", "throws": "R"},
+    {"id": "ff19", "name": "Silas Beaumont", "number": 20, "position": "DB", "throws": "R"},
+    {"id": "ff20", "name": "Jett Calloway", "number": 22, "position": "DB", "throws": "R"},
+    {"id": "ff21", "name": "Otis Winterbourne", "number": 35, "position": "DB", "throws": "R"},
+    {"id": "ff22", "name": "Rex Okonjo", "number": 41, "position": "DB", "throws": "R"},
+    {"id": "ff23", "name": "Stefan Lundgren", "number": 3, "position": "K", "throws": "R"},
+    {"id": "ff24", "name": "Percy Mulgrew", "number": 5, "position": "P", "throws": "R"},
+    {"id": "ff25", "name": "Clem Voorhees", "number": 46, "position": "LS", "throws": "R"}
+  ]
+}

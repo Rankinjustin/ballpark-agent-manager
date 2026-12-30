@@ -1,5 +1,6 @@
 {
   "_source": "https://statsapi.mlb.com/api/v1/teams/158/roster?rosterType=40Man (MLB, Milwaukee Brewers 40-man roster, fetched 2026-12-29): names, numbers, positions, bats and throws. speed = 12 or more stolen bases in 2026, majors, Triple-A and Double-A together. The 25 regulars were on the active roster in the last two weeks of the season, plus Michael Soroka, signed 2026-12-01; the others are call-ups. No jersey number yet, so a placeholder: Tate Kuehner 90, Cameron Wagoner 91, Matthew Wood 92, Dylan O'Rae 93, Luke Adams 94, Jett Williams 95.",
+  "sport": "baseball",
   "players": [
     {"id": "ashby", "name": "Aaron Ashby", "number": 26, "position": "P", "bats": "R", "throws": "L", "speed": false},
     {"id": "drohan", "name": "Shane Drohan", "number": 55, "position": "P", "bats": "L", "throws": "L", "speed": false},

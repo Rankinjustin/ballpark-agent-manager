@@ -1,6 +1,11 @@
-export type Position = 'P' | 'C' | '1B' | '2B' | '3B' | 'SS' | 'LF' | 'CF' | 'RF' | 'DH';
+export type Sport = 'baseball' | 'football';
+/** 'P' is a pitcher in baseball and a punter in football. */
+export type Position = 'P' | 'C' | '1B' | '2B' | '3B' | 'SS' | 'LF' | 'CF' | 'RF' | 'DH'
+  | 'QB' | 'RB' | 'WR' | 'TE' | 'OL' | 'DL' | 'LB' | 'DB' | 'K' | 'LS';
 export interface RosterEntry { id: string; name: string; number: number; position: Position;
-  bats: 'L' | 'R' | 'S'; throws: 'L' | 'R'; speed: boolean;
+  throws: 'L' | 'R';
+  /** Baseball only. */
+  bats?: 'L' | 'R' | 'S'; speed?: boolean;
   /** Comes in when every regular is taken, and is in the park only while he works. */
   callUp?: boolean }
 export type PlayerStatus = 'idle' | 'working' | 'waiting' | 'testing' | 'done' | 'error';

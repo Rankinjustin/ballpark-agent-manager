@@ -1,6 +1,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import { extname, resolve, sep } from 'node:path';
 import type { ServerResponse } from 'node:http';
+import type { Sport } from '@bb/shared';
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
@@ -29,16 +30,17 @@ export function staticPath(clientDir: string, dataDir: string, urlPath: string):
 }
 
 /**
- * Sends a built client file. index.html gets the per-start token as `window.__BALLPARK_TOKEN__` (what the Vite
- * plugin does in dev) and is never cached, since the token changes on every server start. With `token` undefined
- * (not a browser page load) the page is sent without any token.
+ * Sends a built client file. index.html gets the per-start token as `window.__BALLPARK_TOKEN__` and the sport as
+ * `window.__BALLPARK_SPORT__` (what the Vite plugin does in dev) and is never cached, since both can change on every server start.
+ * With `page` undefined (not a browser page load) the page is sent without them.
  */
-export function sendStatic(res: ServerResponse, file: string, token: string | undefined, head: boolean): void {
+export function sendStatic(res: ServerResponse, file: string, page: { token: string; sport: Sport } | undefined, head: boolean): void {
   const ext = extname(file).toLowerCase();
   let body = readFileSync(file);
   res.setHeader('x-content-type-options', 'nosniff');
   if (ext === '.html') {
-    const tag = token === undefined ? '' : `<script>window.__BALLPARK_TOKEN__=${JSON.stringify(token)}</script>`;
+    const tag = !page ? '' : `<script>window.__BALLPARK_TOKEN__=${JSON.stringify(page.token)}</script>`
+      + `<script>window.__BALLPARK_SPORT__=${JSON.stringify(page.sport)}</script>`;
     // Drop a token baked in by an old build, so only the live one is on the page.
     const html = body.toString('utf8').replace(/<script>window\.__BALLPARK_TOKEN__=[^<]*<\/script>/g, '');
     const at = /<head[^>]*>/i.exec(html);

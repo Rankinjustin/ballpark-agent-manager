@@ -5,7 +5,7 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { describeRequest, projectOf, redact, sameRepo } from '@bb/shared';
-import type { BallparkState, DugoutItem, GitHubLink, HookEvent, Issue, Job, JobCopy, JobEvent, Play, Project, RosterEntry } from '@bb/shared';
+import type { BallparkState, DugoutItem, GitHubLink, HookEvent, Issue, Job, JobCopy, JobEvent, Play, Project, RosterEntry, Sport } from '@bb/shared';
 import { Conversations } from './conversations';
 import { applyHookEvent, applyJobEvent, freePlayers, freeSessions, initialState, isPlayerFree, refreshGoals, sweepStale } from './state';
 import { createGitInfo, type GitInfo } from './gitInfo';
@@ -115,7 +115,7 @@ function str(body: Record<string, unknown>, key: string): string {
   return v;
 }
 
-export interface ServerOpts { stateFile: string; roster: RosterEntry[]; port: number; dataDir?: string;
+export interface ServerOpts { stateFile: string; roster: RosterEntry[]; /** What the page shows, default baseball. */ sport?: Sport; port: number; dataDir?: string;
   /** Job options (tests); default to env `BALLPARK_CLAUDE` / `BALLPARK_MAX_JOBS` and the built mcp/dist. */
   claudeBin?: string; maxJobs?: number; mcpScript?: string; permissionMode?: string;
   /** Where GitHub is (tests: a stand-in). */
@@ -670,7 +670,7 @@ export async function createServer(
       if (opts.clientDir && (req.method === 'GET' || req.method === 'HEAD')) {
         const file = staticPath(opts.clientDir, dataDir, path);
         if (file === 'bad') return send(res, 400, '{"error":"bad path"}');
-        if (file) return sendStatic(res, file, pageNavigation(req) ? token : undefined, req.method === 'HEAD');
+        if (file) return sendStatic(res, file, pageNavigation(req) ? { token, sport: opts.sport ?? 'baseball' } : undefined, req.method === 'HEAD');
       }
       send(res, 404, '{"error":"not found"}');
     } catch {
