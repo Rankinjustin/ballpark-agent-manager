@@ -100,6 +100,11 @@ view, and practically none when everyone stands still (`client/src/scene/keepDra
 `keepDrawing()` from its `useFrame`. Shadows of buildings are drawn once, at the start (`SkyLight.tsx`), so something that moves can't cast
 one; figures have a soft spot under their feet instead.
 
+Every figure is a set of joints (`Rig.tsx`) that the drills turn, with one smooth body over them (`playerBody.ts`). There are three
+bodies and five skin tones, picked by the player's id. The body comes from `client/public/look/player.bin`, which the scripts in
+`client/tools/player/` make. A drill that moves a joint or a ball needs no change to it. A bat is aimed at `HIT` in `drillMotion.ts`, so a
+batting drill whose ball is somewhere else needs its own entry there.
+
 ### Moving a session
 
 `data/conversations/<session id>.jsonl` belongs to the Claude session, not to the terminal or the job, and Claude Code keeps the id

@@ -10,7 +10,7 @@ export function Manager() {
   const select = useBallpark((s) => s.select);
   return (
     <group onClick={(e) => { e.stopPropagation(); select(NEW_JOB); }} onPointerOver={cursor('pointer')} onPointerOut={cursor('auto')}>
-      <StaffFigure name="Skipper" number="" position={[MANAGER[0], 0, MANAGER[1]]} yaw={MANAGER_YAW} skin={0} />
+      <StaffFigure name="Skipper" number="" position={[MANAGER[0], 0, MANAGER[1]]} yaw={MANAGER_YAW} skin={0} look={2} />
       {/* The figure's parts are thin: an invisible box makes him easy to click. */}
       <mesh position={[MANAGER[0], 1, MANAGER[1]]}>
         <boxGeometry args={[1, 2.1, 1]} />

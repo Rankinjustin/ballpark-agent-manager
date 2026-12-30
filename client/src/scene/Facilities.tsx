@@ -151,7 +151,7 @@ function Turtle({ m }: { m: ReturnType<typeof useMats> }) {
           <mesh material={m.net} position={[0, 0.95, 0]}><planeGeometry args={[1.0, 1.85]} /></mesh>
           <mesh material={m.net} position={[0.63, 0.25, 0]}><planeGeometry args={[0.26, 0.5]} /></mesh>
         </group>
-        <StaffFigure name="Coach" number="" position={[0.55, 0, 0]} yaw={Math.PI} skin={3} drill="partnerCatch" />
+        <StaffFigure name="Coach" number="" position={[0.55, 0, 0]} yaw={Math.PI} skin={3} look={2} drill="partnerCatch" />
         <mesh material={m.navy} position={[1.5, 0.2, 0.4]}><cylinderGeometry args={[0.18, 0.15, 0.4, 14]} /></mesh>
       </group>
     </group>
@@ -179,7 +179,7 @@ function Bullpen({ m }: { m: ReturnType<typeof useMats> }) {
       <mesh material={m.pad} position={[0, 0.5, z.d / 2 + 0.1]} castShadow><boxGeometry args={[z.w, 1.0, 0.2]} /></mesh>
       <mesh material={m.gold} position={[0, 1.01, z.d / 2 + 0.1]}><boxGeometry args={[z.w, 0.03, 0.22]} /></mesh>
       <StaffFigure name="Bullpen" number="" position={[plate[0] + 0.9, 0, plate[1]]} yaw={-Math.PI / 2} crouch={0.9}
-        skin={2} />
+        skin={2} look={1} />
       {/* Ball bucket by the mound. */}
       <mesh material={m.navy} position={[BULLPEN_MOUND_LOCAL[0] - 1.3, 0.2, BULLPEN_MOUND_LOCAL[1] - 1.4]}>
         <cylinderGeometry args={[0.18, 0.15, 0.4, 14]} />

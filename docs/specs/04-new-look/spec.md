@@ -59,3 +59,4 @@ A picture of one finished player comes first; the owner decides on it before the
 ## Decided with the owner
 
 1. The park is built and put live first. The players follow, after a picture of one finished player. (2026-12-30)
+2. All players, coaches and the manager get the new body, and it goes live when it is checked. (2026-12-30)

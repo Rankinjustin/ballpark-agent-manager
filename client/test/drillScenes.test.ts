@@ -7,7 +7,6 @@ import {
   CAGE, CATCH, drillPeriod, drillPose, FLY, GROUND, handPoint, newPose, PEN, penCatcherPose, RIG, type PoseKind,
 } from '../src/scene/drillMotion';
 import { FIRST, SECOND, THIRD, onField } from '../src/scene/layout';
-import { SHOULDER_X, SHOULDER_Y, UPPER_ARM } from '../src/scene/figureParts';
 
 const roster = loadRoster('brewers2026');
 const byPos = (pos: RosterEntry['position']) => roster.find((p) => p.position === pos)!;
@@ -260,12 +259,6 @@ describe('drill scenes', () => {
     for (const p of roster.filter((r) => r.position === 'P')) {
       expect(makeScene('cage', p, 0)?.batting ?? false).toBe(false);
     }
-  });
-
-  it('rig dimensions match the figure geometry', () => {
-    expect(RIG.shoulderX).toBe(SHOULDER_X);
-    expect(RIG.shoulderY).toBe(SHOULDER_Y);
-    expect(RIG.upperArm).toBe(UPPER_ARM);
   });
 
   it('sceneFrame does not allocate the frame (writes into out)', () => {

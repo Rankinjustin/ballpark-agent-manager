@@ -21,3 +21,7 @@ ballpark.local.json
 
 # review screenshots (local only)
 docs/screenshots/
+
+# downloads and results of client/tools/player
+client/tools/player/source/
+client/tools/player/out/

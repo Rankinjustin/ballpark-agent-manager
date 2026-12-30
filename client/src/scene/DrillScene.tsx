@@ -2,6 +2,7 @@
 // in its own useFrame and pushes it here with update(), so the ball, the player and his partner always agree.
 import { forwardRef, useImperativeHandle, useMemo, useRef } from 'react';
 import * as THREE from 'three';
+import { HIT } from './drillMotion';
 import { applyPose, Rig, useBones } from './Rig';
 import { BALL_R, type ActorSpec, type SceneActor, type SceneCtx, type SceneFrame } from './drillScenes';
 import { groundY } from './layout';
@@ -45,6 +46,7 @@ const scratch = [0, 0, 0];
 interface HelperHandle { update(a: SceneActor, visible: boolean): void }
 
 const SKIN: Record<ActorSpec['role'], number> = { partner: 1, coach: 3, receiver: 2, pivot: 4 };
+const LOOK: Record<ActorSpec['role'], number> = { partner: 0, coach: 2, receiver: 1, pivot: 0 };
 
 /** A practice partner, fungo coach, receiver or pivot man: plain navy pullover, no name or number. */
 const HelperFigure = forwardRef<HelperHandle, { spec: ActorSpec }>(function HelperFigure({ spec }, ref) {
@@ -58,12 +60,13 @@ const HelperFigure = forwardRef<HelperHandle, { spec: ActorSpec }>(function Help
       if (!g.visible) return;
       g.position.set(a.p[0], a.p[1], a.p[2]);
       g.rotation.y = a.yaw;
-      applyPose(bones, a.pose, spec.throwsLeft, a.batting, false);
+      applyPose(bones, a.pose, spec.throwsLeft, a.batting, false, HIT.fungo);
     },
   }), [bones, spec]);
   return (
     <group ref={group} visible={false}>
-      <Rig skin={SKIN[spec.role]} letters={null} prop={spec.prop} gloveLeft={!spec.throwsLeft} bone={bone} />
+      <Rig bones={bones} bone={bone} skin={SKIN[spec.role]} look={LOOK[spec.role]} letters={null} prop={spec.prop}
+        gloveLeft={!spec.throwsLeft} />
     </group>
   );
 });

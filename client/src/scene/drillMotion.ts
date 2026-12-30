@@ -447,11 +447,14 @@ export function penCatcherPose(t: number, out: Pose): Pose {
 // Rig angles and forward kinematics. PlayerFigure's applyPose drives the bones from rigAngles(); handPoint() runs
 // the same chain in plain maths so ball scripts can put the ball in a hand or glove.
 
-/** Figure dimensions; must match figureParts (checked by a test). */
+/** Figure dimensions in metres: a real body's, which the skin in player.bin is made for (checked by a test). */
 export const RIG = {
-  thigh: 0.45, shin: 0.51, shoulderX: 0.29, shoulderY: 0.5, upperArm: 0.29,
-  hand: [0, -0.3, 0.01] as const, glove: [0, -0.36, 0.035] as const,
+  hipX: 0.105, thigh: 0.45, shin: 0.51, ankle: 0.44, shoulderX: 0.2, shoulderY: 0.46, upperArm: 0.27, forearm: 0.33,
+  hand: [0, -0.33, 0.02] as const, glove: [0, -0.37, 0.035] as const,
 };
+
+/** Where the bat meets the ball in the batter's own frame (x = toward the ball's way out, z = in front of him), by drill. */
+export const HIT = { cage: [0.35, 0.95, 0.9], battingPractice: [0.56, 0.79, 0], fungo: [0.61, 0.97, 0.5] } as const;
 
 export interface RigAngles {
   hipsY: number; torsoX: number; torsoY: number;

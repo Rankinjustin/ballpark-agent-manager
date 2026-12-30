@@ -4,7 +4,7 @@ import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import type { Drill, PlayerStatus, RosterEntry } from '@bb/shared';
 import {
-  bpThrowerPose, copyPose, drillPose, idlePose, isBattingDrill, newPose, penCatcherPose, type Pose, type PoseKind,
+  bpThrowerPose, copyPose, drillPose, HIT, idlePose, isBattingDrill, newPose, penCatcherPose, type Pose, type PoseKind,
 } from './drillMotion';
 import { makeScene, newSceneFrame, sceneFrame, sceneTime, type PartnerInfo } from './drillScenes';
 import { DrillScene, type DrillSceneHandle } from './DrillScene';
@@ -14,6 +14,7 @@ import { figureParts, SKIN_TONES } from './figureParts';
 import { applyPose, Rig, useBones } from './Rig';
 import { drillOccupants, type Occupant } from './sceneSync';
 import { glowTexture, jerseyTexture } from './textures';
+import { LOOKS } from './playerBody';
 import { playerObjects } from './registry';
 import { keepDrawing } from './keepDrawing';
 import { useHover } from '../store';
@@ -50,10 +51,10 @@ let ringMat: THREE.MeshBasicMaterial | null = null;
 const selectedRingMaterial = () => (ringMat ??= new THREE.MeshBasicMaterial({
   color: '#FFC52F', transparent: true, opacity: 0.9, toneMapped: false, depthWrite: false }));
 
-function useLetters(name: string, number: number | string, seed: number) {
+function useLetters(name: string, number: number | string) {
   const mat = useMemo(() => new THREE.MeshStandardMaterial({
-    map: jerseyTexture(name, number, seed), roughness: 0.75, polygonOffset: true, polygonOffsetFactor: -2,
-  }), [name, number, seed]);
+    map: jerseyTexture(name, number), roughness: 0.75, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2,
+  }), [name, number]);
   useEffect(() => () => { mat.map?.dispose(); mat.dispose(); }, [mat]);
   return mat;
 }
@@ -85,7 +86,7 @@ export function poseSource(target: Target, slot: number): PoseKind | null {
 export function PlayerFigure({ placement, selected, onSelect, hiddenHelpers = '', bubble, helper }: PlayerProps) {
   const { player: p, target, slot, status, assignment } = placement;
   const seed = useMemo(() => hashString(p.id), [p.id]);
-  const letters = useLetters(p.name, p.number, seed);
+  const letters = useLetters(p.name, p.number);
   const [bones, bone] = useBones();
   const outer = useRef<THREE.Group>(null);
   const [near, setNear] = useState(false);
@@ -193,7 +194,7 @@ export function PlayerFigure({ placement, selected, onSelect, hiddenHelpers = ''
     }
     o.position.copy(s.pos);
     o.rotation.y = s.yaw;
-    applyPose(bones, pose, p.throws === 'L', batting && !travelling, p.bats === 'L');
+    applyPose(bones, pose, p.throws === 'L', batting, p.bats === 'L', src === 'battingPractice' ? HIT.battingPractice : HIT.cage);
 
     const view = sceneView.current;
     if (scene && view) {
@@ -229,8 +230,8 @@ export function PlayerFigure({ placement, selected, onSelect, hiddenHelpers = ''
   return (
     <>
       <group ref={outer} onClick={click} onPointerOver={over} onPointerMove={move} onPointerOut={out}>
-        <Rig skin={seed % SKIN_TONES.length} letters={letters} prop={batting ? 'bat' : 'glove'}
-          gloveLeft={p.throws !== 'L'} bone={bone} />
+        <Rig bones={bones} bone={bone} skin={seed % SKIN_TONES.length} look={(seed >>> 4) % LOOKS} letters={letters}
+          prop={batting ? 'bat' : 'glove'} gloveLeft={p.throws !== 'L'} />
         <mesh geometry={figureParts().lightBall} material={mats.ball} position={[0, 2.25, 0]} />
         <sprite material={mats.glow} position={[0, 2.25, 0]} scale={[0.75, 0.75, 0.75]} />
         {selected && <mesh geometry={figureParts().ring} material={selectedRingMaterial()} position={[0, 0.03, 0]} />}
@@ -277,11 +278,11 @@ export function Nameplate({ p, status, target, activity, helper }: {
  * cage. The BP thrower ("Coach") and the bullpen catcher ("Bullpen") work with whoever is hitting or pitching to
  * them, on the shared clock the cage and bullpen scenes use, so the ball goes from his hand to the hitter or mitt.
  */
-export function StaffFigure({ name, number, position, yaw, crouch = 0, skin = 1, drill }: {
-  name: string; number: string; position: [number, number, number]; yaw: number; crouch?: number; skin?: number;
+export function StaffFigure({ name, number, position, yaw, crouch = 0, skin = 1, look = 0, drill }: {
+  name: string; number: string; position: [number, number, number]; yaw: number; crouch?: number; skin?: number; look?: number;
   drill?: Drill;
 }) {
-  const letters = useLetters(name, number, 99);
+  const letters = useLetters(name, number);
   const [bones, bone] = useBones();
   const pose = useMemo(() => newPose(), []);
   const role = name === 'Coach' && drill ? 'bp' : name === 'Bullpen' ? 'pen' : 'other';
@@ -302,7 +303,7 @@ export function StaffFigure({ name, number, position, yaw, crouch = 0, skin = 1,
   });
   return (
     <group position={position} rotation-y={yaw}>
-      <Rig skin={skin} letters={letters} prop={crouch > 0.5 || drill ? 'glove' : 'none'} gloveLeft bone={bone} />
+      <Rig bones={bones} bone={bone} skin={skin} look={look} letters={letters} prop={crouch > 0.5 || drill ? 'glove' : 'none'} gloveLeft />
     </group>
   );
 }

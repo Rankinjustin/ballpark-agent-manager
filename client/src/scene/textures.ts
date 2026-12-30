@@ -31,35 +31,19 @@ export function rng(seed: number): () => number {
   };
 }
 
-function fabric(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, seed: number) {
-  const r = rng(seed);
-  for (let i = 0; i < 900; i++) {
-    ctx.fillStyle = r() < 0.5 ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.05)';
-    ctx.fillRect(x + r() * w, y + r() * h, 1 + r() * 3, 1);
-  }
-}
-
 export function surname(name: string): string {
   const parts = name.trim().split(/\s+/);
   return (parts[parts.length - 1] ?? name).toUpperCase();
 }
 
 /**
- * Jersey lettering: left half is the back (surname over a big number), right half is the front
- * (small chest number, worn on the left chest). The halves map onto the back and front panels.
+ * Jersey lettering on nothing: left half is the back (surname over a big number), right half is the front (small chest number, worn on
+ * the left chest). It lies on the jersey's cloth.
  */
-export function jerseyTexture(name: string, number: number | string, seed: number): THREE.CanvasTexture {
+export function jerseyTexture(name: string, number: number | string): THREE.CanvasTexture {
   const W = 256, H = 320;
-  const [c, ctx] = canvas(W * 2, H);
-  ctx.fillStyle = NAVY;
-  ctx.fillRect(0, 0, W * 2, H);
-  fabric(ctx, 0, 0, W * 2, H, seed);
-  // Gold side piping.
-  ctx.fillStyle = GOLD;
-  ctx.fillRect(0, 0, 6, H);
-  ctx.fillRect(W - 6, 0, 6, H);
-  ctx.fillRect(W, 0, 6, H);
-  ctx.fillRect(2 * W - 6, 0, 6, H);
+  const [c, ctx] = canvas(W * 4, H * 2);
+  ctx.scale(2, 2);
 
   const sn = surname(name);
   ctx.textAlign = 'center';
@@ -106,9 +90,6 @@ export function jerseyTexture(name: string, number: number | string, seed: numbe
   drawNumber(W / 2, 185, num.length > 1 ? 150 : 170);
   // Front: chest number on the wearer's left (viewer's right).
   drawNumber(W + W * 0.7, 120, 64);
-  // Front placket.
-  ctx.fillStyle = GOLD;
-  ctx.fillRect(W + W / 2 - 4, 0, 8, H);
   return toTexture(c);
 }
 

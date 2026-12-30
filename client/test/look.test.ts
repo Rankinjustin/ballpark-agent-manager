@@ -3,12 +3,13 @@ import { join } from 'node:path';
 import { expect, it } from 'vitest';
 import { fanGeometry, seatGeometry, sections } from '../src/scene/crowdParts';
 import { PHOTO_FILES } from '../src/scene/photos';
+import { BODY_FILES } from '../src/scene/playerBody';
 
 const dir = join(__dirname, '../public/look');
 
-it('every photo is in the repo with its source, and together they stay under 15 MB', () => {
+it('every picture and shape is in the repo with its source, and together they stay under 15 MB', () => {
   const files = readdirSync(dir).filter((f) => f !== 'SOURCES.txt');
-  expect(files.sort()).toEqual([...PHOTO_FILES, 'sky.jpg', 'sky-light.hdr'].sort());
+  expect(files.sort()).toEqual([...PHOTO_FILES, ...BODY_FILES, 'sky.jpg', 'sky-light.hdr'].sort());
   const sources = readFileSync(join(dir, 'SOURCES.txt'), 'utf8');
   for (const f of files) expect(sources).toContain(f);
   expect(files.reduce((n, f) => n + statSync(join(dir, f)).size, 0)).toBeLessThan(15e6);

@@ -6,7 +6,7 @@ import { fanGeometry, seatGeometry, sections, type Seat } from './crowdParts';
 import { CREAM, GOLD, NAVY, rng } from './textures';
 
 /** Metres from the edge of a section. */
-const NEAR = 8;
+const NEAR = 16;
 const FANS = 0.24;
 const SHIRTS = [NAVY, NAVY, NAVY, GOLD, GOLD, CREAM, '#ffffff', '#6e7783', '#2f5fa8', '#b8292f'];
 // Dark green seats, as in the Milwaukee park.

@@ -305,13 +305,14 @@ deselect.
 ## Credits
 
 Roster source: MLB's Milwaukee Brewers 40-man roster, fetched 2026-12-29 (see `_source` in
-`shared/data/roster.brewers2026.json`). The app uses no team logos and no photos of people. Use `"roster": "fictional"` for made-up
+`shared/data/roster.brewers2026.json`). The app uses no team logos, and the players' faces are made up: they show nobody. Use `"roster": "fictional"` for made-up
 names. This is an unofficial fan project, not affiliated with or endorsed by Major League Baseball or the Milwaukee
 Brewers.
 
 The grass, clay, brick, concrete and sky are public-domain (CC0) photos from [ambientCG](https://ambientcg.com) and
-[Poly Haven](https://polyhaven.com), listed in `client/public/look/SOURCES.txt`. They are part of this repo; the page fetches nothing
-from the internet.
+[Poly Haven](https://polyhaven.com). The players' bodies, skin and clothes are made from the public-domain (CC0) files of
+[MakeHuman](https://static.makehumancommunity.org) by the scripts in `client/tools/player/`. Every file and its source is listed in
+`client/public/look/SOURCES.txt`. They are part of this repo; the page fetches nothing from the internet.
 
 ## Status and what's next
 
