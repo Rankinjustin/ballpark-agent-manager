@@ -1,8 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { cards, drillsFor, loadRoster, testStation, type Drill } from '@bb/shared';
 import type { Job, PlayerStatus } from '@bb/shared';
-import { anchorFor, COACH_BOX, coachBoxLines, DRILL_ROTATION_MS, facingFor, fenceDistance, FT, onField, drillSeed,
-  hashString, inZone, MOUND, ON_DECK, placements, ZONES, zoneToWorld } from '../src/scene/layout';
+import {
+  anchorFor, COACH_BOX, coachBoxLines, facingFor, fenceDistance, FT, inZone, MOUND, ON_DECK, onField, ZONES,
+  zoneToWorld,
+} from '../src/scene/layout';
+import { DRILL_ROTATION_MS, drillSeed, hashString, placements } from '../src/scene/placements';
 import { penWeight, profile, ringFromBoundary } from '../src/scene/bowlProfile';
 
 const roster = loadRoster('brewers2026');

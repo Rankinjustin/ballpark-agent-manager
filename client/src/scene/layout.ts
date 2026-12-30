@@ -1,7 +1,6 @@
-// Pure field layout. Metres; home plate at the origin, +z toward centre field, +y up.
+// Pure layout of the ballpark. Metres; home plate at the origin, +z toward centre field, +y up.
 // Seen from home plate looking out, first base is on the right, which in these axes is -x.
-import { cards, pickDrill, testStation, type Assignment, type BallparkState, type Drill, type Job, type PlayerStatus,
-  type RosterEntry } from '@bb/shared';
+import type { Drill, RosterEntry } from '@bb/shared';
 
 export type Vec3 = [number, number, number];
 /** manager / trainer: where a player with a card stands. */
@@ -253,69 +252,6 @@ export function facingFor(target: Target, p: RosterEntry, slot: number): number 
     case 'battingPractice': return batterYaw(p, 0, 1); // hitting toward the net at +z
     default: return yawToward(x, z, 0, 0);
   }
-}
-
-export function hashString(s: string): number {
-  let h = 0x811c9dc5;
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i);
-    h = Math.imul(h, 0x01000193);
-  }
-  return h >>> 0;
-}
-
-/** A working player switches drills this often (spec section 5: the field looks alive). */
-export const DRILL_ROTATION_MS = 90_000;
-
-/** Seed for pickDrill: the session hash, advanced by one every DRILL_ROTATION_MS since the job started. */
-export function drillSeed(a: Pick<Assignment, 'sessionId' | 'startedAt'>, now: number): number {
-  return hashString(a.sessionId) + Math.max(0, Math.floor((now - a.startedAt) / DRILL_ROTATION_MS));
-}
-
-const DUGOUT_STATUSES: ReadonlySet<PlayerStatus> = new Set(['idle', 'waiting', 'done', 'error']);
-
-export interface Placement {
-  player: RosterEntry;
-  assignment: Assignment | undefined;
-  status: PlayerStatus;
-  target: Target;
-  slot: number;
-}
-
-/**
- * Where every roster player goes. Players with a card stand in line at the manager, in the order of the cards, or in the
- * trainer's room, unless something of theirs still runs in the background; other idle/waiting/done/error players sit in the dugout.
- */
-export function placements(state: Pick<BallparkState, 'roster' | 'assignments' | 'terminals'> & { jobs?: Job[] },
-  now = Date.now()): Placement[] {
-  const byPlayer = new Map(state.assignments.map((a) => [a.playerId, a]));
-  const carded = new Map<string, Target>();
-  const line: string[] = [];
-  for (const c of cards({ ...state, jobs: state.jobs ?? [] })) {
-    if (!c.playerId || c.background || carded.has(c.playerId)) continue;
-    carded.set(c.playerId, c.kind === 'broke' ? 'trainer' : 'manager');
-    if (c.kind !== 'broke') line.push(c.playerId);
-  }
-  const used = new Map<Target, number>();
-  // Batting practice is on while some hitter is testing at the turtle; only then do pitchers shag fly balls.
-  const bpActive = state.roster.some((player) => {
-    const a = byPlayer.get(player.id);
-    return a?.status === 'testing' && testStation(player) === 'cage' && !carded.has(player.id);
-  });
-  // Call-ups are only in the park while they work.
-  return state.roster.filter((p) => !p.callUp || byPlayer.has(p.id)).map((player) => {
-    const a = byPlayer.get(player.id);
-    const status: PlayerStatus = a?.status ?? 'idle';
-    let target: Target = 'dugout';
-    const at = carded.get(player.id);
-    if (at) target = at;
-    else if (a && !DUGOUT_STATUSES.has(status)) {
-      target = status === 'testing' ? testStation(player) : pickDrill(player, drillSeed(a, now), { bpActive });
-    }
-    const slot = target === 'manager' ? line.indexOf(player.id) : used.get(target) ?? 0;
-    used.set(target, slot + 1);
-    return { player, assignment: a, status, target, slot };
-  });
 }
 
 /** Outfield fence distance from home plate at angle theta (radians from centre field, + toward left field). */

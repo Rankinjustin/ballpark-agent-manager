@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import type { PlayerStatus } from '@bb/shared';
 import { Ballpark } from './scene/Ballpark';
 import { STATUS_COLOR } from './scene/PlayerFigure';
-import { placements } from './scene/layout';
+import { placements, STANDING } from './scene/placements';
+import { SPORT } from './scene/sport';
 import { Cards } from './ui/Cards';
 import { SidePanel } from './ui/SidePanel';
 import { HoverTip } from './ui/HoverTip';
@@ -18,23 +19,22 @@ function Hud() {
   const state = useBallpark((s) => s.state);
   const connected = useConnection((s) => s.connected);
   const pl = state ? placements(state) : [];
-  const count = (f: (t: string) => boolean) => pl.filter((p) => f(p.target)).length;
-  const offField = new Set(['dugout', 'cage', 'bullpen', 'manager', 'trainer']);
-  const onField = count((t) => !offField.has(t));
-  const testing = count((t) => t === 'cage' || t === 'bullpen');
-  const dugout = count((t) => t === 'dugout');
+  const { words, testSpots } = SPORT;
+  const testing = pl.filter((p) => testSpots.has(p.target)).length;
+  const onField = pl.filter((p) => !STANDING.has(p.target)).length - testing;
+  const resting = pl.filter((p) => p.target === 'dugout').length;
   return (
     <>
       <div className="hud-title">
         <div className="hud-mark" aria-hidden><span className="hud-ball" /></div>
         <div>
-          <h1>Brewers Ballpark</h1>
+          <h1>{words.title}</h1>
           <div className="hud-sub">
             <span className={connected ? 'dot on' : 'dot'} />
             {connected ? 'Live' : 'Connecting…'}
             <span className="sep">·</span>{onField} on field
             <span className="sep">·</span>{testing} testing
-            <span className="sep">·</span>{dugout} in dugout
+            <span className="sep">·</span>{resting} {words.resting}
           </div>
         </div>
       </div>
@@ -45,7 +45,7 @@ function Hud() {
           </span>
         ))}
       </div>
-      <div className="hud-hint">Drag to orbit · right-drag to pan · scroll to zoom · click a player or the manager</div>
+      <div className="hud-hint">Drag to orbit · right-drag to pan · scroll to zoom · click a player or {words.manager}</div>
     </>
   );
 }
@@ -55,7 +55,7 @@ export function App() {
   return (
     <>
       <Canvas frameloop="demand" shadows dpr={[1, 1.75]} gl={{ antialias: true, powerPreference: 'high-performance' }}
-        camera={{ position: [0, 40, -46], fov: 45, near: 0.3, far: 3000 }}
+        camera={{ position: SPORT.camera.from, fov: 45, near: 0.3, far: 3000 }}
         onCreated={({ gl, camera }) => {
           gl.toneMapping = THREE.ACESFilmicToneMapping;
           gl.toneMappingExposure = 0.8;

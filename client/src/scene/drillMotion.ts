@@ -16,11 +16,6 @@ export function drillPeriod(d: PoseKind): number {
   return PERIOD[d];
 }
 
-/** Batting drills use armSwing as swing progress. */
-export function isBattingDrill(d: Drill | 'cage'): boolean {
-  return d === 'battingPractice' || d === 'cage';
-}
-
 // ---------------------------------------------------------------------------------------------------------------
 // Drill timing. Phases (fractions of the period) shared by the poses here and the ball scripts in drillScenes.ts.
 

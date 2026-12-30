@@ -1,36 +1,16 @@
 // Plain-English names for what a player is doing on the field.
-import type { Assignment, Drill } from '@bb/shared';
+import type { Assignment } from '@bb/shared';
+import type { Target } from './layout';
+import { SPORT } from './sport';
 
-export type LabelTarget = Drill | 'cage' | 'bullpen' | 'dugout' | 'manager' | 'trainer';
-
-const LABEL: Record<LabelTarget, string> = {
-  longToss: 'Long toss',
-  partnerCatch: 'Playing catch',
-  pitcherStretch: 'Stretching',
-  pitcherFielding: 'Pitcher fielding practice',
-  shagFlies: 'Shagging fly balls',
-  flyBalls: 'Fly ball practice',
-  grounders: 'Taking grounders',
-  doublePlay: 'Turning double plays',
-  baserunning: 'Running the bases',
-  blocking: 'Blocking drill',
-  framing: 'Framing pitches',
-  battingPractice: 'Tee work',
-  cage: 'Batting practice (testing)',
-  bullpen: 'Bullpen session (testing)',
-  dugout: 'In the dugout',
-  manager: 'Reporting to the manager',
-  trainer: "In the trainer's room",
-};
-
-export function drillLabel(d: LabelTarget): string {
-  return LABEL[d];
+export function drillLabel(d: Target): string {
+  return SPORT.words.spots[d];
 }
 
-/** "⚾ <drill> · <activity>", cut to `max` characters with an ellipsis. */
-export function activityLine(d: LabelTarget, activity: string, max = 60): string {
+/** "<ball> <drill> · <activity>", cut to `max` characters with an ellipsis. */
+export function activityLine(d: Target, activity: string, max = 60): string {
   const a = activity.replace(/\s+/g, ' ').trim();
-  const s = `⚾ ${LABEL[d]}${a ? ` · ${a}` : ''}`;
+  const s = `${SPORT.words.ball} ${SPORT.words.spots[d]}${a ? ` · ${a}` : ''}`;
   const chars = Array.from(s);
   return chars.length <= max ? s : `${chars.slice(0, max - 1).join('').trimEnd()}…`;
 }

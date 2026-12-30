@@ -3,10 +3,10 @@
 import { forwardRef, useImperativeHandle, useMemo, useRef } from 'react';
 import * as THREE from 'three';
 import { HIT } from './pose';
-import type { ActorSpec, SceneActor, SceneFrame } from './scene';
+import type { ActorSpec, Scene, SceneActor, SceneFrame } from './scene';
 import { applyPose, Rig, useBones } from './Rig';
-import { BALL_R, type SceneCtx } from './drillScenes';
-import { groundY } from './layout';
+import { BALL_R } from './drillScenes';
+import { SPORT } from './sport';
 
 export interface DrillSceneHandle {
   /** frame = now; trail = the same scene a few hundredths of a second earlier (motion streak). */
@@ -75,7 +75,7 @@ const HelperFigure = forwardRef<HelperHandle, { spec: ActorSpec }>(function Help
 const NONE: readonly number[] = [];
 
 /** `hidden`: actor indices not drawn (helper caps); their balls still play. */
-export const DrillScene = forwardRef<DrillSceneHandle, { ctx: SceneCtx; hidden?: readonly number[] }>(
+export const DrillScene = forwardRef<DrillSceneHandle, { ctx: Scene; hidden?: readonly number[] }>(
   function DrillScene({ ctx, hidden = NONE }, ref) {
     const S = sharedAssets();
     const balls = useRef<(THREE.Mesh | null)[]>([]);
@@ -104,7 +104,7 @@ export const DrillScene = forwardRef<DrillSceneHandle, { ctx: SceneCtx; hidden?:
           const s = Math.max(1, camera.position.distanceTo(w) / NEAR_SIZE);
           m.scale.setScalar(s);
           // Shadow on the ground under the ball tells its height at a glance (fly balls especially).
-          const gy = groundY(scratch[0]!, scratch[2]!) - ctx.anchor[1];
+          const gy = SPORT.groundY(scratch[0]!, scratch[2]!) - ctx.anchor[1];
           sh.position.set(b.p[0], gy + 0.012, b.p[2]);
           sh.scale.setScalar(s * Math.max(0.5, 1.4 - (b.p[1] - gy) * 0.04));
           // Motion streak: earlier positions, only while the ball is really moving.

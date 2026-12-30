@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Job, Play } from '@bb/shared';
 import { ALL_WORK, NEW_JOB, projectKey, useBallpark } from '../store';
 import { STATUS_COLOR } from '../scene/PlayerFigure';
-import { placements } from '../scene/layout';
+import { placements } from '../scene/placements';
 import { drillLabel, statusText } from '../scene/drillLabels';
 import { formatDuration } from './format';
 import { helperBadge } from './jobView';
@@ -135,7 +135,7 @@ export function SidePanel() {
             <dd>{formatDuration(now - a.startedAt)}</dd>
           </dl>
         </details>
-      ) : !key && <p className="sp-free">In the dugout — available</p>}
+      ) : !key && <p className="sp-free">{drillLabel('dugout')} — available</p>}
     </aside>
   );
 }

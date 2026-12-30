@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { activityLine, drillLabel, statusText, type LabelTarget } from '../src/scene/drillLabels';
+import { activityLine, drillLabel, statusText } from '../src/scene/drillLabels';
+import type { Target } from '../src/scene/layout';
 
-const ALL: LabelTarget[] = ['longToss', 'partnerCatch', 'pitcherStretch', 'pitcherFielding', 'shagFlies', 'bullpen',
+const ALL: Target[] = ['longToss', 'partnerCatch', 'pitcherStretch', 'pitcherFielding', 'shagFlies', 'bullpen',
   'grounders', 'doublePlay', 'flyBalls', 'baserunning', 'blocking', 'framing', 'battingPractice', 'cage', 'dugout'];
 
 describe('drillLabel', () => {

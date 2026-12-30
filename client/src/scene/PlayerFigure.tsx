@@ -2,14 +2,14 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
-import type { Drill, PlayerStatus, RosterEntry } from '@bb/shared';
-import { bpThrowerPose, drillPose, isBattingDrill, penCatcherPose, type PoseKind } from './drillMotion';
+import type { PlayerStatus, RosterEntry } from '@bb/shared';
 import { copyPose, HIT, idlePose, newPose, type Pose } from './pose';
 import { newSceneFrame, type PartnerInfo } from './scene';
-import { makeScene, sceneFrame, sceneTime } from './drillScenes';
 import { DrillScene, type DrillSceneHandle } from './DrillScene';
 import { activityLine, statusText } from './drillLabels';
-import { anchorFor, facingFor, groundY, hashString, type Placement, type Target } from './layout';
+import type { Target } from './layout';
+import { hashString, poseSource, type Placement } from './placements';
+import { SPORT } from './sport';
 import { figureParts, SKIN_TONES } from './figureParts';
 import { applyPose, Rig, useBones } from './Rig';
 import { drillOccupants, type Occupant } from './sceneSync';
@@ -71,18 +71,6 @@ interface PlayerProps {
   helper?: string;
 }
 
-const STANDING: ReadonlySet<Target> = new Set(['dugout', 'manager', 'trainer']);
-
-/**
- * What drives a player's pose: a drill, the cage, or nothing (idle in the dugout, with the manager,
- * in the trainer's room, or in a waiting line).
- */
-export function poseSource(target: Target, slot: number): PoseKind | null {
-  if (STANDING.has(target)) return null;
-  if ((target === 'cage' || target === 'bullpen' || target === 'pitcherFielding') && slot > 0) return null;
-  return target as PoseKind;
-}
-
 export function PlayerFigure({ placement, selected, onSelect, hiddenHelpers = '', bubble, helper }: PlayerProps) {
   const { player: p, target, slot, status, assignment } = placement;
   const seed = useMemo(() => hashString(p.id), [p.id]);
@@ -93,13 +81,13 @@ export function PlayerFigure({ placement, selected, onSelect, hiddenHelpers = ''
   const [hover, setHover] = useState(false);
   const nearRef = useRef(false);
 
-  const anchor = useMemo(() => anchorFor(target, p, slot), [target, p, slot]);
-  const facing = useMemo(() => facingFor(target, p, slot), [target, p, slot]);
+  const anchor = useMemo(() => SPORT.anchorFor(target, p, slot), [target, p, slot]);
+  const facing = useMemo(() => SPORT.facingFor(target, p, slot), [target, p, slot]);
   const src = poseSource(target, slot);
-  const batting = src !== null && isBattingDrill(src);
   const mats = statusMaterials()[status];
 
-  const scene = useMemo(() => (src ? makeScene(src, p, slot) : null), [src, p, slot]);
+  const scene = useMemo(() => (src ? SPORT.makeScene(src, p, slot) : null), [src, p, slot]);
+  const batting = !!scene?.batting;
   const frames = useMemo(() => ({ now: newSceneFrame(), trail: [newSceneFrame(), newSceneFrame(), newSceneFrame()],
     partner: { real: false, throwsLeft: false } as PartnerInfo }), []);
   const sceneView = useRef<DrillSceneHandle>(null);
@@ -139,9 +127,9 @@ export function PlayerFigure({ placement, selected, onSelect, hiddenHelpers = ''
     let t = 0;
     let partnerReady = true;
     // His own clock, so that he doesn't jump when the page draws again after a pause.
-    if (src === null) idlePose(s.idle += dt, seed % 13, pose);
-    else if (scene) {
-      t = sceneTime(src, slot, clock.elapsedTime, seed);
+    if (!src || !scene) idlePose(s.idle += dt, seed % 13, pose);
+    else {
+      t = SPORT.sceneTime(src, slot, clock.elapsedTime, seed);
       const pi = frames.partner;
       if (scene.partnerKey) {
         const mate = drillOccupants.get(scene.partnerKey);
@@ -149,9 +137,9 @@ export function PlayerFigure({ placement, selected, onSelect, hiddenHelpers = ''
         pi.throwsLeft = mate?.player.throws === 'L';
         partnerReady = !mate || mate.locked;
       }
-      sceneFrame(scene, t, frames.now, pi);
+      SPORT.sceneFrame(scene, t, frames.now, pi);
       copyPose(frames.now.player, pose);
-    } else drillPose(src, clock.elapsedTime + (seed % 1000) / 97, pose);
+    }
 
     // Desired spot = anchor + pose offset rotated into the facing frame.
     const cy = Math.cos(facing), sy = Math.sin(facing);
@@ -178,7 +166,7 @@ export function PlayerFigure({ placement, selected, onSelect, hiddenHelpers = ''
       s.pos.x += ex * kk;
       s.pos.z += ez * kk;
     }
-    s.pos.y = groundY(s.pos.x, s.pos.z) + (travelling ? 0 : pose.root[1]);
+    s.pos.y = SPORT.groundY(s.pos.x, s.pos.z) + (travelling ? 0 : pose.root[1]);
     let dy = yawGoal - s.yaw;
     dy = Math.atan2(Math.sin(dy), Math.cos(dy));
     const ky = 1 - Math.exp(-10 * dt);
@@ -200,7 +188,7 @@ export function PlayerFigure({ placement, selected, onSelect, hiddenHelpers = ''
     if (scene && view) {
       const show = s.lock >= 1 && partnerReady;
       if (show && scene.balls > 0) {
-        for (let i = 0; i < 3; i++) sceneFrame(scene, t - TRAIL_DT[i]!, frames.trail[i]!, frames.partner);
+        for (let i = 0; i < 3; i++) SPORT.sceneFrame(scene, t - TRAIL_DT[i]!, frames.trail[i]!, frames.partner);
       }
       view.update(frames.now, frames.trail, show, camera);
     }
@@ -274,28 +262,21 @@ export function Nameplate({ p, status, target, activity, helper }: {
 }
 
 /**
- * A non-roster figure placed by Facilities: the manager in the dugout, the bullpen catcher, the BP thrower at the
- * cage. The BP thrower ("Coach") and the bullpen catcher ("Bullpen") work with whoever is hitting or pitching to
- * them, on the shared clock the cage and bullpen scenes use, so the ball goes from his hand to the hitter or mitt.
+ * A figure who isn't on the roster: the manager, or staff who help with a drill. `works`: while someone works at that spot
+ * (`target:slot`), he moves like this, on the clock the scene there uses, so that the ball goes from hand to hand.
  */
-export function StaffFigure({ name, number, position, yaw, crouch = 0, skin = 1, look = 0, drill }: {
+export function StaffFigure({ name, number, position, yaw, crouch = 0, skin = 1, look = 0, works }: {
   name: string; number: string; position: [number, number, number]; yaw: number; crouch?: number; skin?: number; look?: number;
-  drill?: Drill;
+  works?: { spot: string; pose(t: number, out: Pose): void };
 }) {
   const letters = useLetters(name, number);
   const [bones, bone] = useBones();
   const pose = useMemo(() => newPose(), []);
-  const role = name === 'Coach' && drill ? 'bp' : name === 'Bullpen' ? 'pen' : 'other';
   const idle = useRef(0);
   useFrame(({ clock }, dt) => {
     if (!bones.root) return;
-    const t = clock.elapsedTime;
-    if (role === 'bp' && drillOccupants.get('cage:0')?.locked) {
-      bpThrowerPose(t, pose);
-      pose.root[0] = pose.root[1] = pose.root[2] = 0;
-    } else if (role === 'pen' && drillOccupants.get('bullpen:0')?.locked) {
-      penCatcherPose(t, pose);
-    } else {
+    if (works && drillOccupants.get(works.spot)?.locked) works.pose(clock.elapsedTime, pose);
+    else {
       idlePose(idle.current += Math.min(0.1, dt), 5, pose);
       pose.crouch = Math.max(pose.crouch, crouch);
     }
@@ -303,7 +284,7 @@ export function StaffFigure({ name, number, position, yaw, crouch = 0, skin = 1,
   });
   return (
     <group position={position} rotation-y={yaw}>
-      <Rig bones={bones} bone={bone} skin={skin} look={look} letters={letters} prop={crouch > 0.5 || drill ? 'glove' : 'none'} gloveLeft />
+      <Rig bones={bones} bone={bone} skin={skin} look={look} letters={letters} prop={works ? 'glove' : 'none'} gloveLeft />
     </group>
   );
 }

@@ -8,11 +8,11 @@ import { Field } from './Field';
 import { Facilities } from './Facilities';
 import { SkyLight } from './SkyLight';
 import { Stadium } from './Stadium';
-import { PlayerFigure, poseSource } from './PlayerFigure';
-import { onField, placements, type Placement } from './layout';
+import { PlayerFigure } from './PlayerFigure';
+import { placements, poseSource, type Placement } from './placements';
+import { SPORT } from './sport';
 import { playerObjects } from './registry';
 import { keepDrawing } from './keepDrawing';
-import { hiddenHelpers, makeScene } from './drillScenes';
 import { Manager } from './Manager';
 import { helperBadge } from '../ui/jobView';
 import { cards, type BallparkState, type Card } from '@bb/shared';
@@ -31,9 +31,9 @@ function Players() {
   }, []);
   const list = useMemo(() => (state ? placements(state, now) : []), [state, now]);
   // Helper caps across all drills: build each scene once here only to decide which helpers to leave out.
-  const hidden = useMemo(() => hiddenHelpers(list.map((pl) => {
+  const hidden = useMemo(() => SPORT.hiddenHelpers(list.map((pl) => {
     const src = poseSource(pl.target, pl.slot);
-    return src ? makeScene(src, pl.player, pl.slot) : null;
+    return src ? SPORT.makeScene(src, pl.player, pl.slot) : null;
   })).map((h) => h.join(',')), [list]);
   return (
     <group>
@@ -47,8 +47,8 @@ function Players() {
   );
 }
 
-const BUBBLE: Record<Card['kind'], string> = { question: 'Question, Skip?', plan: 'Plan OK?', permission: 'May I?',
-  result: 'All done, Skip!', broke: '' };
+const BUBBLE: Record<Card['kind'], string> = { question: `Question, ${SPORT.words.chief}?`, plan: 'Plan OK?', permission: 'May I?',
+  result: `All done, ${SPORT.words.chief}!`, broke: '' };
 
 /** What the first in line says; bubbles for the whole line would cover each other. */
 function bubbleFor(state: BallparkState, pl: Placement): string | undefined {
@@ -109,12 +109,12 @@ function CameraRig({ controls }: { controls: React.RefObject<OrbitControlsImpl |
     if (!o || !c) { mode.current = 'free'; return; }
     goalTarget.copy(o.position).setY(o.position.y + 1.1);
     // Keep the side the user is looking from; if that would park the camera in the stands or behind the net
-    // (players in the dugout or by a wall), come in from the infield instead.
+    // (players in the dugout or by a wall), come in from the open instead.
     tmp.copy(camera.position).sub(c.target).setY(0);
     if (tmp.lengthSq() < 1e-4) tmp.set(0, 0, -1);
     tmp.normalize();
-    if (!onField(goalTarget.x + tmp.x * 8, goalTarget.z + tmp.z * 8)) {
-      tmp.set(-o.position.x, 0, 30 - o.position.z);
+    if (!SPORT.onField(goalTarget.x + tmp.x * 8, goalTarget.z + tmp.z * 8)) {
+      tmp.set(SPORT.camera.open[0] - o.position.x, 0, SPORT.camera.open[1] - o.position.z);
       if (tmp.lengthSq() < 4) tmp.set(0, 0, -1);
       tmp.normalize();
     }
@@ -164,7 +164,7 @@ export function Ballpark() {
       <Manager />
       <Stadium />
       <Players />
-      <OrbitControls ref={controls} makeDefault enableDamping dampingFactor={0.08} target={[0, 0, 42]}
+      <OrbitControls ref={controls} makeDefault enableDamping dampingFactor={0.08} target={SPORT.camera.at}
         minDistance={2.5} maxDistance={420} maxPolarAngle={Math.PI / 2 - 0.06} />
       <CameraRig controls={controls} />
     </>

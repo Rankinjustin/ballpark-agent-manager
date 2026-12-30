@@ -2,7 +2,7 @@
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useBallpark, useHover } from '../store';
 import { Nameplate } from '../scene/PlayerFigure';
-import { placements } from '../scene/layout';
+import { placements } from '../scene/placements';
 import { statusText } from '../scene/drillLabels';
 import { helperBadge, tipPosition } from './jobView';
 
