@@ -42,6 +42,21 @@ any terminal, in any project. A player walks onto the field for each session.
 [The hook](#the-hook)). Sessions that were already running pick the hook up by themselves in recent versions of Claude Code (seen with
 2.1.358); restart one that doesn't show up.
 
+**A shortcut (Windows).** After `npm start` has worked once, open PowerShell in this folder and paste this. It puts a **Brewers Ballpark**
+shortcut on your desktop:
+
+```powershell
+$s = (New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop') + '\Brewers Ballpark.lnk')
+$s.TargetPath = "$env:WINDIR\System32\wscript.exe"
+$s.Arguments = "//E:JScript `"$PWD\server\open.js`""
+$s.IconLocation = "$PWD\server\ballpark.ico"
+$s.Save()
+```
+
+It opens the page. If the ballpark isn't running, it starts it first, without a window; stop it under **All work → This app** with **Stop
+the ballpark**. The shortcut doesn't build the page, so after an update stop the ballpark and run `npm start` once. If you move this
+folder, make the shortcut again. On macOS and Linux, use `npm start` and a bookmark.
+
 **Start at sign-in (Windows).** Under **All work → This app**, turn on **Start when I sign in to Windows**. The app then runs without a
 window; open its page whenever you want it, and stop it with **Stop the ballpark** in the same place. It is off unless you turn it on.
 It adds one entry to your own sign-in list (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`), which runs `server/login.js`; turning it
