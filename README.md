@@ -191,6 +191,8 @@ Pushing uses the git login that already works on your computer, not the key.
 - A copy starts from the newest state on GitHub, on the branch `ballpark/issue-<number>`. Your folder and branches stay as they are.
 - **Reply** on the result card sends him back to work; the next commit goes to the same pull request. If something refuses the commit, the
   push or the pull request, the card says why and has **Try again**.
+- Every issue starts from the state on GitHub at that moment. Pull requests that change the same lines conflict with each other, and
+  after merging one you solve that for the next on GitHub, as with any branch.
 - **Work without showing me the plan** counts only for issues you labelled yourself, with the account of the key, that nobody changed since.
 - Until the plan is approved, his edit tools and the usual file-changing commands are refused.
 
