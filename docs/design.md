@@ -136,6 +136,7 @@ Plays are data (not hard-coded one-offs), so more can be added later.
 Real 2026 Brewers names and numbers are fine because the app only runs on your PC. The app must not include
 official team logos or photos of players. A single setting swaps the roster for **look-alike fictional players**
 (navy/gold, uniform numbers, made-up names). That's needed if the app is ever shared or published.
+For football the owner decided on 2026-12-30 to use real names and logos: see [specs/05-football](specs/05-football/spec.md).
 
 ## 8. The manager
 
