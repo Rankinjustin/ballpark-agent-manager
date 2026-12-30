@@ -16,11 +16,17 @@ export interface Card {
   /** The text is not complete, so a request can't be allowed. */
   cut?: boolean;
   questions?: TerminalAsk['questions'];
+  /** A result he isn't finished with: this still runs in the background, and he goes on by himself when it ends. */
+  background?: string;
 }
 
-/** Every card: requests first, then results and breakdowns, oldest first. The page and the field both use this list. */
+/**
+ * Every card: requests first, then results and breakdowns, then results with something still running, each oldest first. The page
+ * and the field both use this list.
+ */
 export function cards(s: Pick<BallparkState, 'jobs' | 'assignments' | 'terminals'>): Card[] {
   const playerOf = new Map(s.assignments.map((a) => [a.sessionId, a.playerId]));
+  const background = new Map(s.assignments.map((a) => [a.sessionId, a.background]));
   const all = s.jobs.flatMap((j): Card[] => {
     const lead = playerOf.get('job:' + j.id);
     const base = { jobId: j.id, playerId: lead, at: j.updatedAt };
@@ -37,8 +43,8 @@ export function cards(s: Pick<BallparkState, 'jobs' | 'assignments' | 'terminals
       all.push({ ...base, ...ask, ...(helper ? { helper: true, playerId: playerOf.get(helper) ?? base.playerId } : {}) });
     }
     if (t.reply?.shown) all.push({ ...base, id: sessionId, kind: 'result', text: t.reply.text, at: t.reply.at,
-      ...(t.reply.cut ? { cut: true } : {}) });
+      ...(t.reply.cut ? { cut: true } : {}), ...(background.get(sessionId) ? { background: background.get(sessionId) } : {}) });
   }
-  const later = (c: Card) => Number(c.kind === 'result' || c.kind === 'broke');
+  const later = (c: Card) => (c.background ? 2 : Number(c.kind === 'result' || c.kind === 'broke'));
   return all.sort((a, b) => later(a) - later(b) || a.at - b.at);
 }

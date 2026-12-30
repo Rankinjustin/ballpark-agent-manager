@@ -10,6 +10,8 @@ export interface Assignment { playerId: string; source: 'watch' | 'manager'; ses
   status: PlayerStatus; lastActivity: string; cwd: string; startedAt: number; updatedAt: number;
   /** Set on subagent players: the session (or 'job:<id>') that spawned them. */
   parentSessionId?: string; agentType?: string;
+  /** What still ran in the background when his last turn ended, such as a shell command. */
+  background?: string;
   /** One redacted sentence (<= 90 chars) about the long-running purpose, e.g. "Fixing priceLabel.ts for WEB-42". */
   goal?: string }
 /** One recent tool call, as the goal sentence sees it. */
@@ -122,4 +124,6 @@ export interface HookEvent { hook_event_name: string; session_id: string; cwd?: 
   ballpark_job?: string; agent_id?: string; agent_type?: string; tool_use_id?: string; permission_mode?: string; prompt_id?: string;
   /** Terminal sessions: the ballpark message in this prompt, and the tool call that is done. */
   wake?: string; call?: string;
+  /** `Stop`: what still runs in the background, helpers aside. */
+  background?: string;
   tool_input?: Record<string, unknown> }

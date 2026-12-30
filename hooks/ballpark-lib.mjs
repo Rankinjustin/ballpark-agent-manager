@@ -36,6 +36,13 @@ export async function readEvent() {
   } catch { return undefined; }
 }
 
+/** What goes on in the background after a turn, by its descriptions. Helpers are left out: they have their own players. */
+export function stillRunning(ev) {
+  if (!Array.isArray(ev.background_tasks)) return '';
+  return ev.background_tasks.filter((t) => t?.type !== 'subagent' && t?.status === 'running')
+    .map((t) => t.description || t.type).join(', ').slice(0, 300);
+}
+
 /**
  * Names a tool call, the same in its permission request and when it is done (a permission request has no tool_use_id).
  * Claude Code adds the picked answers to a question's input, so a question goes by its name alone.

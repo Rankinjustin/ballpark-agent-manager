@@ -19,6 +19,7 @@ This replaces the AI manager of spec 01.
 | Working | On the field | Nothing |
 | Asks something or needs permission | In line in front of the manager | Card, at the top |
 | Finished | In line in front of the manager | Card with the reply, below those |
+| Ended a turn in a terminal with a command still running in the background | On the field | Card with the reply that says what still runs |
 | Broke down | Trainer's room | Card with the reason and Resume |
 | Owner dismisses the card | Dugout | Card goes away |
 | Owner replies | Back on the field | Card goes away |

@@ -38,6 +38,9 @@ without one to let the hook go. If the app isn't there the hook exits at once. I
 
 - **After a turn** it brings Claude's reply. The card appears after 30 seconds, unless the owner types in the terminal first, or a
   helper still works in the background (Claude then goes on by itself).
+  With a shell command or anything else still running in the background, the card says **Still running** and what: he stays at work on
+  the field and doesn't count as waiting on you. When it ends, Claude goes on by itself, and that turn's reply gets the usual card.
+  Stopping it in the terminal gives no event, so once a minute the server asks `claude agents --json`, which calls the session idle then.
 - **A message** ends the hook with exit code 2 and the text on stderr, which wakes the session. It counts as delivered when its id comes
   back in the session's next prompt, or when the turn it started has ended. If the owner typed at the same moment, it goes again after
   that turn. Claude Code takes 8 of these in a row; then the owner has to type in the terminal once.
@@ -58,9 +61,9 @@ made-up players, one for every jersey number that is still free. So up to 100 ag
 | `SessionStart` | A free roster player (picked at random) is seated for the session, status **idle**, with its folder (`cwd`) |
 | `UserPromptSubmit` | Status **working**; the label is the prompt's first 80 characters (redacted). A meaningful prompt (12+ characters, not just "yes"/"ok"/"continue") becomes the session's purpose for its goal sentence |
 | `PreToolUse` | Status **working**; "doing now" = a short description of the tool call (e.g. `Editing state.ts`, `Running: npm run build`). A shell command that runs tests (npm/pnpm/yarn test, vitest, jest, pytest, go test, cargo test, dotnet test, mvn/gradle test, playwright, rspec, phpunit, Python `*test*.py` scripts) sets **testing**. An `Agent`/`Task` call queues its description for the helper it will start |
-| `PostToolUse`, `PostToolUseFailure` | Status back to **working** (a test run in the background stays **testing** until the next stop or edit) |
+| `PostToolUse`, `PostToolUseFailure` | Status back to **working** (a test run in the background stays **testing** until it ends or the next edit) |
 | `Notification` | Status **waiting** (Claude Code needs you, e.g. a permission prompt); "doing now" = the notification text (redacted) |
-| `Stop` | Status **done**: the turn is over |
+| `Stop` | Status **done**: the turn is over. With a command still running in the background: **working**, or **testing** when it runs tests |
 | `SubagentStart` | A helper agent starts: a new player is seated, linked to its parent session, status **working**. Its purpose is the description its parent gave the `Agent` call |
 | `SubagentStop` | The helper leaves the field. Late events for it (async hooks can arrive out of order) are ignored for a while |
 | `SessionEnd` | The session's player and all its helpers leave the field |
@@ -223,7 +226,7 @@ port is taken it only opens the page. The app never starts by itself and always 
 | Manager jobs: task, stream output, questions and answers | yes | task and job state in `data/`, last feed lines | job panel |
 
 The hook sends only the event fields the server uses and these tool-input fields: file/notebook path, path,
-pattern, query, URL, command, description, subagent type, skill and the background flag; every string is cut to 500
+pattern, query, URL, command, description, subagent type, skill and the background flag, and the descriptions of what still runs when a turn ends; every string is cut to 500
 characters, except the prompt in a terminal session. Everything that is stored or shown passes through `redact()` first, which masks common secret formats:
 `Authorization` and `Bearer` headers, `--token=`/`--password`/`--api-key`-style flags, `name_token=...`/`secret=...`
 and `api_key: ...`/`password: ...` pairs, `x-api-key` headers, passwords in URLs, and well-known key shapes

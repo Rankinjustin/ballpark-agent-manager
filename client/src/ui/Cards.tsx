@@ -22,6 +22,7 @@ function CardView({ card, state }: { card: Card; state: BallparkState }) {
   const [full, setFull] = useState('');
   const { busy, error, setError, run } = useAction();
   const { kind, jobId, playerId, questions } = card;
+  const label = card.background ? 'Still running' : KIND_LABEL[kind];
   const head = cardHead(state, card);
   const job = state.jobs.find((j) => j.id === jobId);
   const base = jobId ? `/api/jobs/${jobId}` : `/api/terminals/${card.sessionId}`;
@@ -46,13 +47,14 @@ function CardView({ card, state }: { card: Card; state: BallparkState }) {
   const write = questions ? ['None of these? Tell him…', 'Send'] : WRITE[kind];
   const note = kind === 'result' && card.sessionId ? deliveryNote(state.terminals?.[card.sessionId]) : '';
   return (
-    <article className={`card ${kind}`} aria-label={`${KIND_LABEL[kind]}: ${head.who}`}>
-      <div className="dg-kind">{KIND_LABEL[kind]}</div>
+    <article className={`card ${kind}`} aria-label={`${label}: ${head.who}`}>
+      <div className="dg-kind">{label}</div>
       <button className="card-who" disabled={!playerId} onClick={() => select(playerId ?? null)}>
         <b>{head.who}</b> {head.where}
       </button>
       {head.helper && <div className="card-what">{head.helper}</div>}
       {head.what && <div className="card-what">{job?.issue ? <a href={issueUrl(job.issue)} target="_blank" rel="noreferrer">{head.what}</a> : head.what}</div>}
+      {card.background && <div className="card-note">In the background: {card.background}</div>}
       {questions ? questions.map((q) => (
         <fieldset key={q.question}>
           <legend>{q.question}</legend>
@@ -101,13 +103,14 @@ export function Cards() {
   const select = useBallpark((s) => s.select);
   if (!state) return null;
   const list = cards(state);
+  const waiting = list.filter((c) => !c.background).length;
   return (
     <section className="cards" aria-label="Reports to the manager">
       <div className="jp-row">
         <button className="jp-btn primary" onClick={() => select(NEW_JOB)}>New job</button>
         <button className="jp-btn solid" onClick={() => select(ALL_WORK)}>All work</button>
       </div>
-      {list.length > 0 && <div className="jp-title" role="status">{list.length} waiting on you</div>}
+      {waiting > 0 && <div className="jp-title" role="status">{waiting} waiting on you</div>}
       {list.map((c) => <CardView key={c.id} card={c} state={state} />)}
     </section>
   );

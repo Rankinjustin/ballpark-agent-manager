@@ -177,6 +177,44 @@ describe('messages to a terminal session', () => {
     // What Claude Code wrote itself is not the owner's line.
     expect(await a.said()).toEqual(['player: Started a helper.', 'player: The helper is done.']);
   });
+
+  // Both hooks report the end of a turn, and either can be first.
+  it.each(['waiting', 'watching'])('a command still runs in the background: he stays at work and his card says so (the %s hook first)', async (first) => {
+    const t = await setup();
+    const a = t.session();
+    const tasks = { background_tasks: [{ id: 'b1', type: 'shell', status: 'running', description: 'Run all tests', command: 'npm test' }] };
+    const watching = () => a.watch({ hook_event_name: 'Stop', last_assistant_message: 'Started.', ...tasks });
+    await a.types('run the tests');
+    if (first === 'watching') await watching();
+    await a.ends('Started.', tasks);
+    if (first === 'waiting') await watching();
+    await a.watch({ hook_event_name: 'Notification', notification_type: 'idle_prompt', message: 'Claude is waiting for your input' });
+    expect((await t.state()).assignments[0]).toMatchObject({ status: 'working', lastActivity: 'Running: Run all tests' });
+    await until(async () => (await t.cards()).length);
+    expect(await t.cards()).toMatchObject([{ kind: 'result', text: 'Started.', background: 'Run all tests' }]);
+
+    await a.types('<task-notification>\n<status>completed</status>');
+    await a.ends('All passed.');
+    await a.watch({ hook_event_name: 'Stop', background_tasks: [] });
+    expect(await a.status()).toBe('done');
+    await until(async () => (await t.cards())[0]?.text === 'All passed.');
+    expect((await t.cards())[0]!.background).toBeUndefined();
+  });
+
+  it('a background command that the owner stops in the terminal: nothing says so, but Claude Code calls the session idle', async () => {
+    const list: SessionInfo[] = [];
+    const t = await setup({ list });
+    const a = t.session();
+    list.push({ sessionId: a.sid, status: 'busy' });
+    await a.ends('Started.', { background_tasks: [{ type: 'shell', status: 'running', description: 'Dev server' }] });
+    await until(async () => (await t.cards())[0]?.background);
+    await sleep(4000); // longer than one check
+    expect(await a.status()).toBe('working');
+    list[0]!.status = 'idle';
+    await until(async () => (await a.status()) === 'done');
+    expect(await t.cards()).toMatchObject([{ kind: 'result', text: 'Started.' }]);
+    expect((await t.cards())[0]!.background).toBeUndefined();
+  });
 });
 
 it('a terminal that was taken for closed is back as soon as it does something', async () => {

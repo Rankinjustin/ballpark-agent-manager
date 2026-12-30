@@ -73,6 +73,11 @@ describe('testing status', () => {
     s = applyHookEvent(s, ev('PreToolUse', 's', { tool_name: 'Read' }), NOW + 8, first);
     expect(asg(s, 's').status).toBe('working');
   });
+  it('background run: still going when the turn ends, he keeps testing', () => {
+    let s = run(initialState(roster), [ev('PreToolUse', 's', bash('pytest', 't1', { run_in_background: true }))]);
+    s = applyHookEvent(s, ev('Stop', 's', { background: 'Run pytest' }), NOW + 5, first);
+    expect(asg(s, 's').status).toBe('testing');
+  });
   it('background run: an Edit or Write ends testing', () => {
     for (const tool of ['Edit', 'Write']) {
       let s = run(initialState(roster), [ev('PreToolUse', 's', bash('vitest', 't1', { run_in_background: true }))]);

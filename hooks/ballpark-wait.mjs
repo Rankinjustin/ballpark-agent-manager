@@ -4,7 +4,7 @@
 // With the app off, or when there is nothing to say, it exits 0 without output and the session goes on as if it weren't there.
 import { request } from 'node:http';
 import { randomUUID } from 'node:crypto';
-import { appUrl, callHash, readEvent, terminalSecret } from './ballpark-lib.mjs';
+import { appUrl, callHash, readEvent, stillRunning, terminalSecret } from './ballpark-lib.mjs';
 
 const RETRY_MS = 2000;
 const CONNECT_MS = 5000;
@@ -23,7 +23,7 @@ const stop = ev.hook_event_name === 'Stop';
 const { hook_event_name, session_id, cwd, prompt_id, agent_id, agent_type, tool_name, tool_input } = ev;
 // The id stays the same after a reconnect, so the app doesn't take an old reply or request for a new one.
 const body = JSON.stringify({ id: randomUUID(), at: Date.now(), hook_event_name, session_id, cwd, prompt_id,
-  ...(stop ? { reply: ev.last_assistant_message,
+  ...(stop ? { reply: ev.last_assistant_message, background: stillRunning(ev),
     helpers: (ev.background_tasks ?? []).some((t) => t.type === 'subagent' && t.status === 'running') }
     : { agent_id, agent_type, call: callHash(ev), tool_name, tool_input }) },
 (_, v) => (typeof v === 'string' ? v.slice(0, MAX_STR) : v));

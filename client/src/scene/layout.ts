@@ -284,7 +284,7 @@ export interface Placement {
 
 /**
  * Where every roster player goes. Players with a card stand in line at the manager, in the order of the cards, or in the
- * trainer's room; other idle/waiting/done/error players sit in the dugout.
+ * trainer's room, unless something of theirs still runs in the background; other idle/waiting/done/error players sit in the dugout.
  */
 export function placements(state: Pick<BallparkState, 'roster' | 'assignments' | 'terminals'> & { jobs?: Job[] },
   now = Date.now()): Placement[] {
@@ -292,7 +292,7 @@ export function placements(state: Pick<BallparkState, 'roster' | 'assignments' |
   const carded = new Map<string, Target>();
   const line: string[] = [];
   for (const c of cards({ ...state, jobs: state.jobs ?? [] })) {
-    if (!c.playerId || carded.has(c.playerId)) continue;
+    if (!c.playerId || c.background || carded.has(c.playerId)) continue;
     carded.set(c.playerId, c.kind === 'broke' ? 'trainer' : 'manager');
     if (c.kind !== 'broke') line.push(c.playerId);
   }

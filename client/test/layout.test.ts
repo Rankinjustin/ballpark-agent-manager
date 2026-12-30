@@ -134,7 +134,7 @@ describe('layout', () => {
   });
 
   it('players with a card stand in line in the order of the cards, or in the trainer\'s room', () => {
-    const [a, b, c, d, e, f] = roster.map((p) => p.id);
+    const [a, b, c, d, e, f, g] = roster.map((p) => p.id);
     const job = (id: string, phase: Job['phase'], at: number, ask = false): Job => ({
       id, playerId: 'x', play: 'research', task: 't', cwd: 'C:/x', phase, feed: [], startedAt: 0, updatedAt: at,
       dugout: ask ? [{ id: 'q' + id, kind: 'question', text: '?', createdAt: at }] : [] });
@@ -142,16 +142,19 @@ describe('layout', () => {
       playerId, status, source: 'watch' as const, sessionId, label: '', lastActivity: '', cwd: '', startedAt: 0, updatedAt: 0 });
     const state = { roster, unassigned: [],
       assignments: [seat(a!, 'job:j1', 'done'), seat(b!, 'job:j2', 'waiting'), seat(c!, 'job:j3', 'error'), seat(d!, 's1', 'done'),
-        seat(e!, 's1#h', 'working'), seat(f!, 's2', 'waiting')],
+        seat(e!, 's1#h', 'working'), seat(f!, 's2', 'waiting'), { ...seat(g!, 's3', 'working'), background: 'npm test' }],
       jobs: [job('j1', 'finished', 10), job('j2', 'waiting', 20, true), job('j3', 'broken', 1)],
       terminals: { s1: { asks: [{ id: 'p', kind: 'permission' as const, text: 'rm', at: 15, helper: 's1#h' }], queue: [], wakes: 0,
-        updatedAt: 0, reply: { text: 'ok', at: 5, shown: true } } } };
+        updatedAt: 0, reply: { text: 'ok', at: 5, shown: true } },
+      s3: { asks: [], queue: [], wakes: 0, updatedAt: 0, reply: { text: 'started', at: 1, shown: true } } } };
     const at = placements(state).filter((x) => x.assignment);
     const line = at.filter((x) => x.target === 'manager').sort((x, y) => x.slot - y.slot);
     expect(line.map((x) => [x.player.id, x.slot])).toEqual([[e, 0], [b, 1], [d, 2], [a, 3]]);
-    expect(line.map((x) => x.player.id)).toEqual(cards(state).filter((x) => x.kind !== 'broke').map((x) => x.playerId));
+    expect(line.map((x) => x.player.id)).toEqual(cards(state).filter((x) => x.kind !== 'broke' && !x.background).map((x) => x.playerId));
     expect(at.find((x) => x.player.id === c)!.target).toBe('trainer');
     expect(at.find((x) => x.player.id === f)!.target).toBe('dugout'); // waits in a session that can't be answered from here
+    expect(cards(state).at(-1)).toMatchObject({ playerId: g, background: 'npm test' });
+    expect(['manager', 'dugout']).not.toContain(at.find((x) => x.player.id === g)!.target); // has a card, but is still at work
   });
 
   it('home bullpen sits behind the left-centre wall, clear of the field and the stands', () => {

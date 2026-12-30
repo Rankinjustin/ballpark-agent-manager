@@ -145,12 +145,16 @@ function applyCore(s: BallparkState, ev: HookEvent, now: number, rng: () => numb
       const cur = s.assignments.find((a) => a.sessionId === id);
       const idle = ev.notification_type === 'idle_prompt' || /waiting for your input/i.test(ev.message ?? '');
       // And while a helper asks, it is the helper who waits.
-      if ((cur?.status === 'done' && idle) || s.terminals?.[id]?.asks.some((x) => x.helper)) return patch(s, id, { updatedAt: now });
+      if (((cur?.status === 'done' || cur?.background) && idle) || s.terminals?.[id]?.asks.some((x) => x.helper)) return patch(s, id, { updatedAt: now });
       const msg = redact((ev.message ?? '').replace(/\s+/g, ' ')).trim().slice(0, 80);
       return patch(s, id, { status: 'waiting', lastActivity: msg, updatedAt: now });
     }
-    case 'Stop':
-      return patch(s, id, { status: 'done', updatedAt: now });
+    case 'Stop': {
+      // With a command still running in the background he isn't done: Claude Code wakes him when it ends.
+      const background = redact(ev.background ?? '');
+      return patch(s, id, background ? { status: 'working', lastActivity: 'Running: ' + background, background, updatedAt: now }
+        : { status: 'done', background: undefined, updatedAt: now });
+    }
     default:
       return patch(s, id, { updatedAt: now });
   }
@@ -242,7 +246,8 @@ function enrich(s: BallparkState, ev: HookEvent, now: number, deps: HookDeps): B
       m.tools = [];
     }
   } else if (name === 'Stop' && !ev.agent_id) {
-    delete m.testing;
+    if (m.testing?.bg && cur.background) p.status = 'testing';
+    else delete m.testing;
   } else if (name === 'PreToolUse') {
     const cmd = strOf(input?.command);
     const isTest = SHELLS.has(toolName) && isTestCommand(cmd);

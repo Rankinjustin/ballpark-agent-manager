@@ -1,6 +1,6 @@
 // Claude Code hook: forwards a trimmed copy of the hook event JSON (stdin) to the Brewers Ballpark server.
 // No dependencies, no output, always exits 0, and never outlives its 500 ms deadline.
-import { appUrl, callHash, readEvent, terminalSecret } from './ballpark-lib.mjs';
+import { appUrl, callHash, readEvent, stillRunning, terminalSecret } from './ballpark-lib.mjs';
 
 const DEADLINE_MS = 500;
 const started = Date.now();
@@ -33,6 +33,7 @@ async function main() {
   const o = await readEvent();
   if (!o) return;
   const ev = pick(o, EVENT_KEYS);
+  if (o.hook_event_name === 'Stop') ev.background = stillRunning(o);
   const secret = terminalSecret();
   if (secret) {
     // The page shows this session's conversation, and clears a permission card when its tool is done.

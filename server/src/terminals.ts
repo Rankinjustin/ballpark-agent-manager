@@ -59,6 +59,7 @@ export class Terminals {
     cardDelayMs?: number; checkMs?: number }) {
     this.prune();
     this.timers.add(setInterval(() => this.prune(), DAY_MS));
+    this.timers.add(setInterval(() => void this.checkRunning(), 12 * (o.checkMs ?? 5000)));
     for (const [sid, t] of Object.entries(o.state().terminals ?? {})) if (t.reply && !t.reply.shown) this.showLater(sid, t.reply.at);
   }
 
@@ -105,7 +106,7 @@ export class Terminals {
 
   private turnDone(sid: string, b: Body): void {
     this.dropAsks((a) => a.sid === sid && !a.helper);
-    this.o.event({ hook_event_name: 'Stop', session_id: sid, cwd: text(b.cwd) });
+    this.o.event({ hook_event_name: 'Stop', session_id: sid, cwd: text(b.cwd), background: text(b.background) });
     // A message that was handed over started this turn, also when the event that says so got lost.
     const queue = this.received(sid, (m) => !!m.sent);
     const at = Date.now();
@@ -178,6 +179,23 @@ export class Terminals {
       }
       this.checkLater();
     }, Math.min(12 * step, Math.max(step, (Date.now() - Math.max(...since)) / 10)));
+  }
+
+  /**
+   * A background command that the owner stops in the terminal ends without an event. Claude Code calls a session busy for as long as
+   * one runs, so an idle session has none left.
+   */
+  private async checkRunning(): Promise<void> {
+    const running = this.o.state().assignments.filter((a) => a.background);
+    if (!running.length) return;
+    const open = await this.o.sessions().catch((): SessionInfo[] => []);
+    if (this.closed) return;
+    for (const a of running) {
+      // Not when something happened to him meanwhile: the list can be older than that.
+      if (this.o.state().assignments.includes(a) && open.find((x) => x.sessionId === a.sessionId)?.status === 'idle') {
+        this.o.event({ hook_event_name: 'Stop', session_id: a.sessionId });
+      }
+    }
   }
 
   /** Lets the hook beside an idle session go. */
