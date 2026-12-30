@@ -50,7 +50,8 @@ function patch(m: THREE.MeshStandardMaterial, u: Record<string, THREE.IUniform>,
   return m;
 }
 
-export interface GroundMap { mask: THREE.Texture; x0: number; z0: number; size: number }
+/** `paint`: a picture lying on the grass around the origin, `long` metres along z and `wide` metres along x, its left end at -z. */
+export interface GroundMap { mask: THREE.Texture; x0: number; z0: number; size: number; paint?: { map: THREE.Texture; long: number; wide: number } }
 const COLOURS = { clay: '#8c6048', track: '#6f4a37', grass: '#43672f', mown: '#51723d', concrete: '#6d6f73' };
 export const CHALK = '#e9e6dc';
 
@@ -58,10 +59,11 @@ export const CHALK = '#e9e6dc';
  * The ground. The mask says what is where: red = dirt (full: infield clay, less: warning track), green = grass (full: mown toward
  * you, less: away from you), blue = chalk, black = concrete.
  */
-export function groundMaterial({ mask, x0, z0, size }: GroundMap): THREE.MeshStandardMaterial {
+export function groundMaterial({ mask, x0, z0, size, paint }: GroundMap): THREE.MeshStandardMaterial {
   return patch(new THREE.MeshStandardMaterial({ roughness: 1 }),
-    { uMask: { value: mask }, uGrass: photo('grass'), uClay: photo('clay'), uGrassN: photo('grass-normal'), uClayN: photo('clay-normal') },
-    `uniform sampler2D uMask, uGrass, uClay, uGrassN, uClayN;
+    { uMask: { value: mask }, uGrass: photo('grass'), uClay: photo('clay'), uGrassN: photo('grass-normal'), uClayN: photo('clay-normal'),
+      ...(paint ? { uPaint: { value: paint.map } } : {}) },
+    `uniform sampler2D uMask, uGrass, uClay, uGrassN, uClayN${paint ? ', uPaint' : ''};
     const mat2 TURN = mat2(0.8, 0.6, -0.6, 0.8);
     float grassy;`,
     [['#include <map_fragment>', `
@@ -80,19 +82,21 @@ export function groundMaterial({ mask, x0, z0, size }: GroundMap): THREE.MeshSta
     // Patches of wear and moisture, tens of metres wide.
     float wear = dot(texture2D(uGrass, TURN * wp / 47.0).rgb / ${mean('grass')} + texture2D(uClay, wp / 83.0).rgb / ${mean('clay')}, vec3(1.0 / 6.0));
     diffuseColor.rgb = mix(mix(${rgb(COLOURS.concrete)}, dirt, smoothstep(0.25, 0.45, mask.r)), grass, grassy) * mix(1.0, wear, 0.55);
-    diffuseColor.rgb = mix(diffuseColor.rgb, ${rgb(CHALK)}, mask.b * 0.8);`],
+    diffuseColor.rgb = mix(diffuseColor.rgb, ${rgb(CHALK)}, mask.b * 0.8);${!paint ? '' : `
+    vec4 paint = texture2D(uPaint, vec2(wp.y / ${paint.long.toFixed(1)} + 0.5, 0.5 + wp.x / ${paint.wide.toFixed(1)}));
+    if (abs(wp.x) < ${(paint.wide / 2).toFixed(2)} && abs(wp.y) < ${(paint.long / 2).toFixed(2)}) diffuseColor.rgb = mix(diffuseColor.rgb, paint.rgb * pow(grassPhoto, vec3(0.7)), paint.a * 0.86);`}`],
     ['#include <normal_fragment_maps>', `
     vec2 bump = mix(texture2D(uClayN, wp / 2.6).xy, texture2D(uGrassN, wp / 1.9).xy, grassy) * 2.0 - 1.0;
     normal = normalize(normal + (viewMatrix * vec4(bump.x, 0.0, -bump.y, 0.0)).xyz * 0.9);`]]);
 }
 
 /** Walls and stands: brick where the painted colour is brick red, concrete on the rest. */
-export function wallMaterial(params: THREE.MeshStandardMaterialParameters): THREE.MeshStandardMaterial {
+export function wallMaterial(params: THREE.MeshStandardMaterialParameters, centre = 45): THREE.MeshStandardMaterial {
   return patch(new THREE.MeshStandardMaterial(params), { uConcrete: photo('concrete'), uBrick: photo('brick') },
     'uniform sampler2D uConcrete, uBrick;',
     [['#include <color_fragment>', `
     vec3 facing = abs(normalize(cross(dFdx(vW), dFdy(vW))));
-    vec2 along = vec2(atan(vW.x, vW.z - 45.0) * 105.0, vW.y); // around the park, up
+    vec2 along = vec2(atan(vW.x, vW.z - ${centre.toFixed(1)}) * 105.0, vW.y); // around the park, up
     vec2 at = facing.y > 0.6 ? vW.xz : along;
     vec3 concrete = texture2D(uConcrete, at / 3.1).rgb / ${mean('concrete')} * mix(vec3(1.0), texture2D(uConcrete, at / 24.0).rgb / ${mean('concrete')}, 0.8);
     float red = smoothstep(0.06, 0.16, diffuseColor.r - diffuseColor.b);

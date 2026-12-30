@@ -9,10 +9,10 @@ const WEDGES = 32;
 const DECKS = [11, 21];
 
 /** Groups the seats by direction from the field and by deck. */
-export function sections(seats: readonly Seat[]): Seat[][] {
+export function sections(seats: readonly Seat[], centre = 45): Seat[][] {
   const out: Seat[][] = Array.from({ length: WEDGES * (DECKS.length + 1) }, () => []);
   for (const s of seats) {
-    const turn = (Math.atan2(s.x, s.z - 45) / (2 * Math.PI) + 1) % 1;
+    const turn = (Math.atan2(s.x, s.z - centre) / (2 * Math.PI) + 1) % 1;
     out[Math.floor(turn * WEDGES) * (DECKS.length + 1) + DECKS.filter((y) => s.y > y).length]!.push(s);
   }
   return out.filter((s) => s.length > 0);

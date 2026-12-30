@@ -117,12 +117,12 @@ export function netTexture(): THREE.CanvasTexture {
   return toTexture(c, { repeat: true });
 }
 
-/** LED panel: dark navy with a faint dot grid. */
-export function ledTexture(w: number, h: number, dots: number): THREE.CanvasTexture {
+/** LED panel: dark with a faint dot grid. */
+export function ledTexture(w: number, h: number, dots: number, dark = '#0a1830', grid = 'rgba(80,120,190,0.18)'): THREE.CanvasTexture {
   const [c, ctx] = canvas(w, h);
-  ctx.fillStyle = '#0a1830';
+  ctx.fillStyle = dark;
   ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = 'rgba(80,120,190,0.18)';
+  ctx.fillStyle = grid;
   for (let y = dots / 2; y < h; y += dots) for (let x = dots / 2; x < w; x += dots) ctx.fillRect(x, y, 2, 2);
   return toTexture(c);
 }

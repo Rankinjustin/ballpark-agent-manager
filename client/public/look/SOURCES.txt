@@ -1,4 +1,4 @@
-All files in this folder are public domain (CC0 1.0).
+All files in this folder are public domain (CC0 1.0), except packers-g.svg: see the end.
 
 grass.jpg, grass-normal.jpg   Grass001     https://ambientcg.com/a/Grass001
 clay.jpg, clay-normal.jpg     Ground080    https://ambientcg.com/a/Ground080
@@ -14,3 +14,8 @@ player.bin, player-0.jpg, player-1.jpg, player-2.jpg, player-folds.jpg
                               eyes, clothes, shoes; the folder's fetch.mjs lists each one)
                               https://github.com/makehumancommunity/makehuman (makehuman/data)
                               https://files.makehumancommunity.org/asset_packs/makehuman_system_assets/
+
+packers-g.svg                 The Green Bay Packers' logo, as published on Wikimedia Commons. Too simple a
+                              shape for copyright, but a trademark of the Green Bay Packers. This is a fan
+                              project; the team and the league have nothing to do with it.
+                              https://commons.wikimedia.org/wiki/File:Green_Bay_Packers_logo.svg

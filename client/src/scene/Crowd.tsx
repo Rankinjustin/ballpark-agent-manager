@@ -14,7 +14,7 @@ const GREENS = ['#1e5a3a', '#174a2f'];
 
 type Shapes = Record<'seat' | 'fan', { near: THREE.BufferGeometry; far: THREE.BufferGeometry }> & { mat: THREE.Material };
 
-function Section({ seats, seed, shapes }: { seats: Seat[]; seed: number; shapes: Shapes }) {
+function Section({ seats, seed, shapes, chairs, shirts }: { seats: Seat[]; seed: number; shapes: Shapes; chairs: boolean; shirts: string[] }) {
   const seatRef = useRef<THREE.InstancedMesh>(null);
   const fanRef = useRef<THREE.InstancedMesh>(null);
   const taken = useMemo(() => { const r = rng(seed); return seats.filter(() => r() < FANS); }, [seats, seed]);
@@ -35,8 +35,8 @@ function Section({ seats, seed, shapes }: { seats: Seat[]; seed: number; shapes:
       m.computeBoundingSphere();
     };
     fill(seatRef.current!, seats, GREENS, 0, 0);
-    fill(fanRef.current!, taken, SHIRTS, 0.12, 0.5);
-  }, [seats, taken, seed]);
+    fill(fanRef.current!, taken, shirts, 0.12, 0.5);
+  }, [seats, taken, seed, shirts]);
 
   useFrame(({ camera }) => {
     const seat = seatRef.current!, fan = fanRef.current!, s = seat.boundingSphere!;
@@ -47,18 +47,19 @@ function Section({ seats, seed, shapes }: { seats: Seat[]; seed: number; shapes:
 
   return (
     <>
-      <instancedMesh ref={seatRef} args={[shapes.seat.far, shapes.mat, seats.length]} receiveShadow />
+      <instancedMesh ref={seatRef} args={[shapes.seat.far, shapes.mat, seats.length]} receiveShadow visible={chairs} />
       <instancedMesh ref={fanRef} args={[shapes.fan.far, shapes.mat, taken.length]} receiveShadow />
     </>
   );
 }
 
-export function Crowd({ seats }: { seats: Seat[] }) {
-  const parts = useMemo(() => sections(seats), [seats]);
+/** `centre`: the middle of the field on the z axis. Without `chairs` the seats are benches, which the stand already has. */
+export function Crowd({ seats, centre = 45, chairs = true, shirts = SHIRTS }: { seats: Seat[]; centre?: number; chairs?: boolean; shirts?: string[] }) {
+  const parts = useMemo(() => sections(seats, centre), [seats, centre]);
   const shapes = useMemo<Shapes>(() => ({
     seat: { near: seatGeometry(true), far: seatGeometry(false) },
     fan: { near: fanGeometry(true), far: fanGeometry(false) },
     mat: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.75 }),
   }), []);
-  return <>{parts.map((s, i) => <Section key={i} seats={s} seed={i * 2 + 9} shapes={shapes} />)}</>;
+  return <>{parts.map((s, i) => <Section key={i} seats={s} seed={i * 2 + 9} shapes={shapes} chairs={chairs} shirts={shirts} />)}</>;
 }

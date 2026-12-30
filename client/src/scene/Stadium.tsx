@@ -1,7 +1,6 @@
 // Seating bowl, outfield wall and scoreboard frame, generated from the field boundary. Styled after the
 // Milwaukee park: four decks foul pole to foul pole, two bleacher tiers in the outfield, green seats.
-import { useEffect, useMemo } from 'react';
-import { useThree } from '@react-three/fiber';
+import { useMemo } from 'react';
 import * as THREE from 'three';
 import { Landmarks } from './Landmarks';
 import { WALL_H, profile, ringFromBoundary, type Ring, type Seg } from './bowlProfile';
@@ -245,7 +244,7 @@ function Scoreboard() {
           <meshStandardMaterial color="#1b2f50" roughness={0.6} />
         </mesh>
       ))}
-      <ScoreboardText />
+      <ScoreboardText width={w} height={h} />
     </group>
   );
 }
@@ -264,15 +263,6 @@ function Ribbon({ geometry }: { geometry: THREE.BufferGeometry }) {
   );
 }
 
-/** Dev-only handle on the orbit controls, so screenshot scripts can frame the camera. */
-function DevControlsHandle() {
-  const controls = useThree((s) => s.controls);
-  useEffect(() => {
-    if (import.meta.env.DEV) Object.assign(window, { __controls: controls });
-  }, [controls]);
-  return null;
-}
-
 export function Stadium() {
   const { ring, bowl } = useMemo(() => {
     const ring = ringFromBoundary();
@@ -281,7 +271,6 @@ export function Stadium() {
   const bowlMat = useMemo(() => wallMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), []);
   return (
     <group>
-      <DevControlsHandle />
       <mesh geometry={bowl.geometry} material={bowlMat} castShadow receiveShadow />
       <Crowd seats={bowl.seats} />
       <Ribbon geometry={bowl.fasciaRibbon} />

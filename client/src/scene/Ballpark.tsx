@@ -10,7 +10,8 @@ import { SkyLight } from './SkyLight';
 import { Stadium } from './Stadium';
 import { PlayerFigure } from './PlayerFigure';
 import { placements, poseSource, type Placement } from './placements';
-import { SPORT } from './sport';
+import { isFootball, SPORT } from './sport';
+import * as football from './football/World';
 import { playerObjects } from './registry';
 import { keepDrawing } from './keepDrawing';
 import { Manager } from './Manager';
@@ -128,6 +129,9 @@ function CameraRig({ controls }: { controls: React.RefObject<OrbitControlsImpl |
     return () => c.removeEventListener('start', stop);
   }, [selected, camera, controls]);
 
+  // Dev-only handle, so that screenshot scripts can frame the camera.
+  useEffect(() => { if (import.meta.env.DEV) Object.assign(window, { __controls: controls.current }); }, [controls]);
+
   useFrame((_, dt) => {
     const c = controls.current;
     if (!c) return;
@@ -159,10 +163,8 @@ export function Ballpark() {
   return (
     <>
       <SkyLight />
-      <Field />
-      <Facilities />
+      {isFootball ? <><football.Field /><football.Sideline /><football.Stadium /></> : <><Field /><Facilities /><Stadium /></>}
       <Manager />
-      <Stadium />
       <Players />
       <OrbitControls ref={controls} makeDefault enableDamping dampingFactor={0.08} target={SPORT.camera.at}
         minDistance={2.5} maxDistance={420} maxPolarAngle={Math.PI / 2 - 0.06} />

@@ -5,6 +5,7 @@ import type { PoseKind } from './drillMotion';
 import type { Target, Vec3 } from './layout';
 import type { PartnerInfo, Scene, SceneFrame } from './scene';
 import { baseball } from './baseball';
+import { football } from './football/football';
 
 export interface Sport {
   words: {
@@ -34,4 +35,6 @@ export interface Sport {
   hiddenHelpers(scenes: readonly (Scene | null)[]): number[][];
 }
 
-export const SPORT: Sport = baseball;
+/** Written into the page by the server; a change of sport is a restart, and that reloads the page. */
+export const isFootball = typeof window !== 'undefined' && window.__BALLPARK_SPORT__ === 'football';
+export const SPORT: Sport = isFootball ? football : baseball;
