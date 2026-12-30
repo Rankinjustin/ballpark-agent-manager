@@ -18,7 +18,6 @@ import { feedLine } from './jobs/streamParse';
 import { DEFAULT_CLAUDE_BIN, DEFAULT_MAX_JOBS, JobManager, LimitError } from './jobs/manager';
 import { runCheck, type RunningCheck } from './jobs/check';
 import { planCopy, removeCopy, repoOf, saveCopy, unsaved } from './jobs/copies';
-import type { LoginStart } from './login';
 import { DUGOUT_KINDS, Dugout, DugoutError, STOPPED } from './jobs/dugout';
 import { folderHolder, localFolder } from './jobs/folders';
 import type { LocalConfig } from './jobs/jobFiles';
@@ -44,7 +43,7 @@ const EARLIER_MAX = 50;
  * What clients may see: the state without the server-side goal bookkeeping (prompt text, descriptions, tool targets). Of what is
  * over, only the latest, and only what a list needs: this goes out on every change.
  */
-function clientState(s: BallparkState, extra: Pick<BallparkState, 'defaultCwd' | 'startAtLogin' | 'github'>): Omit<BallparkState, 'goalMemo'> {
+function clientState(s: BallparkState, extra: Pick<BallparkState, 'defaultCwd' | 'github'>): Omit<BallparkState, 'goalMemo'> {
   const { goalMemo: _memo, ...all } = s;
   const latest = <T extends { updatedAt: number }>(list: T[]) => new Set(list.sort((a, b) => b.updatedAt - a.updatedAt).slice(0, EARLIER_MAX));
   // A copy can hold work that isn't saved, so its job always stays in sight.
@@ -131,8 +130,8 @@ export interface ServerOpts { stateFile: string; roster: RosterEntry[]; port: nu
   clientDir?: string;
   /** Where jobs' own copies go; default `ballpark-copies` in the home folder. */
   copiesDir?: string;
-  /** Starting at sign-in, where that is available, and how the page stops the app. */
-  login?: LoginStart; quit?: () => void;
+  /** How the page stops the app. */
+  quit?: () => void;
   /** Terminal sessions (tests): see `Terminals`. */
   cardDelayMs?: number; checkMs?: number; sessions?: () => Promise<SessionInfo[]>;
   /** Branch lookup for goal tickets (tests); defaults to real `git`. */
@@ -149,7 +148,7 @@ export async function createServer(
   const github = new GitHub(join(dataDir, 'github-key'), opts.githubApi);
   const watch = new IssueWatch({ github, state: () => state, everyMs: opts.issuesMs, start: (p, i) => sendOut(p, i),
     update: (issues) => { state = { ...state, issues }; changed(); } });
-  const extra = { defaultCwd: opts.config?.defaultCwd, startAtLogin: opts.login?.on(),
+  const extra = { defaultCwd: opts.config?.defaultCwd,
     get github() { return { login: github.login, problems: watch.problems }; } };
   const clients = new Set<WebSocket>();
   let saveTimer: NodeJS.Timeout | undefined;
@@ -439,16 +438,6 @@ export async function createServer(
       }
       ok(manage((m) => m.start({ playerId, play, task, cwd, noPlan: b.plan === false, projectId: project?.id,
         ...(copy ? { copy, setup: project?.setup } : {}) })));
-      return true;
-    }
-    if (req.method === 'POST' && path === '/api/login') {
-      const { on } = await readJson(req, res);
-      if (!opts.login) throw new HttpError(409, "starting at sign-in isn't available on this system yet");
-      if (on === true && !opts.clientDir) throw new HttpError(409, 'start the ballpark with "npm start" first: at sign-in it uses the page that builds');
-      try { opts.login.set(on === true); } catch (e) { throw new HttpError(409, (e as Error).message); }
-      extra.startAtLogin = opts.login.on();
-      changed();
-      ok();
       return true;
     }
     if (req.method === 'POST' && path === '/api/quit' && opts.quit) {

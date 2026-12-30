@@ -47,20 +47,16 @@ shortcut on your desktop:
 
 ```powershell
 $s = (New-Object -ComObject WScript.Shell).CreateShortcut([Environment]::GetFolderPath('Desktop') + '\Brewers Ballpark.lnk')
-$s.TargetPath = "$env:WINDIR\System32\wscript.exe"
-$s.Arguments = "//E:JScript `"$PWD\server\open.js`""
+$s.TargetPath = $env:ComSpec
+$s.Arguments = '/c npm run open || pause'
+$s.WorkingDirectory = "$PWD"
 $s.IconLocation = "$PWD\server\ballpark.ico"
 $s.Save()
 ```
 
-It opens the page. If the ballpark isn't running, it starts it first, without a window; stop it under **All work → This app** with **Stop
-the ballpark**. The shortcut doesn't build the page, so after an update stop the ballpark and run `npm start` once. If you move this
-folder, make the shortcut again. On macOS and Linux, use `npm start` and a bookmark.
-
-**Start at sign-in (Windows).** Under **All work → This app**, turn on **Start when I sign in to Windows**. The app then runs without a
-window; open its page whenever you want it, and stop it with **Stop the ballpark** in the same place. It is off unless you turn it on.
-It adds one entry to your own sign-in list (`HKCU\Software\Microsoft\Windows\CurrentVersion\Run`), which runs `server/login.js`; turning it
-off removes the entry. Do that before you delete this folder. On macOS and Linux this isn't available yet.
+It opens the page. If the ballpark isn't running, it starts it first, in a window that stays open: closing that window stops the
+ballpark. The shortcut doesn't build the page, so after an update stop the ballpark and run `npm start` once. If you move this folder,
+make the shortcut again. On macOS and Linux, use `npm start` and a bookmark.
 
 To try it without Claude Code, run `npm run demo` while the server is running: it plays fake sessions.
 
@@ -303,8 +299,6 @@ deselect.
 - **The field stops updating, or buttons fail with "unauthorized", after a server restart.** Reload the page: its
   token changes on every start. If it still doesn't connect, type the address into the address bar instead of
   following a link (a page opened from another site gets no token).
-- **It doesn't start at sign-in.** Its output is in `data/ballpark.log`. Windows can also switch the entry off: look for *Microsoft Windows
-  Based Script Host* or *Brewers Ballpark* under Task Manager → Startup apps. After moving the folder, turn the setting off and on again.
 - **"Port 4410 is in use" on start.** The ballpark is probably already running (open its page; **All work → Stop the ballpark** stops it). To run a second
   one, set `port` in `ballpark.local.json` or `BALLPARK_PORT`.
 

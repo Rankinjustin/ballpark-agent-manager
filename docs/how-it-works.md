@@ -175,13 +175,10 @@ sends `force`. Jobs that still have a copy never drop off the list of earlier wo
   Windows: `taskkill /T /F` and a PowerShell lookup for the orphan check. macOS/Linux: each job runs in
   its own process group, killed with `kill(-pid)`; the orphan check uses `ps -o lstart=,command=`.
 
-## Starting at sign-in (Windows)
+## Starting and stopping
 
-`POST /api/login {"on": true}` adds the value *Brewers Ballpark* to the user's `Run` key:
-`wscript.exe //B //E:JScript "<app>\server\login.js"`. That script starts `node --import tsx src/index.ts --serve-client` with a hidden
-console, so nothing the jobs run opens a window either, and sends the output to `data/ballpark.log` (a new file each time). The page it
-serves is the one the last `npm start` built, so run `npm start` once after an update. If the port is taken, the second start ends quietly.
-Each copy of the app sees only its own entry; turning it on in another copy replaces it. `POST /api/quit` stops the app the way Ctrl+C does.
+`npm start` builds the page and runs the server in its terminal. `npm run open` skips the build and opens the page in the browser; if the
+port is taken it only opens the page. The app never starts by itself and always has a window. `POST /api/quit` stops it the way Ctrl+C does.
 
 ## Security model
 

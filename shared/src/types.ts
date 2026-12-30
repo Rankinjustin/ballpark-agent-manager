@@ -115,8 +115,6 @@ export interface BallparkState { roster: RosterEntry[]; assignments: Assignment[
   goalMemo?: Record<string, GoalMemo>;
   /** Added to the client copy only: the working folder the job form starts with (`ballpark.local.json`). */
   defaultCwd?: string;
-  /** Whether the app starts when the owner signs in; missing where that isn't available. Only sent, not saved. */
-  startAtLogin?: boolean;
   /** The account of the GitHub key, if there is one, and problems by project id. Only sent, not saved. */
   github?: { login?: string; problems: Record<string, GitHubProblem> } }
 export interface HookEvent { hook_event_name: string; session_id: string; cwd?: string; tool_name?: string;

@@ -22,7 +22,7 @@ clicked in a browser on the built page; the rest went through the app's routes.
 | C13 | Passed (2026-12-29) | App killed and started again: the idle terminal was reachable again, and nothing was lost or repeated. A job killed while its copy was being set up came back with Resume, and finished. A finished job's result, a job's open question and a message waiting for a busy terminal were all still there; the answer finished the job and the message arrived after the turn. |
 | C14 | Passed (2026-12-29) | A search of the page, server, tools and hooks found only the lines that let old settings and old saved jobs still load. |
 | C16 | Passed (2026-12-29), except `npm run setup` as one command | From a fresh clone of the local branch: install, typecheck, all tests and the build passed, `npm start` came up, and in the page a project was added and a Free task planned, approved, finished and checked. `npm run setup` changes the real Claude Code settings, so the hook installer was run on a scratch settings file that had other hooks in it: installed, installed again without changes, and after uninstalling the settings were the same as before. |
-| C17 | Open: a real sign-in | The setting was clicked on and off in the page, against a scratch registry key. The exact command it registers was then run by hand, with only the program paths Windows has at sign-in: the app answered within 2 s, ran a job with a shell command, and no window appeared. Starting it twice changed nothing. Stop the ballpark ended every process. Signing in to Windows with it on has not been tried. |
+| C17 | Taken out | Starting at login was removed on 2026-12-30: security software flags a script that starts a program without a window at sign-in. |
 
 Also seen:
 

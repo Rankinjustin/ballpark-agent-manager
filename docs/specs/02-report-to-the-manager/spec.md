@@ -81,9 +81,8 @@ own session files aren't used, because their format changes between versions. Co
 
 ## Starting at login
 
-A setting, off by default. It starts the server in the background; the page opens when the owner wants it.
-Without a window there is no Ctrl+C, so the page can also stop the app.
-Windows first; on macOS and Linux the setting says it isn't available yet.
+Built, then taken out on 2026-12-30: security software flags a script that starts a program without a window at sign-in. The app starts
+only when the owner starts it, in a window. The page can still stop it.
 
 ## What goes away
 
@@ -134,7 +133,7 @@ Checked with the real `claude` unless marked (test).
 - [ ] C15. The line in front of the manager and the cards always agree. (owner's eye)
 - [ ] C16. From a fresh clone, following only the README, someone can set it up, add a project and run a job. Uninstalling removes
       every hook it added.
-- [ ] C17. With starting at login on, the app runs after signing in, with no window. Turning it off removes it. (Windows)
+- C17. Taken out with starting at login.
 
 ## Not in this spec
 
