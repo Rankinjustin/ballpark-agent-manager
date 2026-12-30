@@ -180,8 +180,9 @@ describe('messages to a terminal session', () => {
 
   // Both hooks report the end of a turn, and either can be first.
   it.each(['waiting', 'watching'])('a command still runs in the background: he stays at work and his card says so (the %s hook first)', async (first) => {
-    const t = await setup();
-    const a = t.session();
+    const sid = randomUUID();
+    const t = await setup({ list: [{ sessionId: sid, status: 'busy' }] });
+    const a = t.session(sid);
     const tasks = { background_tasks: [{ id: 'b1', type: 'shell', status: 'running', description: 'Run all tests', command: 'npm test' }] };
     const watching = () => a.watch({ hook_event_name: 'Stop', last_assistant_message: 'Started.', ...tasks });
     await a.types('run the tests');
@@ -214,6 +215,18 @@ describe('messages to a terminal session', () => {
     await until(async () => (await a.status()) === 'done');
     expect(await t.cards()).toMatchObject([{ kind: 'result', text: 'Started.' }]);
     expect((await t.cards())[0]!.background).toBeUndefined();
+  });
+
+  it('a window with a background command that closes while no hook waits there leaves the field', async () => {
+    const list: SessionInfo[] = [];
+    const t = await setup({ list });
+    const a = t.session();
+    list.push({ sessionId: a.sid, status: 'busy' });
+    await a.watch({ hook_event_name: 'Stop', background_tasks: [{ type: 'shell', status: 'running', description: 'Dev server' }] });
+    expect(await a.status()).toBe('working');
+    list.pop();
+    await until(async () => (await a.term())?.ended);
+    expect(await a.status()).toBeUndefined();
   });
 });
 

@@ -95,13 +95,18 @@ export class Terminals {
       // A window that was just closed says nothing itself.
       void this.o.sessions().then((open) => {
         if (this.closed || this.turns.has(sid) || open.some((x) => x.sessionId === sid)) return;
-        const ev: HookEvent = { hook_event_name: 'SessionEnd', session_id: sid };
-        this.o.event(ev);
-        this.onHook(ev);
+        this.gone(sid);
       }, () => { /* it leaves the field later */ });
     });
     this.set(sid, { waiting: true, ended: false });
     this.deliver(sid);
+  }
+
+  /** A window that was closed without a word. */
+  private gone(sid: string): void {
+    const ev: HookEvent = { hook_event_name: 'SessionEnd', session_id: sid };
+    this.o.event(ev);
+    this.onHook(ev);
   }
 
   private turnDone(sid: string, b: Body): void {
@@ -188,13 +193,15 @@ export class Terminals {
   private async checkRunning(): Promise<void> {
     const running = this.o.state().assignments.filter((a) => a.background);
     if (!running.length) return;
-    const open = await this.o.sessions().catch((): SessionInfo[] => []);
-    if (this.closed) return;
+    const open = await this.o.sessions().catch(() => undefined);
+    if (this.closed || !open) return;
     for (const a of running) {
-      // Not when something happened to him meanwhile: the list can be older than that.
-      if (this.o.state().assignments.includes(a) && open.find((x) => x.sessionId === a.sessionId)?.status === 'idle') {
-        this.o.event({ hook_event_name: 'Stop', session_id: a.sessionId });
-      }
+      // Something happened to him meanwhile: the list can be older than that.
+      if (!this.o.state().assignments.includes(a)) continue;
+      const now = open.find((x) => x.sessionId === a.sessionId);
+      if (now?.status === 'idle') this.o.event({ hook_event_name: 'Stop', session_id: a.sessionId });
+      // After a restart of the app no hook may be left to notice that the window closed.
+      else if (!now && this.get(a.sessionId)) this.gone(a.sessionId);
     }
   }
 
