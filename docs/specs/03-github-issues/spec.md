@@ -1,6 +1,6 @@
 # Spec 03: GitHub issues
 
-Status: Draft, waiting for the owner's approval (rewritten 2026-12-29 for the design of spec 02)
+Status: Approved (2026-12-29), together with [plan.md](plan.md)
 
 ## In plain words
 
