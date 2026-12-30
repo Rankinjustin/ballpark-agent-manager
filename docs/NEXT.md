@@ -22,7 +22,8 @@ The build log with every decision is in `docs/history/progress.md`.
 1. **Players report to the manager** (`docs/specs/02-report-to-the-manager/`): built and checked. Open: the owner's own look. See
    `tasks.md` there. Starting at sign-in was taken out again on 2026-12-30.
 2. **GitHub issues** (`docs/specs/03-github-issues/`): built, and tried with a real repo on 2026-12-30. See `acceptance.md` there.
-3. **Other coding agents** besides Claude Code.
+3. **A new look** (`docs/specs/04-new-look/`): the realistic park is built; realistic players come next. See `tasks.md` there.
+4. **Other coding agents** besides Claude Code.
 
 ## Known gaps and backlog
 
@@ -40,7 +41,7 @@ Not blocking, roughly in order of value:
    far balls drawn large; hover tooltip can overlap the bottom legend; real-GPU frame rate never measured.
 8. The read-only guard takes any `>` for writing to a file, so a Research or Review job can't run a harmless command such as
    `node -e "() => {}"`.
-9. The README screenshot (`docs/ballpark.png`) is from 2026-11-02; retake it from a real browser after visual changes.
+9. The README screenshot (`docs/ballpark.png`) is from 2026-12-30, before the new players; retake it after that.
 
 ## Picking it up on another computer
 

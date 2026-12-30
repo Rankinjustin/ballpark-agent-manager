@@ -1,4 +1,4 @@
-// Canvas-drawn textures. Everything is generated from code; no image assets.
+// Canvas-drawn textures: lettering, boards and nets. Photographed surfaces are in photos.ts.
 import * as THREE from 'three';
 
 export const NAVY = '#12284B';

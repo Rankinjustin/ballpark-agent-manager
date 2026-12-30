@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three-stdlib';
-import { CREAM, GOLD, NAVY } from './textures';
+import { CREAM, GOLD, NAVY, glowTexture } from './textures';
 
 const C_NAVY = new THREE.Color(NAVY);
 const C_GOLD = new THREE.Color(GOLD);
@@ -172,6 +172,10 @@ function build() {
     lightBall: new THREE.SphereGeometry(0.085, 14, 10),
     ring: new THREE.RingGeometry(0.42, 0.56, 40).rotateX(-Math.PI / 2),
     material: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.02 }),
+    // The shadow under his feet. The sun is high, so it is hardly longer than he is wide.
+    spot: new THREE.PlaneGeometry(1.5, 1.2).rotateX(-Math.PI / 2),
+    spotMaterial: new THREE.MeshBasicMaterial({ map: glowTexture(), color: '#000000', transparent: true, opacity: 0.6,
+      depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4 }),
   };
 }
 

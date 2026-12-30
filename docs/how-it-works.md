@@ -97,7 +97,8 @@ oldest first. A session that can't be answered from the page (VS Code panel, des
 
 The page draws only when something moves: about 30 pictures a second while a player is working or walking, more while you move the
 view, and practically none when everyone stands still (`client/src/scene/keepDrawing.ts`). Anything new that moves by itself must call
-`keepDrawing()` from its `useFrame`.
+`keepDrawing()` from its `useFrame`. Shadows of buildings are drawn once, at the start (`SkyLight.tsx`), so something that moves can't cast
+one; figures have a soft spot under their feet instead.
 
 ### Moving a session
 

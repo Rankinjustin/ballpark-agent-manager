@@ -21,7 +21,7 @@ import { useHover } from '../store';
 export { applyPose } from './Rig';
 
 export const STATUS_COLOR: Record<PlayerStatus, string> = {
-  idle: '#9aa3ad', working: '#36d46b', waiting: '#ffb020', testing: '#3d8bff', done: '#FFC52F', error: '#ff3b3b',
+  idle: '#9aa3ad', working: '#36d46b', waiting: '#ff7a1a', testing: '#3d8bff', done: '#FFC52F', error: '#ff3b3b',
 };
 
 const NAMEPLATE_RANGE = 25;

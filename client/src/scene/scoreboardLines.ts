@@ -4,6 +4,8 @@ import type { BallparkState, RosterEntry } from '@bb/shared';
 export interface ScoreboardText { lines: string[]; counts: string; more: number }
 
 const MAX_LABEL = 20;
+/** A longer line runs over the edge of the board. */
+const MAX_LINE = 41;
 
 function trunc(s: string, n: number): string {
   // ASCII only: the bundled board font has no other glyphs, and a missing glyph makes troika fetch a fallback font.
@@ -25,8 +27,9 @@ export function scoreboardLines(state: BallparkState, roster: readonly RosterEnt
   const lines = rows.slice(0, max).map((a) => {
     const p = byId.get(a.playerId)!;
     // The goal sentence when the server has one; else the job label, else what he is doing now.
-    const label = trunc(a.goal || a.label || a.lastActivity || '', MAX_LABEL);
-    return `#${p.number} ${surname(p.name)}  ${label ? label + '  ' : ''}${a.status.toUpperCase()}`;
+    const who = `#${p.number} ${surname(p.name)}  `, status = a.status.toUpperCase();
+    const label = trunc(a.goal || a.label || a.lastActivity || '', Math.min(MAX_LABEL, MAX_LINE - who.length - status.length - 2));
+    return `${who}${label ? label + '  ' : ''}${status}`;
   });
   const n = (f: (s: string) => boolean) => rows.filter((a) => f(a.status)).length;
   const active = n((s) => s === 'working' || s === 'testing');

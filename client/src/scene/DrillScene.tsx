@@ -138,8 +138,7 @@ export const DrillScene = forwardRef<DrillSceneHandle, { ctx: SceneCtx; hidden?:
       <group position={ctx.anchor} rotation-y={ctx.facing}>
         {ballIdx.map((i) => (
           <group key={i}>
-            <mesh ref={(o) => { balls.current[i] = o; }} geometry={S.ball} material={S.ballMat} visible={false}
-              castShadow />
+            <mesh ref={(o) => { balls.current[i] = o; }} geometry={S.ball} material={S.ballMat} visible={false} />
             {[0, 1, 2].map((k) => (
               <mesh key={k} ref={(o) => { trails.current[i * 3 + k] = o; }} geometry={S.ball} material={S.trailMats[k]}
                 visible={false} />

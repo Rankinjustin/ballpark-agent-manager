@@ -81,21 +81,20 @@ interface RigProps {
   prop: RigProp;
   gloveLeft: boolean;
   bone: (k: keyof Bones) => (o: THREE.Group | null) => void;
-  shadows?: boolean;
   children?: React.ReactNode;
 }
 
 /** The articulated figure. Pose it with applyPose. */
-export function Rig({ skin, letters, prop, gloveLeft, bone, shadows = true, children }: RigProps) {
+export function Rig({ skin, letters, prop, gloveLeft, bone, children }: RigProps) {
   const P = figureParts();
   const m = P.material;
   const head = P.heads[skin % P.heads.length]!;
   const fore = P.forearms[skin % P.forearms.length]!;
   const leg = (side: 1 | -1, t: keyof Bones, k: keyof Bones) => (
     <group ref={bone(t)} position={[side * 0.105, 0, 0]}>
-      <mesh geometry={P.thigh} material={m} castShadow={shadows} />
+      <mesh geometry={P.thigh} material={m} />
       <group ref={bone(k)} position={[0, -0.45, 0]}>
-        <mesh geometry={P.shin} material={m} castShadow={shadows} />
+        <mesh geometry={P.shin} material={m} />
       </group>
     </group>
   );
@@ -103,36 +102,38 @@ export function Rig({ skin, letters, prop, gloveLeft, bone, shadows = true, chil
     const hasGlove = prop === 'glove' && (side === 1) === gloveLeft;
     return (
       <group ref={bone(s)} position={[side * SHOULDER_X, SHOULDER_Y, 0]}>
-        <mesh geometry={P.upperArm} material={m} castShadow={shadows} />
+        <mesh geometry={P.upperArm} material={m} />
         <group ref={bone(e)} position={[0, -UPPER_ARM, 0]}>
-          <mesh geometry={fore} material={m} castShadow={shadows} />
-          {hasGlove && <mesh geometry={P.glove} material={m} castShadow={shadows} />}
+          <mesh geometry={fore} material={m} />
+          {hasGlove && <mesh geometry={P.glove} material={m} />}
         </group>
       </group>
     );
   };
   return (
-    <group ref={bone('root')}>
-      <group ref={bone('hips')} position={[0, 0.97, 0]}>
-        {leg(1, 'thighL', 'kneeL')}
-        {leg(-1, 'thighR', 'kneeR')}
-        <group ref={bone('torso')}>
-          <mesh geometry={P.torso} material={m} castShadow={shadows} />
-          {letters && <mesh geometry={P.letters} material={letters} />}
-          <mesh geometry={head} material={m} position={[0, 0.56, 0]} castShadow={shadows} />
-          {arm(1, 'shL', 'elL')}
-          {arm(-1, 'shR', 'elR')}
-          <group ref={bone('batPivot')} position={[0, 0.3, 0.3]}>
-            {prop === 'bat' && <mesh geometry={P.bat} material={m} position={[0, -0.12, 0]} castShadow={shadows} />}
-            {/* Fungo: longer and thinner than a game bat. */}
-            {prop === 'fungo' && (
-              <mesh geometry={P.bat} material={m} position={[0, -0.14, 0]} scale={[0.75, 1.2, 0.75]}
-                castShadow={shadows} />
-            )}
+    <>
+      <mesh geometry={P.spot} material={P.spotMaterial} position-y={0.025} />
+      <group ref={bone('root')}>
+        <group ref={bone('hips')} position={[0, 0.97, 0]}>
+          {leg(1, 'thighL', 'kneeL')}
+          {leg(-1, 'thighR', 'kneeR')}
+          <group ref={bone('torso')}>
+            <mesh geometry={P.torso} material={m} />
+            {letters && <mesh geometry={P.letters} material={letters} />}
+            <mesh geometry={head} material={m} position={[0, 0.56, 0]} />
+            {arm(1, 'shL', 'elL')}
+            {arm(-1, 'shR', 'elR')}
+            <group ref={bone('batPivot')} position={[0, 0.3, 0.3]}>
+              {prop === 'bat' && <mesh geometry={P.bat} material={m} position={[0, -0.12, 0]} />}
+              {/* Fungo: longer and thinner than a game bat. */}
+              {prop === 'fungo' && (
+                <mesh geometry={P.bat} material={m} position={[0, -0.14, 0]} scale={[0.75, 1.2, 0.75]} />
+              )}
+            </group>
           </group>
         </group>
+        {children}
       </group>
-      {children}
-    </group>
+    </>
   );
 }

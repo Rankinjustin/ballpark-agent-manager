@@ -49,7 +49,9 @@ describe('scoreboardLines', () => {
     const goal = scoreboardLines({ roster, unassigned: [], jobs: [],
       assignments: [{ ...asg('a', 'testing', 'label'), goal: 'Testing cartTotals.ts for ABC-88' }] }, roster, 5);
     expect(goal.lines[0]).toMatch(/^#27 ADAMES  Testing cartTotal.*\.\.\.  TESTING$/);
-    expect(goal.lines[0]!.length).toBeLessThanOrEqual(42);
+    const long = [{ id: 'z', name: 'Jacob Misiorowski', number: 32, position: 'P' }] as RosterEntry[];
+    const wide = scoreboardLines({ roster: long, unassigned: [], jobs: [], assignments: [asg('z', 'working', 'Working on the price label')] }, long, 5);
+    for (const l of [goal.lines[0]!, wide.lines[0]!]) expect(l.length).toBeLessThanOrEqual(41); // the board's width
     expect(s.more).toBe(1);
   });
 });

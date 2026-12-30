@@ -58,7 +58,7 @@ export function App() {
         camera={{ position: [0, 40, -46], fov: 45, near: 0.3, far: 3000 }}
         onCreated={({ gl, camera }) => {
           gl.toneMapping = THREE.ACESFilmicToneMapping;
-          gl.toneMappingExposure = 1.05;
+          gl.toneMappingExposure = 0.8;
           if (import.meta.env.DEV) Object.assign(window, { __gl: gl, __camera: camera });
         }}
         onPointerMissed={() => select(null)}>

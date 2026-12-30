@@ -1,20 +1,22 @@
 // Seating bowl, outfield wall and scoreboard frame, generated from the field boundary. Styled after the
 // Milwaukee park: four decks foul pole to foul pole, two bleacher tiers in the outfield, green seats.
-import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Landmarks } from './Landmarks';
 import { WALL_H, profile, ringFromBoundary, type Ring, type Seg } from './bowlProfile';
+import { wallMaterial } from './photos';
+import { Crowd } from './Crowd';
+import type { Seat } from './crowdParts';
 import { Roof } from './Roof';
 import { ScoreboardText } from './Scoreboard';
 import { SCOREBOARD } from './layout';
-import { CREAM, GOLD, NAVY, facadeTexture, fenceTexture, ledTexture, netTexture, ribbonTexture, rng } from './textures';
+import { GOLD, NAVY, facadeTexture, fenceTexture, ledTexture, netTexture, ribbonTexture } from './textures';
 
 const SEG_COLOR: Record<Seg, THREE.Color> = {
   wall: new THREE.Color(NAVY),
-  tread: new THREE.Color('#9a9c9c'),
-  riser: new THREE.Color('#7e8282'),
+  tread: new THREE.Color('#7f8180'),
+  riser: new THREE.Color('#5a5d5d'),
   fascia: new THREE.Color(NAVY),
   suite: new THREE.Color('#26343c'), // club-level suite glass
   facade: new THREE.Color('#9a5a43'), // brick
@@ -24,7 +26,7 @@ const EYE_COLOR = new THREE.Color('#14261c');
 
 interface Bowl {
   geometry: THREE.BufferGeometry;
-  seats: { x: number; y: number; z: number; yaw: number }[];
+  seats: Seat[];
   fasciaRibbon: THREE.BufferGeometry;
 }
 
@@ -116,7 +118,7 @@ function buildBowl(ring: Ring[]): Bowl {
 
 /** Outer wall: brick with tall arched windows under a navy and gold cornice, wrapped around the bowl. */
 function Facade({ ring }: { ring: Ring[] }) {
-  const { geo, tex } = useMemo(() => {
+  const { geo, mat } = useMemo(() => {
     const n = ring.length;
     const p: number[] = [], uv: number[] = [];
     let u = 0;
@@ -135,92 +137,9 @@ function Facade({ ring }: { ring: Ring[] }) {
     g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
     g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
     g.computeVertexNormals();
-    return { geo: g, tex: facadeTexture() };
+    return { geo: g, mat: wallMaterial({ map: facadeTexture(), roughness: 0.9, side: THREE.DoubleSide }) };
   }, [ring]);
-  return (
-    <mesh geometry={geo} castShadow receiveShadow>
-      <meshStandardMaterial map={tex} roughness={0.9} side={THREE.DoubleSide} />
-    </mesh>
-  );
-}
-
-function seatGeometry(): THREE.BufferGeometry {
-  const pan = new THREE.BoxGeometry(0.46, 0.06, 0.42).translate(0, 0.42, 0.02);
-  const back = new THREE.BoxGeometry(0.46, 0.48, 0.06).translate(0, 0.66, -0.2);
-  const g = mergeGeometries([pan.toNonIndexed(), back.toNonIndexed()].map((x) => { x.deleteAttribute('uv'); return x; }))!;
-  return g;
-}
-
-function fanGeometry(): THREE.BufferGeometry {
-  const body = new THREE.BoxGeometry(0.4, 0.55, 0.26).translate(0, 0.78, 0.0).toNonIndexed();
-  const head = new THREE.IcosahedronGeometry(0.12, 0).translate(0, 1.18, 0.02);
-  // Head colour comes from a per-vertex tint so a single instance colour can tint only the shirt.
-  const tint = (g: THREE.BufferGeometry, c: THREE.Color) => {
-    const a = new Float32Array(g.attributes.position!.count * 3);
-    for (let i = 0; i < a.length; i += 3) { a[i] = c.r; a[i + 1] = c.g; a[i + 2] = c.b; }
-    g.setAttribute('color', new THREE.BufferAttribute(a, 3));
-    g.deleteAttribute('uv');
-    return g;
-  };
-  return mergeGeometries([tint(body, new THREE.Color(1, 1, 1)), tint(head, new THREE.Color('#e0b48e'))])!;
-}
-
-const SHIRTS = [NAVY, NAVY, NAVY, GOLD, GOLD, CREAM, '#ffffff', '#6e7783', '#2f5fa8', '#b8292f'];
-
-function Seats({ seats }: { seats: Bowl['seats'] }) {
-  const seatRef = useRef<THREE.InstancedMesh>(null);
-  const fanRef = useRef<THREE.InstancedMesh>(null);
-  const { seatGeo, fanGeo, seatMat, fanMat, fans } = useMemo(() => {
-    const r = rng(42);
-    const fansIdx: number[] = [];
-    seats.forEach((_, i) => { if (r() < 0.24) fansIdx.push(i); });
-    return {
-      seatGeo: seatGeometry(),
-      fanGeo: fanGeometry(),
-      seatMat: new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.6 }),
-      fanMat: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.8 }),
-      fans: fansIdx,
-    };
-  }, [seats]);
-
-  useLayoutEffect(() => {
-    const sm = seatRef.current, fm = fanRef.current;
-    if (!sm || !fm) return;
-    const o = new THREE.Object3D();
-    const c = new THREE.Color();
-    // Dark green seats, as in the Milwaukee park.
-    const seatGreen = new THREE.Color('#1e5a3a'), seatDeep = new THREE.Color('#174a2f');
-    const r = rng(9);
-    seats.forEach((s, i) => {
-      o.position.set(s.x, s.y, s.z);
-      o.rotation.set(0, s.yaw, 0);
-      o.updateMatrix();
-      sm.setMatrixAt(i, o.matrix);
-      sm.setColorAt(i, c.copy(r() < 0.5 ? seatGreen : seatDeep));
-    });
-    fans.forEach((si, k) => {
-      const s = seats[si]!;
-      o.position.set(s.x, s.y - 0.12, s.z);
-      o.rotation.set(0, s.yaw + (r() - 0.5) * 0.5, 0);
-      o.scale.setScalar(0.92 + r() * 0.16);
-      o.updateMatrix();
-      fm.setMatrixAt(k, o.matrix);
-      fm.setColorAt(k, c.set(SHIRTS[Math.floor(r() * SHIRTS.length)]!));
-    });
-    sm.instanceMatrix.needsUpdate = true;
-    fm.instanceMatrix.needsUpdate = true;
-    if (sm.instanceColor) sm.instanceColor.needsUpdate = true;
-    if (fm.instanceColor) fm.instanceColor.needsUpdate = true;
-    sm.computeBoundingSphere();
-    fm.computeBoundingSphere();
-  }, [seats, fans]);
-
-  return (
-    <>
-      <instancedMesh ref={seatRef} args={[seatGeo, seatMat, seats.length]} receiveShadow />
-      <instancedMesh ref={fanRef} args={[fanGeo, fanMat, fans.length]} />
-    </>
-  );
+  return <mesh geometry={geo} material={mat} castShadow receiveShadow />;
 }
 
 /** Outfield fence padding strip with distance markers. */
@@ -359,13 +278,12 @@ export function Stadium() {
     const ring = ringFromBoundary();
     return { ring, bowl: buildBowl(ring) };
   }, []);
-  const bowlMat = useMemo(() => new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85,
-    side: THREE.DoubleSide }), []);
+  const bowlMat = useMemo(() => wallMaterial({ vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }), []);
   return (
     <group>
       <DevControlsHandle />
       <mesh geometry={bowl.geometry} material={bowlMat} castShadow receiveShadow />
-      <Seats seats={bowl.seats} />
+      <Crowd seats={bowl.seats} />
       <Ribbon geometry={bowl.fasciaRibbon} />
       <Facade ring={ring} />
       <FenceWall ring={ring} />

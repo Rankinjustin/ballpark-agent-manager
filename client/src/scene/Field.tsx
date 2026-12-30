@@ -4,7 +4,8 @@ import {
   BULLPEN_MOUND_LOCAL, BULLPEN_PLATE_LOCAL, coachBoxLines, FIRST, MOUND, MOUND_HEIGHT,
   MOUND_RADIUS, ON_DECK, SECOND, THIRD, ZONES, fenceDistance, fieldBoundary, groundY, zoneToWorld, type Zone,
 } from './layout';
-import { GOLD, NAVY, rng, toTexture } from './textures';
+import { CHALK, groundMaterial } from './photos';
+import { GOLD, NAVY, toTexture } from './textures';
 
 // Ground canvas covers x in [-X0, X0], z in [Z0, Z0 + SIZE].
 const SIZE = 330;
@@ -12,10 +13,12 @@ const X0 = SIZE / 2;
 const Z0 = -75;
 const PX = 4096;
 
-const GRASS = '#3f7f37';
-const DIRT = '#b5774a';
-const TRACK = '#8f5c3a';
-const CHALK = 'rgba(250,250,245,0.95)';
+// What the map says is where; groundMaterial (photos.ts) reads it.
+const CONCRETE = '#000000';
+const GRASS = '#00cc00';
+const MOWN = '#00ff00';
+const DIRT = '#ff0000';
+const TRACK = '#b30000';
 
 function insetLoop(pts: { x: number; z: number }[], d: number): [number, number][] {
   // Pull each point toward the field by d along its averaged inward normal.
@@ -37,11 +40,6 @@ function pathLoop(ctx: CanvasRenderingContext2D, pts: [number, number][]) {
   ctx.closePath();
 }
 
-function pathLine(ctx: CanvasRenderingContext2D, pts: [number, number][]) {
-  ctx.beginPath();
-  pts.forEach(([x, z], i) => (i ? ctx.lineTo(x, z) : ctx.moveTo(x, z)));
-}
-
 function zoneRect(ctx: CanvasRenderingContext2D, z: Zone, lx: number, lz: number, w: number, d: number) {
   const pts: [number, number][] = [
     zoneToWorld(z, lx - w / 2, lz - d / 2), zoneToWorld(z, lx + w / 2, lz - d / 2),
@@ -50,16 +48,16 @@ function zoneRect(ctx: CanvasRenderingContext2D, z: Zone, lx: number, lz: number
   pathLoop(ctx, pts);
 }
 
+/** A map of the ground: clay, warning track, grass and its mowing, chalk. */
 function paintField(): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = c.height = PX;
   const ctx = c.getContext('2d')!;
   const s = PX / SIZE;
   ctx.setTransform(s, 0, 0, s, X0 * s, -Z0 * s); // draw in metres
-  const r = rng(7);
 
   // Concourse concrete everywhere outside the field.
-  ctx.fillStyle = '#6d6f73';
+  ctx.fillStyle = CONCRETE;
   ctx.fillRect(-X0, Z0, SIZE, SIZE);
 
   const boundary = fieldBoundary();
@@ -81,16 +79,11 @@ function paintField(): HTMLCanvasElement {
   for (let i = -60; i < 60; i++) {
     for (let j = -60; j < 60; j++) {
       if ((i + j) % 2 === 0) continue;
-      ctx.fillStyle = 'rgba(255,255,230,0.075)';
+      ctx.fillStyle = MOWN;
       ctx.fillRect(i * band, j * band, band, band);
     }
   }
   ctx.restore();
-  // Grass grain.
-  for (let i = 0; i < 70000; i++) {
-    ctx.fillStyle = r() < 0.5 ? 'rgba(20,60,15,0.18)' : 'rgba(170,210,120,0.10)';
-    ctx.fillRect(-X0 + r() * SIZE, Z0 + r() * SIZE, 0.25, 0.06 + r() * 0.2);
-  }
   ctx.restore();
 
   // Infield dirt: radius 95 ft from the rubber, clipped a little past the foul lines.
@@ -116,7 +109,7 @@ function paintField(): HTMLCanvasElement {
   ctx.rotate(Math.PI / 4);
   for (let i = -10; i < 10; i++) {
     if (i % 2) continue;
-    ctx.fillStyle = 'rgba(255,255,230,0.07)';
+    ctx.fillStyle = MOWN;
     ctx.fillRect(i * 3, -40, 3, 80);
   }
   ctx.restore();
@@ -131,51 +124,8 @@ function paintField(): HTMLCanvasElement {
   ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(FIRST[0], FIRST[1]); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(THIRD[0], THIRD[1]); ctx.stroke();
 
-  // Dirt texture speckle over everything brown.
-  for (let i = 0; i < 26000; i++) {
-    const a = r() * Math.PI * 2, d = Math.sqrt(r()) * 33;
-    ctx.fillStyle = r() < 0.5 ? 'rgba(90,50,25,0.16)' : 'rgba(235,190,140,0.14)';
-    ctx.fillRect(MOUND[0] + Math.cos(a) * d, MOUND[1] + Math.sin(a) * d, 0.12, 0.12);
-  }
-
-  // Chalk: foul lines to the corners.
-  ctx.strokeStyle = CHALK;
-  ctx.lineWidth = 0.1;
-  const lineLen = fenceDistance(Math.PI / 4) + 1;
-  for (const sx of [-1, 1]) {
-    ctx.beginPath();
-    ctx.moveTo(sx * 0.6, 0.6);
-    ctx.lineTo(sx * lineLen * Math.SQRT1_2, lineLen * Math.SQRT1_2);
-    ctx.stroke();
-  }
-  // Batter's and catcher's boxes.
-  ctx.lineWidth = 0.08;
-  for (const sx of [-1, 1]) ctx.strokeRect(sx * 0.98 - 0.61, -0.75, 1.22, 1.83);
-  ctx.beginPath();
-  ctx.moveTo(-0.55, -0.75); ctx.lineTo(-0.55, -3.0); ctx.lineTo(0.55, -3.0); ctx.lineTo(0.55, -0.75);
-  ctx.stroke();
-  // Running lane, last 45 ft to first.
-  ctx.beginPath();
-  const lane = (t: number, off: number): [number, number] =>
-    [-(t * Math.SQRT1_2) - off * Math.SQRT1_2, t * Math.SQRT1_2 - off * Math.SQRT1_2];
-  ctx.moveTo(...lane(13.7, 0.91)); ctx.lineTo(...lane(27.4, 0.91));
-  ctx.stroke();
-  // Coaches' boxes (OBR Diagram No. 1): open three-sided boxes in foul ground, level with first and third.
-  for (const side of [-1, 1] as const) {
-    pathLine(ctx, coachBoxLines(side));
-    ctx.stroke();
-  }
-  // On-deck circles (OBR Diagram No. 1): navy with a gold ring.
-  for (const [ox, oz] of ON_DECK.centers) {
-    ctx.fillStyle = NAVY;
-    ctx.beginPath(); ctx.arc(ox, oz, ON_DECK.radius, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = GOLD;
-    ctx.lineWidth = 0.15;
-    ctx.stroke();
-  }
-
   // Dugout pad, bullpen dirt and cage turf.
-  ctx.fillStyle = '#7b7d82';
+  ctx.fillStyle = CONCRETE;
   zoneRect(ctx, ZONES.dugout, 0, 0, ZONES.dugout.w + 1, ZONES.dugout.d + 0.6);
   ctx.fill();
   ctx.fillStyle = TRACK;
@@ -191,7 +141,54 @@ function paintField(): HTMLCanvasElement {
   ctx.fill();
   const bp = zoneToWorld(ZONES.bullpen, ...BULLPEN_PLATE_LOCAL);
   ctx.beginPath(); ctx.arc(bp[0], bp[1], 2.4, 0, Math.PI * 2); ctx.fill();
+  // Chalk dust under the strips of chalkGeometry, which are too thin to show from far away. Added to what is there.
+  ctx.globalCompositeOperation = 'lighter';
+  ctx.strokeStyle = '#0000ff';
+  for (const { pts, width } of chalkLines()) {
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    pts.forEach(([x, z], i) => (i ? ctx.lineTo(x, z) : ctx.moveTo(x, z)));
+    ctx.stroke();
+  }
   return c;
+}
+
+/** Every chalk line, with its width. */
+function chalkLines(): { pts: [number, number][]; width: number }[] {
+  const out: { pts: [number, number][]; width: number }[] = [];
+  const line = (pts: [number, number][], width: number) => out.push({ pts, width });
+  const lineLen = fenceDistance(Math.PI / 4) + 1;
+  const lane = (t: number, off: number): [number, number] =>
+    [-(t * Math.SQRT1_2) - off * Math.SQRT1_2, t * Math.SQRT1_2 - off * Math.SQRT1_2];
+  for (const side of [-1, 1] as const) {
+    line([[side * 0.6, 0.6], [side * lineLen * Math.SQRT1_2, lineLen * Math.SQRT1_2]], 0.1); // foul line
+    const x = side * 0.98;
+    line([[x - 0.61, -0.75], [x + 0.61, -0.75], [x + 0.61, 1.08], [x - 0.61, 1.08], [x - 0.61, -0.75]], 0.08); // batter's box
+    // Coaches' boxes (OBR Diagram No. 1): open three-sided boxes in foul ground, level with first and third.
+    line(coachBoxLines(side), 0.08);
+  }
+  line([[-0.55, -0.75], [-0.55, -3], [0.55, -3], [0.55, -0.75]], 0.08); // catcher's box
+  line([lane(13.7, 0.91), lane(27.4, 0.91)], 0.08); // running lane, last 45 ft to first
+  return out;
+}
+
+/** The chalk as thin strips just above the ground, so that it stays sharp close up. */
+function chalkGeometry(): THREE.BufferGeometry {
+  const pos: number[] = [];
+  for (const { pts, width } of chalkLines()) {
+    for (let i = 1; i < pts.length; i++) {
+      const [ax, az] = pts[i - 1]!, [bx, bz] = pts[i]!;
+      const l = Math.hypot(bx - ax, bz - az), ux = ((bx - ax) / l) * (width / 2), uz = ((bz - az) / l) * (width / 2);
+      // Half a width longer at both ends, so corners close.
+      const p = (x: number, z: number, along: number, side: number) => pos.push(x + ux * along - uz * side, 0, z + uz * along + ux * side);
+      p(ax, az, -1, -1); p(ax, az, -1, 1); p(bx, bz, 1, 1);
+      p(ax, az, -1, -1); p(bx, bz, 1, 1); p(bx, bz, 1, -1);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.computeVertexNormals();
+  return g;
 }
 
 function moundGeometry(): THREE.LatheGeometry {
@@ -212,15 +209,14 @@ function homePlateShape(): THREE.Shape {
 }
 
 export function Field() {
-  const { texture, moundGeo, plateGeo, dirtMat } = useMemo(() => {
-    const t = toTexture(paintField());
-    t.anisotropy = 16;
-    const dirt = new THREE.MeshStandardMaterial({ color: DIRT, roughness: 1 });
+  const { ground, chalk, moundGeo, plateGeo } = useMemo(() => {
+    const mask = toTexture(paintField(), { srgb: false });
+    mask.anisotropy = 16;
     return {
-      texture: t,
+      ground: groundMaterial({ mask, x0: X0, z0: Z0, size: SIZE }),
+      chalk: chalkGeometry(),
       moundGeo: moundGeometry(),
       plateGeo: new THREE.ExtrudeGeometry(homePlateShape(), { depth: 0.03, bevelEnabled: false }),
-      dirtMat: dirt,
     };
   }, []);
 
@@ -233,17 +229,32 @@ export function Field() {
 
   return (
     <group>
-      <mesh rotation-x={-Math.PI / 2} position={[0, 0, Z0 + SIZE / 2]} receiveShadow>
+      <mesh material={ground} rotation-x={-Math.PI / 2} position={[0, 0, Z0 + SIZE / 2]} receiveShadow>
         <planeGeometry args={[SIZE, SIZE]} />
-        <meshStandardMaterial map={texture} roughness={0.95} metalness={0} />
       </mesh>
+      <mesh geometry={chalk} position-y={0.012} receiveShadow>
+        <meshStandardMaterial color={CHALK} roughness={1} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
+      </mesh>
+      {/* On-deck circles (OBR Diagram No. 1): navy with a gold ring. */}
+      {ON_DECK.centers.map(([x, z], i) => (
+        <group key={i} position={[x, 0.014, z]} rotation-x={-Math.PI / 2}>
+          <mesh receiveShadow>
+            <circleGeometry args={[ON_DECK.radius, 48]} />
+            <meshStandardMaterial color={NAVY} roughness={0.9} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} />
+          </mesh>
+          <mesh receiveShadow>
+            <ringGeometry args={[ON_DECK.radius - 0.08, ON_DECK.radius + 0.07, 48]} />
+            <meshStandardMaterial color={GOLD} roughness={0.8} polygonOffset polygonOffsetFactor={-3} polygonOffsetUnits={-3} />
+          </mesh>
+        </group>
+      ))}
       {/* Pitcher's mound with rubber. */}
-      <mesh geometry={moundGeo} material={dirtMat} position={[MOUND[0], 0, MOUND[1]]} receiveShadow />
+      <mesh geometry={moundGeo} material={ground} position={[MOUND[0], 0, MOUND[1]]} receiveShadow />
       <mesh position={[MOUND[0], MOUND_HEIGHT + 0.02, MOUND[1]]} castShadow>
         <boxGeometry args={[0.61, 0.05, 0.15]} />
         <meshStandardMaterial color="#f4f4f0" />
       </mesh>
-      <mesh geometry={moundGeo} material={dirtMat} position={[bm[0], 0, bm[1]]} receiveShadow />
+      <mesh geometry={moundGeo} material={ground} position={[bm[0], 0, bm[1]]} receiveShadow />
       <mesh position={[bm[0], MOUND_HEIGHT + 0.02, bm[1]]} rotation-y={ZONES.bullpen.yaw + Math.PI / 2}>
         <boxGeometry args={[0.61, 0.05, 0.15]} />
         <meshStandardMaterial color="#f4f4f0" />

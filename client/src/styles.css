@@ -212,7 +212,7 @@ canvas { display: block; }
 .copy-box pre { max-height: 200px; overflow: auto; }
 .jp-btn.solid { background: rgba(12, 26, 52, 0.92); }
 .group .sp-row b { display: inline-block; max-width: 250px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; vertical-align: bottom; }
-.dg-kind { font-size: 10.5px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.1em; color: #ffb020; }
+.dg-kind { font-size: 10.5px; font-weight: 900; text-transform: uppercase; letter-spacing: 0.1em; color: #ff7a1a; }
 .dg-text {
   font-size: 13px; white-space: pre-wrap; word-break: break-word; max-height: 260px; overflow: auto;
 }

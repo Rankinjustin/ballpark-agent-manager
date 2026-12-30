@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
-import { OrbitControls, Sky } from '@react-three/drei';
+import { OrbitControls } from '@react-three/drei';
 import * as THREE from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 import { useBallpark } from '../store';
 import { Field } from './Field';
 import { Facilities } from './Facilities';
+import { SkyLight } from './SkyLight';
 import { Stadium } from './Stadium';
 import { PlayerFigure, poseSource } from './PlayerFigure';
 import { onField, placements, type Placement } from './layout';
@@ -17,7 +18,6 @@ import { helperBadge } from '../ui/jobView';
 import { cards, type BallparkState, type Card } from '@bb/shared';
 
 const PLACEMENT_TICK_MS = 5000;
-const SUN = new THREE.Vector3(-45, 160, -25);
 
 function Players() {
   const state = useBallpark((s) => s.state);
@@ -158,14 +158,7 @@ export function Ballpark() {
   const controls = useRef<OrbitControlsImpl>(null);
   return (
     <>
-      <Sky sunPosition={SUN} turbidity={6} rayleigh={1.2} mieCoefficient={0.004} mieDirectionalG={0.85}
-        distance={4500} />
-      <fog attach="fog" args={['#c9d8e8', 420, 1600]} />
-      <hemisphereLight args={['#dbe8ff', '#4d6b3a', 0.85]} />
-      <directionalLight position={SUN} intensity={2.4} color="#fff3df" castShadow
-        shadow-mapSize={[4096, 4096]} shadow-bias={-0.0004} shadow-normalBias={0.04}
-        shadow-camera-left={-160} shadow-camera-right={160} shadow-camera-top={170} shadow-camera-bottom={-120}
-        shadow-camera-near={10} shadow-camera-far={420} />
+      <SkyLight />
       <Field />
       <Facilities />
       <Manager />
