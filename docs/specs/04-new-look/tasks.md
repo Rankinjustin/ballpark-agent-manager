@@ -1,6 +1,6 @@
 # Tasks 04: A new look
 
-Status: All built (2026-12-30). Open: the owner's look at the players (E1, E4).
+Status: Done (2026-12-30).
 
 - [x] **1. The park.** Light, ground, buildings, fans, shadows, scoreboard text, sources in the README.
       *Done when:* E2, E3, E5, E7 and E8 are recorded, and it is live. (2026-12-30)

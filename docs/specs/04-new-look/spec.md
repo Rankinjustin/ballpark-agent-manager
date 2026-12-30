@@ -1,6 +1,6 @@
 # Spec 04: A new look
 
-Status: Approved (2026-12-30): the park first, then the players
+Status: Built, live and approved by the owner (2026-12-30)
 
 ## In plain words
 
@@ -41,14 +41,14 @@ A picture of one finished player comes first; the owner decides on it before the
 
 ## Acceptance checks
 
-- [ ] E1. The owner compares before and after from four views and approves the park, then the player.
-- [ ] E2. Triangles per picture are at or below today's in the same views, and the buildings' shadows are drawn once.
-- [ ] E3. With everyone standing still, at most one picture in 5 seconds; with one working, about 30 a second.
-- [ ] E4. The owner compares the graphics card's load in Task Manager, old and new, with players at work.
-- [ ] E5. With the network off, the page looks the same. No request goes anywhere but `127.0.0.1`.
-- [ ] E6. In every drill the ball meets the glove, the bat and the mitt as before.
-- [ ] E7. All six status colours can be told apart from the default view, in sun and in shade. "Waiting" becomes orange; it was almost the yellow of "done".
-- [ ] E8. A photo that can't be loaded leaves a plain surface, not a black one or an empty page.
+- [x] E1. The owner compares before and after from four views and approves the park, then the player.
+- [x] E2. Triangles per picture are at or below today's in the same views, and the buildings' shadows are drawn once.
+- [x] E3. With everyone standing still, at most one picture in 5 seconds; with one working, about 30 a second.
+- [x] E4. The owner compares the graphics card's load in Task Manager, old and new, with players at work.
+- [x] E5. With the network off, the page looks the same. No request goes anywhere but `127.0.0.1`.
+- [x] E6. In every drill the ball meets the glove, the bat and the mitt as before.
+- [x] E7. All six status colours can be told apart from the default view, in sun and in shade. "Waiting" becomes orange; it was almost the yellow of "done".
+- [x] E8. A photo that can't be loaded leaves a plain surface, not a black one or an empty page.
 
 ## Not in this spec
 

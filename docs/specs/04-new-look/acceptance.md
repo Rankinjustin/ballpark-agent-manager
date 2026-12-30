@@ -5,10 +5,10 @@ server with its own port and data folder, driven by a script.
 
 | Check | Result | What was seen |
 |---|---|---|
-| E1 | The park: passed (2026-12-30). The players: open | The owner looked at the live park and approved it, and approved a picture of one finished player. Open: the owner's look at all of them on the live page. |
+| E1 | Passed (2026-12-30) | The owner looked at the live park and approved it, then a picture of one finished player, then all players on the live page. |
 | E2 | Passed (2026-12-30) | Triangles per picture, shadows included, old and new: default view 1.69 and 1.01 million, from the field 1.54 and 0.33, the stands 1.50 and 0.27, close to a player 1.50 and 0.50. Shadows were drawn in 1 of 26 pictures (before: in all 33). Not measured: each spot of ground and wall now takes more work, because it reads several photos. E4 decides whether the whole is lighter. |
 | E3 | Passed (2026-12-30) | Everyone standing still: 1 or 2 pictures in 6 seconds. One at work: 30 a second. |
-| E4 | The park: passed (2026-12-30) | The owner called the look and the graphics card's load fine; no numbers were noted. To be repeated with the new players. |
+| E4 | Passed (2026-12-30) | The owner called the graphics card's load fine, with the park and again with the new players; no numbers were noted. |
 | E5 | Passed (2026-12-30) | The page asked only its own server. Every photo is in the repo (test). |
 | E6 | Passed (2026-12-30) | See step 2 below. |
 | E7 | Passed (2026-12-30) | From the default view: working in sun and shade, testing at the cage, idle and waiting in the dugout, done in front of the manager, error (a stand-in job that crashed) by the dugout. Waiting and done were nearly the same yellow, also in the old look, so waiting is orange now; it is still clearly not the red of error. |
@@ -33,7 +33,7 @@ The same way as step 1: the built page in a browser window, drawn in software on
 - **E7.** All six status colours again: working, testing, waiting, idle, done in line at the manager, error at the trainer's.
 - **E8.** Without `player.bin` the figures are plain rounded shapes, without the pictures plain blue bodies. Clicking a player works in
   both cases, and nothing reports an error.
-- **E4.** Open: the owner compares the graphics card's load with the new players.
+- **E1 and E4.** The owner looked at the live page: good, and the graphics card's load is fine.
 
 One mistake was found on the real page and fixed: five of the 25 players had no body, because their look came out as a negative number.
 
