@@ -1,6 +1,6 @@
 # Spec 02: Players report to the manager
 
-Status: Approved (2026-12-29), including the changes approved with [plan.md](plan.md)
+Status: Done; closed by the owner on 2026-12-30. Results: [acceptance.md](acceptance.md)
 
 ## In plain words
 

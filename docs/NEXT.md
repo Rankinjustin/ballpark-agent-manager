@@ -19,8 +19,8 @@ The build log with every decision is in `docs/history/progress.md`.
 
 ## Next
 
-1. **Players report to the manager** (`docs/specs/02-report-to-the-manager/`): built and checked. Open: the owner's own look. See
-   `tasks.md` there. Starting at sign-in was taken out again on 2026-12-30.
+1. **Players report to the manager** (`docs/specs/02-report-to-the-manager/`): done. See `acceptance.md`
+   there. Starting at sign-in was taken out again on 2026-12-30.
 2. **GitHub issues** (`docs/specs/03-github-issues/`): built, and tried with a real repo on 2026-12-30. See `acceptance.md` there.
 3. **A new look** (`docs/specs/04-new-look/`): done: a realistic park and realistic players.
 4. **Other coding agents** besides Claude Code.

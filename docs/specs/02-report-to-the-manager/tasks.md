@@ -1,6 +1,6 @@
 # Tasks 02: Players report to the manager
 
-Status: Approved (2026-12-29). Follows [plan.md](plan.md). One task at a time, in order. Each ends with
+Status: Done (2026-12-30). Follows [plan.md](plan.md). One task at a time, in order. Each ends with
 `npm test` and `npm run typecheck` passing and one local commit on a new `rework` branch, in its own folder. Nothing is pushed until
 the owner asks.
 
@@ -22,6 +22,6 @@ the owner asks.
 - **8. Start at login.** Built, then taken out on 2026-12-30 (see the spec).
 - [x] **9. Full check and docs.** README, `CLAUDE.md`, `docs/`, a fresh clone, and every check recorded in `acceptance.md`.
       *Done when:* C1 to C17 are recorded, with anything unverified said plainly.
-- [ ] **10. Switch over, with the owner's OK.** Switched on 2026-12-29, before task 9, at the owner's request; the owner's own look is open.
+- [x] **10. Switch over, with the owner's OK.** Switched on 2026-12-29, before task 9, at the owner's request; OK given on 2026-12-30.
       Bring it to the normal folder, reinstall the hook, restart the app and the terminals.
       *Done when:* the owner has used it on a real terminal session and looked at the field.
