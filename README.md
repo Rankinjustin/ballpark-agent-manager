@@ -229,7 +229,7 @@ machine) and keep only the keys you need:
 | Key | What it does | Default |
 |---|---|---|
 | `defaultCwd` | Folder the job form starts with | your home folder |
-| `readOnlyDirs` | Folders where jobs may look but not change anything. A job started inside one gets edit blocks there, a best-effort guard that blocks file-changing shell commands, and asks you (in the dugout) before anything Claude Code would normally prompt for | none |
+| `readOnlyDirs` | Folders where jobs may look but not change anything. A job started inside one gets edit blocks there, a best-effort guard that blocks file-changing shell commands, and asks you (on his card) before anything Claude Code would normally prompt for | none |
 | `protectedDirs` | Folders no job may edit | none |
 | `extraDeny` | Extra Claude Code permission rules every job is denied, e.g. `"Bash(*deploy.sh*)"` | none |
 | `roster` | `"brewers2026"` (real 2026 Brewers names) or `"fictional"` | `brewers2026` |
@@ -311,8 +311,8 @@ Brewers.
 
 ## Status and what's next
 
-Watch mode and the Research, Review and Free-task plays are done. The Work-a-ticket play is not built yet; see
-[docs/NEXT.md](docs/NEXT.md) for the plan and the known gaps.
+Everything described above is built. macOS and Linux have only been covered by automated tests so far, not used for real. Next
+is support for coding agents other than Claude Code; see [docs/NEXT.md](docs/NEXT.md) for the plan and the known gaps.
 
 ## License
 
