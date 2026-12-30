@@ -183,16 +183,17 @@ describe('messages to a terminal session', () => {
     const sid = randomUUID();
     const t = await setup({ list: [{ sessionId: sid, status: 'busy' }] });
     const a = t.session(sid);
-    const tasks = { background_tasks: [{ id: 'b1', type: 'shell', status: 'running', description: 'Run all tests', command: 'npm test' }] };
+    const shell = { type: 'shell', status: 'running', description: 'Run all tests', command: 'npm test' };
+    const tasks = { background_tasks: [{ id: 'b1', ...shell }, { id: 'b2', type: 'monitor', status: 'running', description: 'Watch the log' }, { id: 'b3', ...shell }] };
     const watching = () => a.watch({ hook_event_name: 'Stop', last_assistant_message: 'Started.', ...tasks });
     await a.types('run the tests');
     if (first === 'watching') await watching();
     await a.ends('Started.', tasks);
     if (first === 'waiting') await watching();
     await a.watch({ hook_event_name: 'Notification', notification_type: 'idle_prompt', message: 'Claude is waiting for your input' });
-    expect((await t.state()).assignments[0]).toMatchObject({ status: 'working', lastActivity: 'Running: Run all tests' });
+    expect((await t.state()).assignments[0]).toMatchObject({ status: 'working', lastActivity: 'Running: Run all tests (2×), Watch the log' });
     await until(async () => (await t.cards()).length);
-    expect(await t.cards()).toMatchObject([{ kind: 'result', text: 'Started.', background: 'Run all tests' }]);
+    expect(await t.cards()).toMatchObject([{ kind: 'result', text: 'Started.', background: 'Run all tests (2×), Watch the log' }]);
 
     await a.types('<task-notification>\n<status>completed</status>');
     await a.ends('All passed.');

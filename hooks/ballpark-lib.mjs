@@ -39,8 +39,11 @@ export async function readEvent() {
 /** What goes on in the background after a turn, by its descriptions. Helpers are left out: they have their own players. */
 export function stillRunning(ev) {
   if (!Array.isArray(ev.background_tasks)) return '';
-  return ev.background_tasks.filter((t) => t?.type !== 'subagent' && t?.status === 'running')
-    .map((t) => t.description || t.type).join(', ').slice(0, 300);
+  const all = ev.background_tasks.filter((t) => t?.type !== 'subagent' && t?.status === 'running').map((t) => t.description || t.type);
+  return [...new Set(all)].map((d) => {
+    const n = all.filter((x) => x === d).length;
+    return n > 1 ? `${d} (${n}×)` : d;
+  }).join(', ').slice(0, 300);
 }
 
 /**
