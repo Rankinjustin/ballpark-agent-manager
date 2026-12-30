@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import type { BallparkState, Job, JobPhase, RosterEntry } from '@bb/shared';
 import { STOPPED } from './jobs/dugout';
-import { initialState } from './state';
+import { freePlayers, initialState } from './state';
 
 const isStr = (v: unknown): boolean => v === undefined || typeof v === 'string';
 
@@ -45,14 +45,20 @@ export function loadState(file: string, roster: RosterEntry[]): BallparkState {
     if (!Array.isArray(p.assignments) || !Array.isArray(p.unassigned)
         || !p.unassigned.every((u) => u && typeof u.id === 'string' && typeof u.updatedAt === 'number')) throw new Error('bad shape');
     // Roster always comes from the current roster file, not the saved copy.
-    // Sessions of players no longer on the roster, or with corrupt times, rejoin on their next event.
+    // Sessions with corrupt times rejoin on their next event. The helpers of jobs are gone.
+    const saved = p.assignments.filter((a) => a && Number.isFinite(a.startedAt) && Number.isFinite(a.updatedAt)
+      && !a.parentSessionId?.startsWith('job:'));
+    // A player who isn't on the roster any more hands his session to a free one, and it keeps its place in the list.
     const ids = new Set(roster.map((r) => r.id));
-    const assignments = p.assignments.filter((a) => a && ids.has(a.playerId)
-      && Number.isFinite(a.startedAt) && Number.isFinite(a.updatedAt));
+    let assignments = saved;
+    for (const a of saved.filter((x) => !ids.has(x.playerId))) {
+      const free = freePlayers({ roster, assignments }), to = free[Math.floor(Math.random() * free.length)];
+      assignments = assignments.flatMap((x) => (x !== a ? [x] : to ? [{ ...a, playerId: to.id }] : []));
+    }
     const raw: Job[] = Array.isArray(p.jobs) ? p.jobs : [];
     const jobs = raw.filter((j) => j && typeof j.id === 'string' && Array.isArray(j.dugout) && Array.isArray(j.feed))
       .map(afterRestart);
-    // Jobs that were mid-run when the server stopped show their player as errored; their helpers are gone.
+    // Jobs that were mid-run when the server stopped show their player as errored.
     const dead = new Set(jobs.filter((j) => j.error === 'server restarted').map((j) => 'job:' + j.id));
     // The hooks beside open terminals connect again and bring their requests back.
     const terminals = Object.fromEntries(Object.entries(p.terminals ?? {})
@@ -61,7 +67,7 @@ export function loadState(file: string, roster: RosterEntry[]): BallparkState {
     return {
       roster, unassigned: p.unassigned, jobs, ...(p.terminals ? { terminals } : {}), ...(Array.isArray(p.projects) ? { projects: p.projects } : {}), ...(Array.isArray(p.issues) ? { issues: p.issues } : {}),
       ...(validMemo(p.goalMemo) ? { goalMemo: p.goalMemo } : {}),
-      assignments: assignments.filter((a) => !a.parentSessionId?.startsWith('job:')).map((a) => (dead.has(a.sessionId) ? { ...a, status: 'error' as const } : a)),
+      assignments: assignments.map((a) => (dead.has(a.sessionId) ? { ...a, status: 'error' as const } : a)),
     };
   } catch {
     try { renameSync(file, file + '.bad'); } catch { /* best effort */ }

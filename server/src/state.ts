@@ -19,7 +19,7 @@ export interface HookDeps { rng?: () => number; branchOf?: (cwd: string) => stri
 const childKey = (sessionId: string, agentId: string) => `${sessionId}#${agentId}`;
 
 /** Players nobody works with. With every regular taken, the next call-up: the real ones come before the made-up ones. */
-export function freePlayers(s: BallparkState): RosterEntry[] {
+export function freePlayers(s: Pick<BallparkState, 'roster' | 'assignments'>): RosterEntry[] {
   const taken = new Set(s.assignments.map((a) => a.playerId));
   const open = s.roster.filter((r) => !taken.has(r.id));
   const regulars = open.filter((r) => !r.callUp);

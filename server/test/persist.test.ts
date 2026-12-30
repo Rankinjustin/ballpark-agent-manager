@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { mkdtempSync, writeFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { RosterEntry } from '@bb/shared';
+import { cards, loadRoster, withCallUps, type RosterEntry } from '@bb/shared';
 import { initialState, applyHookEvent } from '../src/state';
 import { loadState, saveState } from '../src/persist';
 
@@ -29,7 +29,7 @@ describe('persist', () => {
     expect(existsSync(join(d, 'state.json.bad'))).toBe(true);
     expect(existsSync(f)).toBe(false);
   });
-  it('drops assignments for players not in the roster or with bad timestamps', () => {
+  it('drops assignments with bad timestamps, and of players who left when nobody is free', () => {
     const f = join(dir(), 'state.json');
     const mkA = (playerId: string, sessionId: string, startedAt: any, updatedAt: any) =>
       ({ playerId, source: 'watch', sessionId, label: '', status: 'idle', lastActivity: '', cwd: '', startedAt, updatedAt });
@@ -39,6 +39,23 @@ describe('persist', () => {
     }));
     const s = loadState(f, roster);
     expect(s.assignments.map((a) => a.sessionId)).toEqual(['s1']);
+  });
+  it('another roster takes over every session, job and card', () => {
+    const f = join(dir(), 'state.json');
+    const [p, q, r, h] = loadRoster('brewers2026').map((x) => x.id);
+    const at = (playerId: string, sessionId: string, more = {}) => ({ playerId, source: 'watch', sessionId, label: '', status: 'done',
+      lastActivity: '', cwd: '/r', startedAt: 1, updatedAt: 2, ...more });
+    writeFileSync(f, JSON.stringify({ roster: [], unassigned: [],
+      jobs: [{ id: 'j1', playerId: q, play: 'free', task: 't', cwd: '/r', phase: 'finished', dugout: [], feed: [], result: 'ok', startedAt: 1, updatedAt: 2 }],
+      assignments: [at(p!, 's1'), at(q!, 'job:j1', { source: 'manager' }), at(r!, 's2'), at(h!, 'job:j1#h', { parentSessionId: 'job:j1' })],
+      terminals: { s2: { queue: [], wakes: 0, updatedAt: 2, asks: [], waiting: false, reply: { text: 'hi', at: 2, shown: true } } } }));
+    const other = withCallUps(loadRoster('fictional'));
+    const s = loadState(f, other);
+    expect(s.assignments.map((a) => a.sessionId)).toEqual(['s1', 'job:j1', 's2']);
+    const ids = s.assignments.map((a) => a.playerId);
+    expect(new Set(ids).size).toBe(3);
+    expect(ids.every((id) => other.some((x) => x.id === id && !x.callUp))).toBe(true);
+    expect(cards(s).map((c) => [c.kind, c.playerId])).toEqual([['result', ids[1]], ['result', ids[2]]]);
   });
   it('a state saved with a goal and its lineup loads without the goal and keeps its jobs', () => {
     const f = join(dir(), 'state.json');
