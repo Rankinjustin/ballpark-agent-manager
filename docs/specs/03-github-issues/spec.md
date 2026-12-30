@@ -87,7 +87,8 @@ because it has expired.
 ## What the owner sees
 
 - **Cards** name the issue (`#12 Cart is empty after login`) and link to it.
-- **All work** lists a project's issues: waiting, at work, waiting for you, pull request open, or stopped with the reason.
+- **All work** lists a project's issues: waiting, at work, waiting for you, pull request made, closed on GitHub, or
+  stopped with the reason.
 - **On the field** an issue's player looks like any other player.
 
 ## Limits the server enforces

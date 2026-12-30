@@ -145,7 +145,7 @@ session. Details: [docs/how-it-works.md](docs/how-it-works.md#manager-mode).
 > **Jobs are not sandboxed.** A job runs as you, with your files, network and tools. The blocks above are Claude Code
 > permission rules plus a best-effort shell-command guard: defence in depth, not a security boundary, and a
 > determined command can get around them. Don't run manager-mode jobs on untrusted repos (or with untrusted task
-> text) in the default `auto` permission mode. Any program running as you can also read `data/token` and drive the
+> text) in the default `auto` permission mode. A GitHub issue is task text too: read it before you label it. Any program running as you can also read `data/token` and drive the
 > app, just as it could read your other files.
 
 ## Projects, checks and copies

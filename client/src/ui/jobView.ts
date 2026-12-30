@@ -36,7 +36,8 @@ export function issueRows(s: Pick<BallparkState, 'issues' | 'jobs'>, project: Pr
     const job = s.jobs.find((j) => j.id === issue.jobId), phase = job?.phase ?? 'resting';
     if (issue.off && phase === 'resting') return [];
     const why = phase === 'broken' ? job!.error : job?.out?.text;
-    return [{ issue, status: issue.pr && (phase === 'finished' || phase === 'resting') && !why ? 'pull request open' : ISSUE_STATUS[phase], ...(why ? { why } : {}), again: phase === 'resting' }];
+    const over = phase === 'finished' || phase === 'resting';
+    return [{ issue, status: over && issue.off ? 'closed on GitHub' : over && issue.pr && !why ? 'pull request made' : ISSUE_STATUS[phase], ...(why ? { why } : {}), again: phase === 'resting' }];
   });
 }
 

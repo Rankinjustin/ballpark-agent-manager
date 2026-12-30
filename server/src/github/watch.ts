@@ -77,12 +77,9 @@ export class IssueWatch {
     return this.o.state().projects?.find((p) => p.github && sameRepo(p.github.repo, repo));
   }
 
-  private async attempt(p: Project, f: () => Promise<unknown>): Promise<unknown> {
-    try {
-      const r = await f();
-      delete this.problems[p.id];
-      return r;
-    } catch (e) {
+  private async attempt(p: Project, failed: Set<string>, f: () => Promise<unknown>): Promise<unknown> {
+    try { return await f(); } catch (e) {
+      failed.add(p.id);
       this.problems[p.id] = { since: this.problems[p.id]?.since ?? Date.now(), text: (e as Error).message };
       return undefined;
     }
@@ -95,16 +92,19 @@ export class IssueWatch {
       if (linked.length) this.o.update(this.issues);
       return;
     }
-    for (const p of linked) await this.attempt(p, () => this.look(p.github!.repo));
+    const failed = new Set<string>();
+    for (const p of linked) await this.attempt(p, failed, () => this.look(p.github!.repo));
     if (this.closed) return;
     // Waiting for a repo that isn't linked any more.
     this.o.update(this.issues.filter((i) => i.jobId || this.project(i.repo)));
     for (const i of this.issues.filter((x) => !x.jobId).sort((a, b) => a.at - b.at)) {
       const p = this.project(i.repo);
       if (this.closed || this.atWork() >= AT_ONCE) break;
-      if (!p || p.github!.paused || this.problems[p.id]) continue;
-      if (await this.attempt(p, () => this.o.start(p, i)) === false) break;
+      if (!p || p.github!.paused || failed.has(p.id)) continue;
+      if (await this.attempt(p, failed, () => this.o.start(p, i)) === false) break;
     }
+    // Only after a whole round without one: the time it began must stand while GitHub answers but git doesn't.
+    for (const p of linked) if (!failed.has(p.id)) delete this.problems[p.id];
     if (linked.length && !this.closed) this.o.update(this.issues);
   }
 

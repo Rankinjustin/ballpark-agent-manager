@@ -46,8 +46,8 @@ describe('issueRows', () => {
     const rows = issueRows({ issues, jobs: [job('waiting', { id: 'w' }), job('finished', { id: 'f' }), job('finished', { id: 'p', pr: 9 }), job('resting', { id: 'n', out: { state: 'failed', text: 'refused' } })] },
       { id: 'p', name: 'Shop', folder: '/w', github: { repo: 'Acme/shop' } });
     expect(rows.map((r) => [r.issue.number, r.status + (r.why ?? ''), r.again]))
-      .toEqual([[1, 'waiting for you', false], [2, 'dismissed', true], [4, 'result on his card', false], [5, 'waiting its turn', false],
-        [7, 'pull request open', false], [8, 'dismissedrefused', true]]);
+      .toEqual([[1, 'waiting for you', false], [2, 'dismissed', true], [4, 'closed on GitHub', false], [5, 'waiting its turn', false],
+        [7, 'pull request made', false], [8, 'dismissedrefused', true]]);
   });
 });
 

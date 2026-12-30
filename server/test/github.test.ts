@@ -1,6 +1,6 @@
 // Linking a project, the key, and picking up labelled issues.
 import { describe, expect, it } from 'vitest';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { JobRecord } from '../src/jobs/jobFiles';
 import { git, KEY, repo, setup, temp, temps } from './fixtures/github';
@@ -161,6 +161,21 @@ describe('labelled issues', () => {
     t.gh.away = false;
     await t.until(async () => (await t.at())[2], 'the next issue');
     expect((await t.state()).github!.problems).toEqual({});
+  });
+
+  it("the repo can't be reached with git: the time it began stands, and the issue goes out once it can", async () => {
+    const t = await setup(), { folder, remote } = repo();
+    renameSync(remote, remote + '.away');
+    t.gh.issue(1, 1);
+    const p = await t.link(folder);
+    const problem = await t.until(async () => (await t.state()).github!.problems[p], 'the problem');
+    expect(problem.text).toContain('git ls-remote failed');
+    await t.rounds();
+    expect((await t.state()).github!.problems[p]).toEqual(problem);
+    expect((await t.state()).jobs).toEqual([]);
+    renameSync(remote + '.away', remote);
+    await t.until(async () => (await t.at())[1], 'his player');
+    await t.until(async () => !(await t.state()).github!.problems[p], 'no problem');
   });
 
   it('pause, a lost label and unlinking keep new players in', async () => {
