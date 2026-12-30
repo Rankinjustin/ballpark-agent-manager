@@ -5,10 +5,10 @@ server with its own port and data folder, driven by a script.
 
 | Check | Result | What was seen |
 |---|---|---|
-| E1 | Open: the owner looks | The look was chosen from a trial picture. The finished park and the player are still to come. |
+| E1 | The park: passed (2026-12-30). The player: open | The owner looked at the live park and approved it. |
 | E2 | Passed (2026-12-30) | Triangles per picture, shadows included, old and new: default view 1.69 and 1.01 million, from the field 1.54 and 0.33, the stands 1.50 and 0.27, close to a player 1.50 and 0.50. Shadows were drawn in 1 of 26 pictures (before: in all 33). Not measured: each spot of ground and wall now takes more work, because it reads several photos. E4 decides whether the whole is lighter. |
 | E3 | Passed (2026-12-30) | Everyone standing still: 1 or 2 pictures in 6 seconds. One at work: 30 a second. |
-| E4 | Open: the owner looks | Software drawing says nothing about the load of a real graphics card. |
+| E4 | The park: passed (2026-12-30) | The owner called the look and the graphics card's load fine; no numbers were noted. To be repeated with the new players. |
 | E5 | Passed (2026-12-30) | The page asked only its own server. Every photo is in the repo (test). |
 | E6 | Open: step 2 | The drills and the figures' joints weren't changed. |
 | E7 | Passed (2026-12-30) | From the default view: working in sun and shade, testing at the cage, idle and waiting in the dugout, done in front of the manager, error (a stand-in job that crashed) by the dugout. Waiting and done were nearly the same yellow, also in the old look, so waiting is orange now; it is still clearly not the red of error. |
