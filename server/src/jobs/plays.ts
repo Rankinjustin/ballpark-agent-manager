@@ -10,8 +10,9 @@ const TAIL = 'You are a player in the Brewers Ballpark. Use ask_manager for any 
   + 'Call report_step at each step. When finished, give a final report that states plainly what is unverified. '
   + 'Only end your turn when the job is done. Ask questions only through ask_manager, never in plain text.';
 
-/** The text of a job's play.md, appended to Claude Code's system prompt. */
-export function playPrompt(play: Play, task: string, noPlan = false): string {
+/** The text of a job's play.md, appended to Claude Code's system prompt. `locked`: his edit tools are refused until the approval. */
+export function playPrompt(play: Play, task: string, noPlan = false, locked = false): string {
   const rule = play === 'free' && noPlan ? 'This is a Free play: do the task.' : RULES[play];
-  return `${rule}\n\nThe job: ${task}\n\n${TAIL}\n`;
+  const lock = locked ? ' Until then your edit tools and commands that change files are refused, also for your subagents: read, and plan.' : '';
+  return `${rule}${lock}\n\nThe job: ${task}\n\n${TAIL}\n`;
 }

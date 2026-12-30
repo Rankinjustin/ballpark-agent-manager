@@ -291,7 +291,7 @@ export async function createServer(
   };
 
   /** Starts a job's session again, with `text` as the next message. A dismissed job first gets a player and its folder back. */
-  const restart = async (id: string, text?: string): Promise<void> => {
+  const restart = async (id: string, text?: string, approved = false): Promise<void> => {
     const sid = state.jobs.find((j) => j.id === id)?.sessionId;
     if (sid) await mustBeClosed(sid);
     const job = state.jobs.find((j) => j.id === id);
@@ -305,7 +305,7 @@ export async function createServer(
       if (seat) playerId = seat;
       else if (!isPlayerFree(state, playerId)) playerId = freePlayer();
     }
-    manage((m) => m.resume(id, text, playerId));
+    manage((m) => m.resume(id, text, playerId, approved));
     if (sid && state.terminals?.[sid]) terminals?.forget(sid);
   };
 
@@ -440,12 +440,20 @@ export async function createServer(
       const id = m[1]!;
       const itemId = m[2]!;
       const answer = str(await readJson(req, res), 'answer');
-      const item = dugout.open(id, itemId, answer);
-      // After a restart nobody waits for the answer any more: the session starts again with it.
-      if (!jobs?.isLive(id)) {
-        await restart(id, `You were restarted while you waited for an answer to this ${item.kind}:\n${item.text}\n\nThe answer:\n${answer}`);
-      }
-      dugout.answer(id, itemId, answer);
+      await alone(id, async () => {
+        const item = dugout.open(id, itemId, answer);
+        const approved = item.kind === 'plan' && /^\s*approved\s*$/i.test(answer);
+        const again = `You were restarted while you waited for an answer to this ${item.kind}:\n${item.text}\n\nThe answer:\n${answer}`;
+        // After a restart nobody waits for the answer any more: the session starts again with it.
+        if (!jobs?.isLive(id)) await restart(id, again, approved);
+        dugout.answer(id, itemId, answer);
+        if (approved && jobs?.isLive(id) && jobs.isLocked(id)) {
+          save(); // the approval, before he gets the rules that go with it
+          // His helpers end with him.
+          for (const d of state.jobs.find((j) => j.id === id)!.dugout) if (d.answer === undefined) dugout.answer(id, d.id, STOPPED);
+          manage((j) => j.unlock(id, again));
+        }
+      });
       ok();
       return true;
     }

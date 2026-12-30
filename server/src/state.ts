@@ -396,7 +396,8 @@ function applyJob(s: BallparkState, ev: JobEvent, now: number): BallparkState {
     case 'resumed': {
       const { error: _e, check: _c, saved: _s, ...rest } = cur;
       const j: Job = { ...rest, playerId: ev.playerId ?? cur.playerId, phase: 'working' };
-      s = { ...s, jobs: s.jobs.map((x) => (x.id === ev.id ? j : x)) };
+      // Helpers of the process before this one are gone.
+      s = { ...s, jobs: s.jobs.map((x) => (x.id === ev.id ? j : x)), assignments: s.assignments.filter((a) => a.parentSessionId !== 'job:' + ev.id) };
       return setJob(s.assignments.some((a) => a.sessionId === 'job:' + ev.id) ? s : seatJob(s, j, now), ev.id, {}, now);
     }
   }

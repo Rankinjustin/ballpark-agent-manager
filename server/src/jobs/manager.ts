@@ -2,6 +2,7 @@ import { execFile, spawn, spawnSync, type ChildProcess } from 'node:child_proces
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { extname, win32 } from 'node:path';
 import { randomBytes } from 'node:crypto';
+import { once } from 'node:events';
 import readline from 'node:readline';
 import { redact } from '@bb/shared';
 import type { Job, JobCopy, JobEvent, Play } from '@bb/shared';
@@ -42,6 +43,8 @@ export class LimitError extends Error {
 }
 
 const STDERR_KEEP = 2000;
+/** How long an ended process may take to be gone. */
+const EXIT_WAIT_MS = 10_000;
 
 const newSecret = () => randomBytes(32).toString('hex');
 
@@ -226,14 +229,14 @@ export class JobManager {
   }
 
   /** `sessionId`: a Claude session that goes on as this job. `copy` is made first, then `setup` runs in it. */
-  start(req: { playerId: string; play: Play; task: string; cwd: string; noPlan?: boolean; sessionId?: string;
+  start(req: { playerId: string; play: Play; task: string; cwd: string; noPlan?: boolean; locked?: boolean; sessionId?: string;
     projectId?: string; copy?: JobCopy; setup?: string }): Job {
     this.checkLimit();
     const id = randomBytes(6).toString('hex');
     const base = { id, playerId: req.playerId, play: req.play, task: req.task, cwd: req.cwd,
       ...(req.sessionId ? { sessionId: req.sessionId } : {}), ...(req.projectId ? { projectId: req.projectId } : {}),
       ...(req.copy ? { copy: req.copy } : {}) };
-    const rec: JobRecord = { ...base, secret: newSecret(), ...(req.noPlan ? { noPlan: true } : {}),
+    const rec: JobRecord = { ...base, secret: newSecret(), ...(req.noPlan ? { noPlan: true } : {}), ...(req.locked ? { locked: true } : {}),
       ...(req.setup ? { setup: req.setup } : {}) };
     const now = Date.now();
     const job: Job = { ...base, phase: 'working', dugout: [], feed: [], startedAt: now, updatedAt: now };
@@ -251,16 +254,16 @@ export class JobManager {
     writeJobFiles(this.o.dataDir, rec, this.o.mcpScript, this.config(rec), this.o.baseUrl);
   }
 
-  /** Starts the session, after making the job's copy if it has none yet. */
-  private begin(e: Entry, message: string): void {
-    if (!e.rec.copy || e.rec.ready) { this.spawnRun(e, message, e.rec.sessionId); return; }
+  /** Starts the session, after `first`, or after making the job's copy if it has none yet. */
+  private begin(e: Entry, message: string, first?: Promise<unknown>): void {
+    if (!first && (!e.rec.copy || e.rec.ready)) { this.spawnRun(e, message, e.rec.sessionId); return; }
     const prep: NonNullable<Entry['prep']> = { stopped: false };
     e.prep = prep;
     const over = () => { if (e.prep === prep) e.prep = undefined; return !prep.stopped; };
-    this.prepare(e.rec, prep).then(() => {
+    (first ?? this.prepare(e.rec, prep)).then(() => {
       if (!over()) return;
       e.rec.ready = true;
-      this.spawnRun(e, message);
+      this.spawnRun(e, message, e.rec.sessionId);
     }).catch((err: Error) => { if (over()) this.o.emit({ type: 'died', id: e.rec.id, error: redact(err.message) }); });
   }
 
@@ -308,14 +311,40 @@ export class JobManager {
     this.o.emit({ type: 'dismissed', id });
   }
 
-  /** `playerId`: who takes a job that had no player any more. A job that never got to its session starts with its task. */
-  resume(id: string, message?: string, playerId?: string): void {
+  isLocked(id: string): boolean { return !!this.entry(id).rec.locked; }
+
+  private free(rec: JobRecord): void {
+    delete rec.locked;
+    rec.noPlan = true;
+  }
+
+  /**
+   * The owner approved the plan of a locked job at work. The rules are fixed while a process runs, so it ends, and the same session
+   * goes on in a new one.
+   */
+  unlock(id: string, message: string): void {
+    const e = this.live(id);
+    const { proc } = e.run!;
+    const ended = once(proc, 'exit', { signal: AbortSignal.timeout(EXIT_WAIT_MS) });
+    this.settle(e, e.run!, true);
+    this.free(e.rec);
+    this.writeFiles(e.rec);
+    this.o.emit({ type: 'resumed', id });
+    this.begin(e, message, ended.catch(() => { throw new Error('he could not be started again after the approval'); }));
+  }
+
+  /**
+   * `playerId`: who takes a job that had no player any more. A job that never got to its session starts with its task. `approved`: the
+   * owner just approved his plan.
+   */
+  resume(id: string, message?: string, playerId?: string, approved = false): void {
     const e = this.entry(id);
     if (e.prep) throw new Error('his copy is still being made');
     if (e.run && !e.run.settled && alive(e.run.proc)) throw new Error('job is still running');
     this.checkLimit();
     if (e.run) this.settle(e, e.run, true);
     e.rec.secret ??= newSecret();
+    if (approved) this.free(e.rec);
     this.writeFiles(e.rec);
     this.o.emit({ type: 'resumed', id, ...(playerId ? { playerId } : {}) });
     this.begin(e, e.rec.sessionId ? message ?? 'You were restarted. Continue the job where you left off.'

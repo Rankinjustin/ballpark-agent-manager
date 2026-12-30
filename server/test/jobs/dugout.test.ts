@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
-import { existsSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { loadRoster } from '@bb/shared';
@@ -162,6 +162,67 @@ describe('job secret', () => {
       expect((await raw('POST', '/api/jobs', h, { playerId: roster[2]!.id, play: 'free', task: 'x', cwd: cwd() }))
         .status).toBe(401);
     }
+  });
+});
+
+describe('a locked job', () => {
+  /** A free job at work that is locked from its start. */
+  async function locked() {
+    const a = await start();
+    const id = (await a.api('POST', '/api/jobs', { play: 'free', task: 'HANG', cwd: cwd() })).body.id as string;
+    await a.s.close();
+    const file = (n: string) => join(a.dir, 'jobs', id, n);
+    writeFileSync(file('job.json'), JSON.stringify({ ...JSON.parse(readFileSync(file('job.json'), 'utf8')), locked: true, sessionId: 'sess-1' }));
+    const reopen = async () => {
+      const b = await start({ dir: a.dir });
+      const job = async () => (await b.state()).jobs[0]!;
+      const plan = async (text: string) => (await b.mcp(id, 'POST', 'ask', { kind: 'plan', text })).body.itemId as string;
+      const answer = async (item: string, text: string) => (await b.api('POST', `/api/jobs/${id}/dugout/${item}/answer`, { answer: text })).status;
+      return { ...b, job, plan, answer };
+    };
+    /** Whether his edit tools are refused, and what he is told. */
+    const rules = () => ({ refused: JSON.parse(readFileSync(file('settings.json'), 'utf8')).permissions.deny.includes('Edit'),
+      told: /are refused/.test(readFileSync(file('play.md'), 'utf8')) });
+    const run = () => JSON.parse(readFileSync(file('fake-argv.json'), 'utf8')) as { pid: number; argv: string[] };
+    const b = await reopen();
+    expect((await b.api('POST', `/api/jobs/${id}/reply`, { text: 'HANG' })).status).toBe(200);
+    await vi.waitFor(() => expect(run().argv).toContain('--resume'), 8000);
+    return { id, b, reopen, rules, run };
+  }
+
+  it('stays locked when the plan is sent back; the approval starts the same session with normal rules', async () => {
+    const { id, b, rules, run } = await locked();
+    const pid = run().pid;
+    expect(rules()).toEqual({ refused: true, told: true });
+    expect(await b.answer(await b.plan('paint it red'), 'blue, please')).toBe(200);
+    expect(rules()).toEqual({ refused: true, told: true });
+    expect(run().pid).toBe(pid);
+    const item = await b.plan('paint it blue');
+    // Both at once, as with a double click: one of them counts.
+    expect((await Promise.all([b.answer(item, 'approved'), b.answer(item, 'approved')])).sort()).toEqual([200, 409]);
+    await vi.waitFor(() => expect(run().pid).not.toBe(pid), 8000);
+    expect(rules()).toEqual({ refused: false, told: false });
+    expect(run().argv).toEqual(expect.arrayContaining(['--resume', 'sess-1']));
+    expect(() => process.kill(pid, 0)).toThrow();
+    await vi.waitFor(async () => expect((await b.job()).result).toContain('paint it blue'), 8000);
+    // Later turns need no second approval.
+    await b.api('POST', `/api/jobs/${id}/dismiss`);
+    expect((await b.api('POST', `/api/jobs/${id}/reply`, { text: 'and the door' })).status).toBe(200);
+    expect(rules()).toEqual({ refused: false, told: false });
+  });
+
+  it('a plan approved after a restart of the app unlocks him too; other words do not', async () => {
+    const { b, reopen, rules } = await locked();
+    const item = await b.plan('paint it red');
+    await b.s.close();
+    const c = await reopen();
+    expect(await c.answer(item, 'approved, but in blue')).toBe(200);
+    expect(rules()).toEqual({ refused: true, told: true });
+    const again = await c.plan('paint it blue');
+    await c.s.close();
+    const d = await reopen();
+    expect(await d.answer(again, 'approved')).toBe(200);
+    expect(rules()).toEqual({ refused: false, told: false });
   });
 });
 

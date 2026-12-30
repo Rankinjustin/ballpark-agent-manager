@@ -152,6 +152,8 @@ export function jobSettings(cwd: string, dataDir?: string, config: LocalConfig =
 export interface JobRecord { id: string; playerId: string; play: Play; task: string; cwd: string; sessionId?: string;
   /** A Free task that may change files without showing its plan first. */
   noPlan?: boolean;
+  /** Has the rules of a read-only job until the owner approves his plan. */
+  locked?: boolean;
   projectId?: string; copy?: JobCopy;
   /** Command that has to run in the copy before the job starts, and whether the copy is ready. */
   setup?: string; ready?: boolean;
@@ -179,8 +181,8 @@ export function writeJobFiles(dataDir: string, rec: JobRecord, mcpScript = DEFAU
   const p = jobPaths(dataDir, rec.id);
   mkdirSync(p.dir, { recursive: true });
   writeFileSync(p.mcp, JSON.stringify({ mcpServers: { ballpark: { command: 'node', args: [mcpScript] } } }, null, 2));
-  writeFileSync(p.settings, JSON.stringify(jobSettings(rec.cwd, dataDir, config, baseUrl, rec.play), null, 2));
-  writeFileSync(p.play, playPrompt(rec.play, rec.task, rec.noPlan));
+  writeFileSync(p.settings, JSON.stringify(jobSettings(rec.cwd, dataDir, config, baseUrl, rec.locked ? 'research' : rec.play), null, 2));
+  writeFileSync(p.play, playPrompt(rec.play, rec.task, rec.noPlan, rec.locked));
   saveJobRecord(dataDir, rec);
   return p;
 }
