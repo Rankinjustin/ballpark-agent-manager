@@ -1,5 +1,5 @@
 // Pure view logic for the page: whose card it is, helper badges, where a tooltip goes.
-import { MAX_WAKES, projectOf, type Assignment, type BallparkState, type Card, type Project, type Terminal } from '@bb/shared';
+import { MAX_WAKES, projectOf, sameRepo, type Assignment, type BallparkState, type Card, type Issue, type Job, type Project, type Terminal } from '@bb/shared';
 
 export interface Earlier { key: string; title: string; folder: string; at: number; project?: Project }
 
@@ -26,6 +26,19 @@ export function workByProject(s: Pick<BallparkState, 'jobs' | 'terminals' | 'pro
   return [...(s.projects ?? []), undefined].map((project) => ({ project, live: live.filter((x) => x.project === project).map((x) => x.a),
     earlier: earlier.filter((x) => x.project === project) })).filter((g) => g.project || g.live.length + g.earlier.length);
 }
+
+const ISSUE_STATUS: Record<Job['phase'], string> = { working: 'at work', waiting: 'waiting for you', finished: 'result on his card', broken: 'broke down', resting: 'dismissed' };
+
+/** A project's issues, oldest first: the open ones with the label, and those that still have a player. */
+export function issueRows(s: Pick<BallparkState, 'issues' | 'jobs'>, project: Project): { issue: Issue; status: string; again: boolean }[] {
+  return (s.issues ?? []).filter((i) => project.github && sameRepo(i.repo, project.github.repo)).sort((a, b) => a.at - b.at).flatMap((issue) => {
+    if (!issue.jobId) return [{ issue, status: 'waiting its turn', again: false }];
+    const phase = s.jobs.find((j) => j.id === issue.jobId)?.phase ?? 'resting';
+    return issue.off && phase === 'resting' ? [] : [{ issue, status: ISSUE_STATUS[phase], again: phase === 'resting' }];
+  });
+}
+
+export const issueUrl = (i: { repo: string; number: number }) => `https://github.com/${i.repo}/issues/${i.number}`;
 
 const folderName = (cwd: string) => cwd.split(/[\\/]/).filter(Boolean).pop() ?? '';
 

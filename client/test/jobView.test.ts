@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { cards, type Assignment, type BallparkState, type Job, type RosterEntry, type Terminal } from '@bb/shared';
-import { cardHead, deliveryNote, earlierWork, helperBadge, workByProject, startErrorText, tipPosition } from '../src/ui/jobView';
+import { cardHead, deliveryNote, earlierWork, helperBadge, issueRows, workByProject, startErrorText, tipPosition } from '../src/ui/jobView';
 
 const roster = [
   { id: 'a', name: 'Willy Adames', number: 27, position: 'SS' },
@@ -35,6 +35,18 @@ describe('earlierWork', () => {
         asg('d', { parentSessionId: 'job:1' })] };
     expect(workByProject(state).map((g) => [g.project?.name, g.live.map((x) => x.playerId), g.earlier.map((x) => x.key)]))
       .toEqual([['Shop', ['a'], ['job:2']], ['Admin', ['b'], []], [undefined, ['c'], []]]);
+  });
+});
+
+describe('issueRows', () => {
+  it("lists a project's open issues oldest first, and a closed one only while it has a player", () => {
+    const issue = (number: number, over = {}) => ({ repo: 'acme/shop', number, title: 't', at: number, ...over });
+    const issues = [issue(5), issue(1, { jobId: 'w' }), issue(2, { jobId: 'gone' }), issue(3, { jobId: 'gone', off: true }),
+      issue(4, { jobId: 'f', off: true }), issue(6, { repo: 'acme/other' })];
+    const rows = issueRows({ issues, jobs: [job('waiting', { id: 'w' }), job('finished', { id: 'f' })] },
+      { id: 'p', name: 'Shop', folder: '/w', github: { repo: 'Acme/shop' } });
+    expect(rows.map((r) => [r.issue.number, r.status, r.again]))
+      .toEqual([[1, 'waiting for you', false], [2, 'dismissed', true], [4, 'result on his card', false], [5, 'waiting its turn', false]]);
   });
 });
 

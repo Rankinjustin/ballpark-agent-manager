@@ -5,6 +5,7 @@ import { ALL_WORK, apiPost, NEW_PROJECT, projectKey, useBallpark } from '../stor
 import { STATUS_COLOR } from '../scene/PlayerFigure';
 import { statusText } from '../scene/drillLabels';
 import { GitHubPart } from './GitHubPart';
+import { Issues } from './Issues';
 import { workByProject } from './jobView';
 
 export function AllWork() {
@@ -28,11 +29,12 @@ export function AllWork() {
               </button>
             );
           })}
+          {project?.github && <Issues project={project} />}
           {earlier.length > 0 && <div className="group-sub">Continue earlier work</div>}
           {earlier.map((w) => (
             <button key={w.key} className="card-who sp-row" onClick={() => select(w.key)}><b>{w.title}</b> {!project && w.folder}</button>
           ))}
-          {!live.length && !earlier.length && <div className="jp-dim">Nothing yet.</div>}
+          {!live.length && !earlier.length && !project?.github && <div className="jp-dim">Nothing yet.</div>}
         </section>
       ))}
       <button className="jp-btn" onClick={() => select(NEW_PROJECT)}>Add a project</button>

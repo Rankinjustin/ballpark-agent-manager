@@ -58,7 +58,7 @@ export function loadState(file: string, roster: RosterEntry[]): BallparkState {
       .filter(([, t]) => t && Array.isArray(t.queue) && Number.isFinite(t.wakes) && Number.isFinite(t.updatedAt))
       .map(([sid, t]) => [sid, { ...t, asks: [], waiting: false }]));
     return {
-      roster, unassigned: p.unassigned, jobs, ...(p.terminals ? { terminals } : {}), ...(Array.isArray(p.projects) ? { projects: p.projects } : {}),
+      roster, unassigned: p.unassigned, jobs, ...(p.terminals ? { terminals } : {}), ...(Array.isArray(p.projects) ? { projects: p.projects } : {}), ...(Array.isArray(p.issues) ? { issues: p.issues } : {}),
       ...(validMemo(p.goalMemo) ? { goalMemo: p.goalMemo } : {}),
       assignments: assignments.filter((a) => !a.parentSessionId?.startsWith('job:')).map((a) => (dead.has(a.sessionId) ? { ...a, status: 'error' as const } : a)),
     };

@@ -228,23 +228,23 @@ export class JobManager {
     this.watchdog.unref();
   }
 
-  /** `sessionId`: a Claude session that goes on as this job. `copy` is made first, then `setup` runs in it. */
+  /** `sessionId`: a Claude session that goes on as this job. `copy` is made first, then `setup` runs in it. `first`: his first message, instead of the task. */
   start(req: { playerId: string; play: Play; task: string; cwd: string; noPlan?: boolean; locked?: boolean; sessionId?: string;
-    projectId?: string; copy?: JobCopy; setup?: string }): Job {
+    projectId?: string; copy?: JobCopy; setup?: string; issue?: Job['issue']; first?: string }): Job {
     this.checkLimit();
     const id = randomBytes(6).toString('hex');
     const base = { id, playerId: req.playerId, play: req.play, task: req.task, cwd: req.cwd,
       ...(req.sessionId ? { sessionId: req.sessionId } : {}), ...(req.projectId ? { projectId: req.projectId } : {}),
-      ...(req.copy ? { copy: req.copy } : {}) };
+      ...(req.copy ? { copy: req.copy } : {}), ...(req.issue ? { issue: req.issue } : {}) };
     const rec: JobRecord = { ...base, secret: newSecret(), ...(req.noPlan ? { noPlan: true } : {}), ...(req.locked ? { locked: true } : {}),
-      ...(req.setup ? { setup: req.setup } : {}) };
+      ...(req.setup ? { setup: req.setup } : {}), ...(req.first ? { first: req.first } : {}) };
     const now = Date.now();
     const job: Job = { ...base, phase: 'working', dugout: [], feed: [], startedAt: now, updatedAt: now };
     this.writeFiles(rec);
     const entry: Entry = { rec, turnDone: false };
     this.jobs.set(id, entry);
     this.o.emit({ type: 'created', job });
-    this.begin(entry, req.task);
+    this.begin(entry, req.first ?? req.task);
     return job;
   }
 
@@ -348,7 +348,7 @@ export class JobManager {
     this.writeFiles(e.rec);
     this.o.emit({ type: 'resumed', id, ...(playerId ? { playerId } : {}) });
     this.begin(e, e.rec.sessionId ? message ?? 'You were restarted. Continue the job where you left off.'
-      : [e.rec.task, message].filter(Boolean).join('\n\n'));
+      : [e.rec.first ?? e.rec.task, message].filter(Boolean).join('\n\n'));
   }
 
   /** The job's MCP secret (in memory, else from job.json); undefined for an unknown job. */

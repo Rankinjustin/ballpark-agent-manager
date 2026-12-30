@@ -2,7 +2,7 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { rename, rm } from 'node:fs/promises';
-import { join, relative, resolve } from 'node:path';
+import { basename, join, relative, resolve } from 'node:path';
 import type { JobCopy } from '@bb/shared';
 import { overlap, real } from './folders';
 import { underAny, type LocalConfig } from './jobFiles';
@@ -34,20 +34,36 @@ export async function repoOf(folder: string, copiesDir: string): Promise<{ repo:
   return { repo: resolve(repo!), prefix };
 }
 
-/** Where a new copy goes, and the project's folder in it. Nothing is made yet. */
-export async function planCopy(name: string, folder: string, copiesDir: string): Promise<{ copy: JobCopy; cwd: string }> {
+/** Where a new copy goes, and the project's folder in it. Nothing is made yet. `issue`: a copy for an issue, from its remote. */
+export async function planCopy(name: string, folder: string, copiesDir: string, issue?: { number: number; remote: string }): Promise<{ copy: JobCopy; cwd: string }> {
   const { repo, prefix } = await repoOf(folder, copiesDir);
   // Short, because Windows has a limit on the whole path.
   const id = (name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 20) || 'copy') + '-' + randomBytes(3).toString('hex');
   const root = join(copiesDir, id);
-  return { copy: { root, branch: 'ballpark/' + id, repo }, cwd: resolve(root, prefix) };
+  if (!issue) return { copy: { root, branch: 'ballpark/' + id, repo }, cwd: resolve(root, prefix) };
+  let branch = `ballpark/issue-${issue.number}`;
+  for (let n = 2; await hasBranch(repo, branch); n++) branch = `ballpark/issue-${issue.number}-${n}`;
+  return { copy: { root, branch, repo, remote: issue.remote }, cwd: resolve(root, prefix) };
+}
+const hasBranch = async (repo: string, branch: string) => (await runGit(['show-ref', '--verify', '--quiet', 'refs/heads/' + branch], repo)).code === 0;
+
+const making = new Map<string, Promise<void>>();
+/** One at a time in a repository: git can't fetch there while another copy is half made. */
+export function makeCopy(c: JobCopy): Promise<void> {
+  const next = (making.get(c.repo) ?? Promise.resolve()).catch(() => { /* its own job reports it */ }).then(() => make(c));
+  making.set(c.repo, next);
+  return next;
 }
 
-/** Makes the copy from the last commit. Nobody has worked in it yet, so a half-made one is completed. */
-export async function makeCopy(c: JobCopy): Promise<void> {
+/** Makes the copy, from the last commit or from the default branch of its remote. Nobody has worked in it yet, so a half-made one is completed. */
+async function make(c: JobCopy): Promise<void> {
   if (hasGit(c)) { await inCopy(c, 'reset', '--hard'); return; }
-  const has = (await runGit(['show-ref', '--verify', '--quiet', 'refs/heads/' + c.branch], c.repo)).code === 0;
-  await git(c.repo, 'worktree', 'add', ...(has ? [c.root, c.branch] : ['--no-track', '-b', c.branch, c.root, 'HEAD']));
+  if (await hasBranch(c.repo, c.branch)) { await git(c.repo, 'worktree', 'add', c.root, c.branch); return; }
+  // Fetched under a name of its own: the owner's branches and remote-tracking branches stay as they are.
+  const from = c.remote ? 'refs/ballpark/' + basename(c.root) : 'HEAD';
+  if (c.remote) await git(c.repo, 'fetch', '--no-tags', c.remote, `+HEAD:${from}`);
+  await git(c.repo, 'worktree', 'add', '--no-track', '-b', c.branch, c.root, from);
+  if (c.remote) await runGit(['update-ref', '-d', from], c.repo);
 }
 
 /** Commits everything in the copy to its branch; the commit, or undefined when there is nothing new. */

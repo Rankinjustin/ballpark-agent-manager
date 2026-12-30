@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, posix, resolve, win32 } from 'node:path';
-import type { JobCopy, Play } from '@bb/shared';
+import type { Job, JobCopy, Play } from '@bb/shared';
 import { playPrompt } from './plays';
 
 /**
@@ -155,6 +155,8 @@ export interface JobRecord { id: string; playerId: string; play: Play; task: str
   /** Has the rules of a read-only job until the owner approves his plan. */
   locked?: boolean;
   projectId?: string; copy?: JobCopy;
+  /** The GitHub issue it is for, and the first message with its text. That text must not get into the system prompt. */
+  issue?: Job['issue']; first?: string;
   /** Command that has to run in the copy before the job starts, and whether the copy is ready. */
   setup?: string; ready?: boolean;
   /** The job's own MCP secret (env BALLPARK_JOB_SECRET); kept on disk so a resume reuses it. Never in state. */
@@ -182,7 +184,7 @@ export function writeJobFiles(dataDir: string, rec: JobRecord, mcpScript = DEFAU
   mkdirSync(p.dir, { recursive: true });
   writeFileSync(p.mcp, JSON.stringify({ mcpServers: { ballpark: { command: 'node', args: [mcpScript] } } }, null, 2));
   writeFileSync(p.settings, JSON.stringify(jobSettings(rec.cwd, dataDir, config, baseUrl, rec.locked ? 'research' : rec.play), null, 2));
-  writeFileSync(p.play, playPrompt(rec.play, rec.task, rec.noPlan, rec.locked));
+  writeFileSync(p.play, playPrompt(rec.play, rec.issue ? `issue #${rec.issue.number} of ${rec.issue.repo}` : rec.task, rec.noPlan, rec.locked));
   saveJobRecord(dataDir, rec);
   return p;
 }

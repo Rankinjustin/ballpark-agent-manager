@@ -72,7 +72,8 @@ because it has expired.
 - **Once per issue.** The app remembers which issues it has had, also after their copy is removed. The owner can start one again
   from **All work**; it then gets a new copy and a new branch.
 - **Room.** At most two issues are worked on at once, so there is room for the owner's own jobs. They count toward the limit of
-  6 players. An issue holds its place until its result is on the card, so a plan that waits for an answer holds one too.
+  6 players. An issue holds its place until its result is on the card, so a plan that waits for an answer holds one too,
+  and so does a player who broke down: a usage limit would otherwise break them all.
 - **The copy** starts from the newest state of the repo's default branch on GitHub, not from the owner's folder, on the branch
   `ballpark/issue-12`. The owner's folder and branches stay as they are.
 - **What the player gets:** the title, the text, and comments by the repo's owner, members and collaborators, as they are when he

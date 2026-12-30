@@ -12,3 +12,6 @@ export function projectOf(projects: Project[] | undefined, x: { cwd?: string; pr
   const at = norm(x.cwd) + '/';
   return projects?.filter((p) => at.startsWith(norm(p.folder) + '/')).sort((a, b) => norm(b.folder).length - norm(a.folder).length)[0];
 }
+
+/** Whether two `owner/name`s are the same GitHub repo. */
+export const sameRepo = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();

@@ -4,13 +4,14 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { describeRequest, projectOf } from '@bb/shared';
-import type { BallparkState, DugoutItem, GitHubLink, HookEvent, Job, JobCopy, JobEvent, Play, Project, RosterEntry } from '@bb/shared';
+import { describeRequest, projectOf, sameRepo } from '@bb/shared';
+import type { BallparkState, DugoutItem, GitHubLink, HookEvent, Issue, Job, JobCopy, JobEvent, Play, Project, RosterEntry } from '@bb/shared';
 import { Conversations } from './conversations';
 import { applyHookEvent, applyJobEvent, freePlayers, freeSessions, initialState, isPlayerFree, refreshGoals, sweepStale } from './state';
 import { createGitInfo, type GitInfo } from './gitInfo';
 import { GitHub } from './github/api';
 import { remotesOf } from './github/repo';
+import { issueText, IssueWatch } from './github/watch';
 import { feedLine } from './jobs/streamParse';
 import { DEFAULT_CLAUDE_BIN, DEFAULT_MAX_JOBS, JobManager, LimitError } from './jobs/manager';
 import { runCheck, type RunningCheck } from './jobs/check';
@@ -118,6 +119,8 @@ export interface ServerOpts { stateFile: string; roster: RosterEntry[]; port: nu
   claudeBin?: string; maxJobs?: number; mcpScript?: string; permissionMode?: string;
   /** Where GitHub is (tests: a stand-in). */
   githubApi?: string;
+  /** How often it is asked for issues (ms), default one minute. */
+  issuesMs?: number;
   /** Long-poll period of the MCP `wait` route (ms), default 25 s. */
   waitMs?: number;
   /** Machine-local safety rules and default working folder, from `ballpark.local.json`. */
@@ -142,8 +145,10 @@ export async function createServer(
   try { mkdirSync(dirname(opts.stateFile), { recursive: true }); } catch { /* save will report */ }
   let state: BallparkState = loadState(opts.stateFile, opts.roster) ?? initialState(opts.roster);
   const github = new GitHub(join(dataDir, 'github-key'), opts.githubApi);
-  const keyOf = () => (github.login ? { login: github.login } : undefined);
-  const extra = { defaultCwd: opts.config?.defaultCwd, startAtLogin: opts.login?.on(), github: keyOf() };
+  const watch = new IssueWatch({ github, state: () => state, everyMs: opts.issuesMs, start: (p, i) => sendOut(p, i),
+    update: (issues) => { state = { ...state, issues }; changed(); } });
+  const extra = { defaultCwd: opts.config?.defaultCwd, startAtLogin: opts.login?.on(),
+    get github() { return { login: github.login, problems: watch.problems }; } };
   const clients = new Set<WebSocket>();
   let saveTimer: NodeJS.Timeout | undefined;
 
@@ -196,7 +201,7 @@ export async function createServer(
     if (ev.type === 'created') { talk.add(ev.job.sessionId, 'owner', ev.job.task); return; }
     const job = state.jobs.find((j) => j.id === ev.id);
     if (!job) return;
-    if (ev.type === 'session' && !job.sessionId) talk.add(ev.sessionId, 'owner', job.task);
+    if (ev.type === 'session' && !job.sessionId) talk.add(ev.sessionId, 'owner', job.issue ? 'From GitHub: ' + job.task : job.task);
     if (ev.type === 'finished') talk.add(job.sessionId, 'player', ev.result);
     if (ev.type === 'answered' && ev.answer !== STOPPED) {
       const item = job.dugout.find((d) => d.id === ev.itemId);
@@ -234,6 +239,8 @@ export async function createServer(
     dugout.onJobEvent(ev);
     if (ev.type === 'finished') startCheck(ev.id);
     if (['created', 'gone'].includes(ev.type)) save();
+    // There may be room for the next issue.
+    if (['finished', 'died', 'dismissed'].includes(ev.type) && 'id' in ev && state.jobs.some((j) => j.id === ev.id && j.issue)) watch.run();
   }
 
   const onHook = (ev: HookEvent) => {
@@ -343,13 +350,32 @@ export async function createServer(
     const repo = str(b, 'repo').trim();
     if (!p.copies) throw new HttpError(400, 'to pick up issues, its jobs must be allowed to work in their own copy');
     const has = (await remotesOf(p.folder)).map((r) => r.repo);
-    if (!has.some((r) => r.toLowerCase() === repo.toLowerCase())) {
+    if (!has.some((r) => sameRepo(r, repo))) {
       throw new HttpError(400, `${repo} is not a remote of that folder${has.length ? '. It has: ' + has.join(', ') : ''}`);
     }
-    const other = state.projects?.find((x) => x.id !== p.id && x.github?.repo.toLowerCase() === repo.toLowerCase());
+    const other = state.projects?.find((x) => x.id !== p.id && x.github && sameRepo(x.github.repo, repo));
     if (other) throw new HttpError(409, `${repo} is already linked to the project ${other.name}`);
     if (!p.check && (b.noPlan === true || b.pr === true)) throw new HttpError(400, 'without a check command nothing would test the work, so the plan is always shown and no pull request is opened');
     return { repo, ...(b.noPlan === true ? { noPlan: true } : {}), ...(b.pr === true ? { pr: true } : {}), ...(b.paused === true ? { paused: true } : {}) };
+  };
+
+  /** Sends a player out for an issue, in a copy of the newest state on GitHub; false when there is no room for him now. */
+  const sendOut = async (project: Project, issue: Issue): Promise<boolean> => {
+    const first = await issueText(github, issue);
+    const remote = (await remotesOf(project.folder)).find((r) => sameRepo(r.repo, issue.repo))?.remote;
+    if (!remote) throw new Error(`${issue.repo} is no longer a remote of ${project.folder}`);
+    const { copy, cwd } = await planCopy(project.name, project.folder, copiesDir, { number: issue.number, remote });
+    // Unlinked or paused in the meantime.
+    const now = state.projects?.find((p) => p.id === project.id)?.github;
+    if (closed || !now || now.paused) return false;
+    try {
+      manage((m) => m.start({ playerId: freePlayer(), play: 'free', task: `#${issue.number} ${issue.title}`.slice(0, 200), cwd, copy, setup: project.setup,
+        projectId: project.id, locked: true, issue: { repo: issue.repo, number: issue.number }, first }));
+      return true;
+    } catch (e) {
+      if (e instanceof HttpError && e.status === 409) return false;
+      throw e;
+    }
   };
 
   /** The job and MCP routes; false when the path is not one of them. */
@@ -421,8 +447,20 @@ export async function createServer(
       const key = String((await readJson(req, res)).key ?? '').trim();
       if (key && !/^[\w-]{20,400}$/.test(key)) throw new HttpError(400, "that doesn't look like a GitHub key");
       if (key) await attempt(github.setKey(key)); else github.removeKey();
-      extra.github = keyOf();
       changed();
+      watch.run();
+      ok();
+      return true;
+    }
+    if (req.method === 'POST' && path === '/api/issues/again') {
+      const b = await readJson(req, res);
+      const issue = state.issues?.find((i) => i.repo === b.repo && i.number === b.number);
+      if (!issue?.jobId) throw new HttpError(404, 'no such issue, or it is waiting already');
+      if (state.jobs.some((j) => j.id === issue.jobId && j.phase !== 'resting')) throw new HttpError(409, 'dismiss its player first');
+      const { jobId: _job, ...rest } = issue;
+      state = { ...state, issues: state.issues!.map((i) => (i === issue ? { ...rest, again: true } : i)) };
+      changed();
+      watch.run();
       ok();
       return true;
     }
@@ -446,6 +484,7 @@ export async function createServer(
       state = { ...state, projects };
       changed();
       save();
+      watch.run();
       ok();
       return true;
     }
@@ -624,6 +663,7 @@ export async function createServer(
     ...(opts.config ? { config: opts.config } : {}),
     ...(opts.permissionMode ? { permissionMode: opts.permissionMode } : {}) });
   const manager = jobs;
+  watch.run();
   const sweeper = setInterval(() => {
     const next = sweepStale(state, Date.now());
     if (next !== state) { state = next; changed(); }
@@ -640,6 +680,7 @@ export async function createServer(
     async close() {
       closed = true;
       clearInterval(sweeper);
+      watch.close();
       dugout.close();
       terminals?.close();
       for (const id of [...checks.keys()]) stopCheck(id, true);

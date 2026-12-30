@@ -370,7 +370,10 @@ function applyJob(s: BallparkState, ev: JobEvent, now: number): BallparkState {
     const j = ev.job;
     // A busy player is never taken over; the API reports 409 "player busy" (see isPlayerFree).
     if (!isPlayerFree(s, j.playerId)) return s;
-    return seatJob({ ...s, jobs: [...s.jobs.filter((x) => x.id !== j.id), j] }, j, now);
+    // In one step with the job, so that no restart can pick the issue up a second time.
+    const issues = j.issue && s.issues?.map(({ again, ...i }) => (i.repo === j.issue!.repo && i.number === j.issue!.number ? { ...i, jobId: j.id }
+      : { ...i, ...(again ? { again } : {}) }));
+    return seatJob({ ...s, jobs: [...s.jobs.filter((x) => x.id !== j.id), j], ...(issues ? { issues } : {}) }, j, now);
   }
   const cur = s.jobs.find((j) => j.id === ev.id);
   if (!cur) return s;

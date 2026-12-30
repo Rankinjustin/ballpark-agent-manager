@@ -35,11 +35,27 @@ export interface DugoutItem { id: string; kind: 'question' | 'plan' | 'permissio
 export interface Project { id: string; name: string; folder: string; check?: string; setup?: string; copies?: boolean; github?: GitHubLink }
 /** The GitHub repo (`owner/name`) whose labelled issues become jobs. `noPlan`: without showing the plan first; `pr`: open a pull request. */
 export interface GitHubLink { repo: string; noPlan?: boolean; pr?: boolean; paused?: boolean }
+/** An issue of a linked repo that has, or had, the label. */
+export interface Issue { repo: string; number: number; title: string;
+  /** When it was opened. */
+  at: number;
+  /** The job that took it; without one it waits. */
+  jobId?: string;
+  /** The owner wants another try, also when it is closed by now. */
+  again?: boolean;
+  /** Closed on GitHub, or without its label. */
+  off?: boolean }
+/** Why a project's issues can't be worked on, and since when. */
+export interface GitHubProblem { text: string; since: number }
 /** A job's own copy: a git worktree at `root`, on `branch`, of the repository at `repo`. */
-export interface JobCopy { root: string; branch: string; repo: string }
+export interface JobCopy { root: string; branch: string; repo: string;
+  /** Made from the newest state of this git remote, not from the last commit here. */
+  remote?: string }
 export interface JobCheck { state: 'running' | 'passed' | 'failed' | 'stopped'; output?: string }
 export interface Job { id: string; playerId: string; play: Play; task: string; cwd: string; sessionId?: string;
   projectId?: string; copy?: JobCopy;
+  /** The GitHub issue it is for. */
+  issue?: { repo: string; number: number };
   /** The project's check of his last turn, and the commit that holds it. */
   check?: JobCheck; saved?: string;
   phase: JobPhase; step?: string; dugout: DugoutItem[]; feed: string[]; result?: string; error?: string;
@@ -84,6 +100,7 @@ export interface ConversationLine { at: number; who: 'owner' | 'player' | 'file'
 export interface BallparkState { roster: RosterEntry[]; assignments: Assignment[]; unassigned: { id: string; updatedAt: number }[];
   jobs: Job[];
   projects?: Project[];
+  issues?: Issue[];
   /** By session id. */
   terminals?: Record<string, Terminal>;
   /** Recently stopped subagent child keys; late async tool events for them are ignored. */
@@ -93,8 +110,8 @@ export interface BallparkState { roster: RosterEntry[]; assignments: Assignment[
   defaultCwd?: string;
   /** Whether the app starts when the owner signs in; missing where that isn't available. Only sent, not saved. */
   startAtLogin?: boolean;
-  /** The account of the GitHub key; missing without a key. Only sent, not saved. */
-  github?: { login: string } }
+  /** The account of the GitHub key, if there is one, and problems by project id. Only sent, not saved. */
+  github?: { login?: string; problems: Record<string, GitHubProblem> } }
 export interface HookEvent { hook_event_name: string; session_id: string; cwd?: string; tool_name?: string;
   prompt?: string; message?: string; notification_type?: string;
   ballpark_job?: string; agent_id?: string; agent_type?: string; tool_use_id?: string; permission_mode?: string; prompt_id?: string;

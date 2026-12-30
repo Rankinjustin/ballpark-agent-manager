@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { cards, type BallparkState, type Card } from '@bb/shared';
 import { ALL_WORK, apiFetch, NEW_JOB, useBallpark } from '../store';
 import { CopyBox } from './CopyBox';
-import { cardHead, deliveryNote } from './jobView';
+import { cardHead, deliveryNote, issueUrl } from './jobView';
 import { useAction } from './useAction';
 
 const KIND_LABEL: Record<Card['kind'], string> = {
@@ -52,7 +52,7 @@ function CardView({ card, state }: { card: Card; state: BallparkState }) {
         <b>{head.who}</b> {head.where}
       </button>
       {head.helper && <div className="card-what">{head.helper}</div>}
-      {head.what && <div className="card-what">{head.what}</div>}
+      {head.what && <div className="card-what">{job?.issue ? <a href={issueUrl(job.issue)} target="_blank" rel="noreferrer">{head.what}</a> : head.what}</div>}
       {questions ? questions.map((q) => (
         <fieldset key={q.question}>
           <legend>{q.question}</legend>
