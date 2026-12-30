@@ -96,7 +96,8 @@ because it has expired.
   commands, as in a read-only job. Today this is only an instruction to the player; for issues it becomes a block.
 - **Working without showing the plan** happens only when the owner put the label on, with the same GitHub account as the key, and
   the title, text and comments haven't changed since. In every other case, and whenever the app can't tell, the plan comes first.
-  An issue template can put a label on by itself, so a stranger's issue can arrive with one.
+  An issue template can put a label on by itself, so a stranger's issue can arrive with one. A label that comes within ten seconds of
+  someone else's issue therefore doesn't count as the owner's.
 - The player works only in the issue's copy. The edit tools can't change the real folder, and read-only and protected folders
   are protected in the copy too.
 - Players can't commit, push or switch branches. Only the app pushes, only the issue's own branch, and never with force.

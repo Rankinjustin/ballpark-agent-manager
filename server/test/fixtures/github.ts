@@ -72,7 +72,8 @@ export async function fakeGitHub() {
         gh.pulls.push({ number: 101 + gh.pulls.length, state: 'open', merged_at: null, ...b, head: { label: 'acme:' + head, sha: gh.sha(head) } });
         if (gh.lose) { gh.lose = false; req.socket.destroy(); return; }
       }
-      const a = !pull ? gh.answers[path] : pull[1] ? gh.pulls.find((p) => p.number === Number(pull[1])) : req.method === 'POST' ? gh.pulls.at(-1)
+      const answer = gh.answers[path];
+      const a = !pull ? typeof answer === 'function' ? answer(JSON.parse(raw)) : answer : pull[1] ? gh.pulls.find((p) => p.number === Number(pull[1])) : req.method === 'POST' ? gh.pulls.at(-1)
         : gh.pulls.filter((p) => p.head.label === new URL(req.url!, 'http://x').searchParams.get('head'));
       res.statusCode = !key ? 401 : a === undefined ? 404 : 200;
       res.end(JSON.stringify(!key ? { message: 'Bad credentials' } : a ?? { message: 'Not Found' }));

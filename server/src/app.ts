@@ -10,6 +10,7 @@ import { Conversations } from './conversations';
 import { applyHookEvent, applyJobEvent, freePlayers, freeSessions, initialState, isPlayerFree, refreshGoals, sweepStale } from './state';
 import { createGitInfo, type GitInfo } from './gitInfo';
 import { GitHub } from './github/api';
+import { planFirst } from './github/ownLabel';
 import { sendWork, type Sent } from './github/pullRequest';
 import { remotesOf } from './github/repo';
 import { issueText, IssueWatch } from './github/watch';
@@ -394,15 +395,18 @@ export async function createServer(
   /** Sends a player out for an issue, in a copy of the newest state on GitHub; false when there is no room for him now. */
   const sendOut = async (project: Project, issue: Issue): Promise<boolean> => {
     const first = await issueText(github, issue);
+    const why = project.github!.noPlan && project.check ? await planFirst(github, issue) : '';
     const remote = (await remotesOf(project.folder)).find((r) => sameRepo(r.repo, issue.repo))?.remote;
     if (!remote) throw new Error(`${issue.repo} is no longer a remote of ${project.folder}`);
     const { copy, cwd } = await planCopy(project.name, project.folder, copiesDir, { number: issue.number, remote });
     // Unlinked or paused in the meantime.
     const now = state.projects?.find((p) => p.id === project.id)?.github;
     if (closed || !now || now.paused) return false;
+    const free = why === undefined && now.noPlan;
     try {
-      manage((m) => m.start({ playerId: freePlayer(), play: 'free', task: `#${issue.number} ${issue.title}`.slice(0, 200), cwd, copy, setup: project.setup,
-        projectId: project.id, locked: true, issue: { repo: issue.repo, number: issue.number }, first }));
+      const job = manage((m) => m.start({ playerId: freePlayer(), play: 'free', task: `#${issue.number} ${issue.title}`.slice(0, 200), cwd, copy, setup: project.setup,
+        projectId: project.id, ...(free ? { noPlan: true } : { locked: true }), issue: { repo: issue.repo, number: issue.number }, first }));
+      if (why) onJobEvent({ type: 'feed', id: job.id, line: feedLine('The plan comes first: ' + why) });
       return true;
     } catch (e) {
       if (e instanceof HttpError && e.status === 409) return false;

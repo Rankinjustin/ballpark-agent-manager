@@ -66,6 +66,17 @@ describe('a solved issue', () => {
     expect(mine()).toEqual(was);
   });
 
+  it('goes all the way by itself on the label of the owner, where that is turned on', async () => {
+    const t = await setup(), { folder } = repo();
+    t.gh.issue(12, 1);
+    t.gh.answers['/graphql'] = { data: { viewer: { login: 'owner' }, repository: { issue: { createdAt: '2026-12-11T10:00:00Z', lastEditedAt: null, author: { login: 'owner' },
+      timelineItems: { nodes: [{ createdAt: '2026-12-11T10:00:00Z', actor: { login: 'owner' }, label: { name: 'ballpark' } }] }, comments: { nodes: [] } } } } };
+    await t.link(folder, { check: CHECK }, { pr: true, noPlan: true });
+    const job = await t.until(async () => { const j = (await t.at())[12]; return !!j?.sessionId && j; }, 'at work');
+    writeFileSync(join(job.cwd, 'main.txt'), 'two\n');
+    expect(await t.finish(12, SOLVED)).toMatchObject({ out: { state: 'sent' }, pr: 101 });
+  });
+
   it('nothing goes out when it is not solved, the check fails, nothing changed, or pull requests are off', async () => {
     const { t, folder, job, write, branches, posts } = await atWork();
     const turn = async (report: typeof SOLVED) => {

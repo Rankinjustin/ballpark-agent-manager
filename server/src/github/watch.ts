@@ -4,7 +4,7 @@ import { sameRepo } from '@bb/shared';
 import type { BallparkState, GitHubProblem, Issue, Project } from '@bb/shared';
 import type { GitHub } from './api';
 
-const LABEL = 'ballpark';
+export const LABEL = 'ballpark';
 const AT_ONCE = 2;
 const PAGE = 100;
 const EVERY_MS = 60_000;

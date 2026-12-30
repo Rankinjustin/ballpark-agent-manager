@@ -2,6 +2,7 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import type { JobRecord } from '../src/jobs/jobFiles';
 import { git, KEY, repo, setup, temp, temps } from './fixtures/github';
 
 describe('linking a project', () => {
@@ -175,5 +176,52 @@ describe('labelled issues', () => {
     await t.until(async () => (await t.state()).issues!.length === 0, 'none left');
     expect((await t.state()).jobs).toEqual([]);
     expect(existsSync(join(t.dir, 'copies'))).toBe(false);
+  });
+});
+
+describe('without showing the plan', () => {
+  it("only on the owner's own label, with nothing changed after it; any doubt brings the plan first", async () => {
+    const t = await setup(), { folder } = repo();
+    const at = (s: number) => new Date(Date.UTC(2026, 11, 20, 10, 0, s)).toISOString().replace('.000', '');
+    const label = (s: number, login = 'owner', name = 'ballpark') => ({ createdAt: at(s), actor: { login }, label: { name } });
+    /** Someone else's issue from second 0, labelled by the owner at 100. */
+    const issue = (over: object = {}, events: object[] = [label(100)], comment?: number) => ({ createdAt: at(0), lastEditedAt: null, author: { login: 'someone' }, ...over,
+      timelineItems: { nodes: events }, comments: { nodes: comment === undefined ? [] : [{ updatedAt: at(comment) }] } });
+    const cases: [string, object | null, RegExp?][] = [
+      ['his label', issue({ lastEditedAt: at(50) }, [{ createdAt: at(60) }, label(100), label(101, 'helper', 'bug')], 99)],
+      ['his own issue, made with the label', issue({ author: { login: 'owner' } }, [label(0)])],
+      ["someone else's label", issue({}, [label(100, 'helper')]), /by helper/],
+      ['taken off, and put on again by someone else', issue({}, [label(100), label(200, 'helper')]), /by helper/],
+      ['by nobody GitHub knows', issue({}, [{ ...label(100), actor: null }]), /someone unknown/],
+      ['no label in the history', issue({}, []), /someone unknown/],
+      ['it came with the issue', issue({}, [label(1)]), /came with the issue/],
+      ['text edited in the same second', issue({ lastEditedAt: at(100) }), /changed after/],
+      ['a new title', issue({}, [label(100), { createdAt: at(150) }]), /changed after/],
+      ['a later comment, or an edited one', issue({}, [label(100)], 101), /changed after/],
+      ['no issue in the answer', null, /didn't say/],
+    ];
+    t.gh.answers['/graphql'] = ({ variables: v }: { variables: { owner: string; name: string; number: number } }) =>
+      (v.owner + v.name === 'acmeshop' ? { data: { viewer: { login: 'owner' }, repository: { issue: cases[v.number - 1]![1] } } } : {});
+    cases.forEach((_, i) => t.gh.issue(i + 1, i + 1, 'done at once'));
+    await t.link(folder, { check: 'node check.cjs' }, { noPlan: true });
+    const jobs = await t.until(async () => { const j = await t.at(); return Object.values(j).filter((x) => x.phase === 'finished').length === cases.length && j; }, 'all of them');
+    for (const [i, [name, , why]] of cases.entries()) {
+      const { id, feed } = jobs[i + 1]!, rec: JobRecord = JSON.parse(readFileSync(join(t.dir, 'jobs', id, 'job.json'), 'utf8'));
+      expect([name, !!rec.locked, !!rec.noPlan]).toEqual([name, !!why, !why]);
+      expect([name, feed.find((l) => l.includes('The plan comes first'))]).toEqual([name, why ? expect.stringMatching(why) : undefined]);
+      expect(JSON.parse(readFileSync(join(t.dir, 'jobs', id, 'settings.json'), 'utf8')).permissions.deny.includes('Edit')).toBe(!!why);
+    }
+
+    // GitHub gives an error, or the owner didn't turn it on: the plan comes first too.
+    t.gh.answers['/graphql'] = { errors: [{ message: 'Resource not accessible' }] };
+    t.gh.issue(20, 15, 'done at once');
+    const refused = await t.until(async () => (await t.at())[20], 'the next');
+    expect(refused.feed.join()).toContain('Resource not accessible');
+    const p = (await t.state()).projects![0]!;
+    await t.post('/api/projects', { ...p, github: { repo: 'acme/shop' } });
+    t.gh.answers['/graphql'] = { data: { viewer: { login: 'owner' }, repository: { issue: issue() } } };
+    t.gh.issue(21, 16, 'done at once');
+    const { id } = await t.until(async () => (await t.at())[21], 'the last');
+    expect(JSON.parse(readFileSync(join(t.dir, 'jobs', id, 'job.json'), 'utf8')).locked).toBe(true);
   });
 });
