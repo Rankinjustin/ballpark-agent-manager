@@ -41,6 +41,7 @@ const srv = await createServer({ stateFile, roster: withCallUps(loadRoster(kind)
 });
 console.log(`Brewers Ballpark server on http://127.0.0.1:${srv.port} (roster ${kind}, state ${stateFile})`);
 if (serveClient) console.log(`Open http://127.0.0.1:${srv.port}/ in your browser.`);
+process.title = 'Brewers Ballpark'; // the window's title
 if (openPage(srv.port)) console.log('Keep this window open: closing it stops the ballpark.');
 
 // Job processes must never outlive the server: kill them synchronously on any exit path.
