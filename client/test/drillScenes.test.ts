@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { loadRoster, type RosterEntry } from '@bb/shared';
 import {
-  arc, BALL_R, grounderRoll, helperClass, hiddenHelpers, makeScene, newSceneFrame, sceneCycle, sceneFrame, type SceneCtx,
+  BALL_R, grounderRoll, helperClass, hiddenHelpers, makeScene, sceneCycle, sceneFrame, type SceneCtx,
 } from '../src/scene/drillScenes';
-import {
-  CAGE, CATCH, drillPeriod, drillPose, FLY, GROUND, handPoint, newPose, PEN, penCatcherPose, RIG, type PoseKind,
-} from '../src/scene/drillMotion';
-import { FIRST, SECOND, THIRD, onField } from '../src/scene/layout';
+import { arc, newSceneFrame } from '../src/scene/scene';
+import { handPoint, newPose, RIG } from '../src/scene/pose';
+import { CAGE, CATCH, drillPeriod, drillPose, FLY, GROUND, PEN, penCatcherPose, type PoseKind } from '../src/scene/drillMotion';
+import { FIRST, onField, SECOND, THIRD } from '../src/scene/layout';
 
 const roster = loadRoster('brewers2026');
 const byPos = (pos: RosterEntry['position']) => roster.find((p) => p.position === pos)!;

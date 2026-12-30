@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Drill } from '@bb/shared';
-import { drillPeriod, drillPose, type Pose } from '../src/scene/drillMotion';
+import { drillPeriod, drillPose } from '../src/scene/drillMotion';
+import type { Pose } from '../src/scene/pose';
 
 const ALL_DRILLS: Drill[] = ['longToss', 'partnerCatch', 'pitcherStretch', 'pitcherFielding', 'shagFlies', 'bullpen',
   'grounders', 'doublePlay', 'flyBalls', 'baserunning', 'blocking', 'framing', 'battingPractice'];

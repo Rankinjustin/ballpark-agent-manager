@@ -3,8 +3,10 @@ import { join } from 'node:path';
 import * as THREE from 'three';
 import { describe, expect, it } from 'vitest';
 import { loadRoster } from '@bb/shared';
-import { drillPeriod, drillPose, handPoint, HIT, newPose, RIG, type PoseKind } from '../src/scene/drillMotion';
-import { makeScene, newSceneFrame, sceneFrame } from '../src/scene/drillScenes';
+import { drillPeriod, drillPose, type PoseKind } from '../src/scene/drillMotion';
+import { handPoint, HIT, newPose, RIG } from '../src/scene/pose';
+import { newSceneFrame } from '../src/scene/scene';
+import { makeScene, sceneFrame } from '../src/scene/drillScenes';
 import { readBody } from '../src/scene/playerBody';
 import { applyPose, type Bones } from '../src/scene/Rig';
 

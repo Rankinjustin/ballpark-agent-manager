@@ -3,57 +3,36 @@
 // A scene is everything around one working player that makes his drill read as baseball: the ball (in his hand, in
 // flight, in a glove, rolling), and the people he works with (a throwing partner, a fungo coach, a receiver at first
 // base, the pivot man at second). Everything is a pure function of time, periodic, and written into a preallocated
-// SceneFrame so the render loop never allocates.
-//
-// Coordinates are in the player's drill frame: origin at his anchor, x = his left, y = up (relative to the anchor's
-// ground height), z = his facing. Helper figures carry their own position and yaw in that frame.
+// SceneFrame so the render loop never allocates. The shared shapes are in scene.ts.
 import type { RosterEntry } from '@bb/shared';
 import {
-  BLOCK, CAGE, CATCH, catchThrowPose, DP, drillPeriod, drillPose, FLY, FRAME, fungoPose, GROUND, handPoint,
-  newPose, PEN, penCatcherPose, PFP, phaseOf, pivotPose, seg, TEE, bpThrowerPose, type Pose, type PoseKind,
+  BLOCK, bpThrowerPose, CAGE, CATCH, DP, drillPeriod, drillPose, FLY, FRAME, fungoPose, GROUND, PEN, penCatcherPose,
+  PFP, pivotPose, TEE, type PoseKind,
 } from './drillMotion';
+import { catchThrowPose, handPoint, newPose, phaseOf, seg, type Pose } from './pose';
 import {
   anchorFor, BP_THROWER, BULLPEN_PLATE_LOCAL, facingFor, FIRST, groundY, SECOND, TEE_NET_GAP, ZONES, zoneToWorld,
   type Vec3,
 } from './layout';
+import {
+  arc, fromSpot, inside, lerp3, placeActor, progress, setBall, type ActorRole, type PartnerInfo, type Scene,
+  type SceneActor, type SceneBall, type SceneFrame,
+} from './scene';
 
 /** Regulation baseball radius (metres). */
 export const BALL_R = 0.037;
 
-export type ActorRole = 'partner' | 'coach' | 'receiver' | 'pivot';
-export interface ActorSpec { role: ActorRole; prop: 'glove' | 'fungo'; throwsLeft: boolean }
-
-export interface SceneBall { on: boolean; p: [number, number, number] }
-export interface SceneActor { on: boolean; p: [number, number, number]; yaw: number; pose: Pose; batting: boolean }
-export interface SceneFrame {
-  player: Pose;
-  balls: SceneBall[];
-  actors: SceneActor[];
-  /** Resistance band between the hands (pitcher stretch). */
-  band: { on: boolean; a: [number, number, number]; b: [number, number, number] };
-}
-
 /** A fixed spot in the drill frame plus a facing. */
 interface Spot { p: [number, number, number]; yaw: number }
 
-export interface SceneCtx {
-  kind: PoseKind;
-  anchor: Vec3;
-  facing: number;
+export interface SceneCtx extends Scene {
   slot: number;
   period: number;
   throwsLeft: boolean;
-  /** True when the player holds a bat (tee work, the cage). */
-  batting: boolean;
   /** Yaw in the drill frame toward where the player throws after fielding. */
   aim: number;
-  /** Number of balls this scene animates (0..3). */
-  balls: number;
-  actors: ActorSpec[];
   /** Catch play: distance to the partner, who stands straight ahead facing back. */
   partnerDist: number;
-  /** Registry key of the real partner (catch play, even slot), if one may be standing there. */
-  partnerKey: string | null;
   coach: Spot | null;
   receiver: Spot | null;
   /** Double play: where the pivot man waits and the spot on the bag where he takes the feed. */
@@ -64,27 +43,11 @@ export interface SceneCtx {
   thrower: Spot | null;
   /** Fixed ball spots: tee ball, net hit point, plate contact point, batted-ball landing spots. */
   pts: [number, number, number][];
-  toWorld(p: readonly number[], out: number[]): number[];
   toLocal(wx: number, wy: number, wz: number, out: number[]): number[];
-}
-
-export function newSceneFrame(): SceneFrame {
-  const ball = (): SceneBall => ({ on: false, p: [0, 0, 0] });
-  const actor = (): SceneActor => ({ on: false, p: [0, 0, 0], yaw: 0, pose: newPose(), batting: false });
-  return { player: newPose(), balls: [ball(), ball(), ball()], actors: [actor(), actor(), actor()],
-    band: { on: false, a: [0, 0, 0], b: [0, 0, 0] } };
 }
 
 // ---------------------------------------------------------------------------------------------------------------
 // Ball paths.
-
-/** A thrown or batted ball: straight ground track, parabolic height peaking `apex` above the chord midpoint. */
-export function arc(a: readonly number[], b: readonly number[], apex: number, u: number, out: number[]): number[] {
-  out[0] = a[0]! + (b[0]! - a[0]!) * u;
-  out[1] = a[1]! + (b[1]! - a[1]!) * u + 4 * apex * u * (1 - u);
-  out[2] = a[2]! + (b[2]! - a[2]!) * u;
-  return out;
-}
 
 // Grounder shape: comes off the bat down to the dirt by u = 0.12, then hops of shrinking height, then rolls.
 const HOPS: [number, number, number][] = [[0.12, 0.34, 0.6], [0.34, 0.52, 0.32], [0.52, 0.66, 0.14]];
@@ -312,27 +275,6 @@ const scratch = newPose();
 const scratch2 = newPose();
 const v1 = [0, 0, 0], v2 = [0, 0, 0], v3 = [0, 0, 0], vg = [0, 0, 0];
 
-function setBall(b: SceneBall, p: readonly number[]) {
-  b.on = true; b.p[0] = p[0]!; b.p[1] = p[1]!; b.p[2] = p[2]!;
-}
-
-function lerp3(a: readonly number[], b: readonly number[], k: number, out: number[]): number[] {
-  out[0] = a[0]! + (b[0]! - a[0]!) * k; out[1] = a[1]! + (b[1]! - a[1]!) * k; out[2] = a[2]! + (b[2]! - a[2]!) * k;
-  return out;
-}
-
-/** Point q given in a figure's own frame (at spot p, turned by yaw) -> drill frame. */
-function fromSpot(p: readonly number[], yaw: number, q: readonly number[], out: number[]): number[] {
-  const c = Math.cos(yaw), s = Math.sin(yaw);
-  const x = q[0]!, y = q[1]!, z = q[2]!;
-  out[0] = p[0]! + x * c + z * s; out[1] = p[1]! + y; out[2] = p[2]! - x * s + z * c;
-  return out;
-}
-
-function placeActor(a: SceneActor, p: readonly number[], yaw: number, batting = false) {
-  a.on = true; a.p[0] = p[0]!; a.p[1] = p[1]!; a.p[2] = p[2]!; a.yaw = yaw; a.batting = batting;
-}
-
 /** Hand (or glove) of a helper figure posed by `pose` at spot (p, yaw). */
 function actorHand(p: readonly number[], yaw: number, pose: Pose, glove: boolean, out: number[]): number[] {
   handPoint(pose, false, glove, v3);
@@ -362,17 +304,10 @@ function held(ctx: SceneCtx, t0: number, f: number, caught: number, out: number[
   return lerp3(v1, out, k, out);
 }
 
-/** Is phase f inside [a, b) on the unit circle? */
-const inside = (f: number, a: number, b: number) => ((f - a + 1) % 1) < ((b - a + 1) % 1);
-/** Progress of f through [a, b) on the unit circle. */
-const progress = (f: number, a: number, b: number) => ((f - a + 1) % 1) / ((b - a + 1) % 1);
-
 /** Fungo coach's hands: where he holds the ball, and where the bat meets it (coach frame). */
 const FUNGO_HOLD = [0.25, 1.05, 0.4];
 const FUNGO_CONTACT = [0.6, 0.95, 0.5];
 
-/** Partner state for catch play (from the occupancy registry). */
-export interface PartnerInfo { real: boolean; throwsLeft: boolean }
 const NO_PARTNER: PartnerInfo = { real: false, throwsLeft: false };
 
 /** Catch-play partner's hand or glove at his time tp: L ahead of the player, turned half round. */

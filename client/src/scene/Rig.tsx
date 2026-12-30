@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { invalidate } from '@react-three/fiber';
 import * as THREE from 'three';
-import { HIT, newRigAngles, RIG, rigAngles, type Pose } from './drillMotion';
+import { HIT, newRigAngles, RIG, rigAngles, type Pose } from './pose';
 import { figureParts, SKIN_TONES } from './figureParts';
 import { loadBody, LOOKS, wear, type Hold } from './playerBody';
 

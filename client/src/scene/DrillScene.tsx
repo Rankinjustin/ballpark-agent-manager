@@ -2,9 +2,10 @@
 // in its own useFrame and pushes it here with update(), so the ball, the player and his partner always agree.
 import { forwardRef, useImperativeHandle, useMemo, useRef } from 'react';
 import * as THREE from 'three';
-import { HIT } from './drillMotion';
+import { HIT } from './pose';
+import type { ActorSpec, SceneActor, SceneFrame } from './scene';
 import { applyPose, Rig, useBones } from './Rig';
-import { BALL_R, type ActorSpec, type SceneActor, type SceneCtx, type SceneFrame } from './drillScenes';
+import { BALL_R, type SceneCtx } from './drillScenes';
 import { groundY } from './layout';
 
 export interface DrillSceneHandle {

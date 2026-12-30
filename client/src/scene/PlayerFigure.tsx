@@ -3,10 +3,10 @@ import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import type { Drill, PlayerStatus, RosterEntry } from '@bb/shared';
-import {
-  bpThrowerPose, copyPose, drillPose, HIT, idlePose, isBattingDrill, newPose, penCatcherPose, type Pose, type PoseKind,
-} from './drillMotion';
-import { makeScene, newSceneFrame, sceneFrame, sceneTime, type PartnerInfo } from './drillScenes';
+import { bpThrowerPose, drillPose, isBattingDrill, penCatcherPose, type PoseKind } from './drillMotion';
+import { copyPose, HIT, idlePose, newPose, type Pose } from './pose';
+import { newSceneFrame, type PartnerInfo } from './scene';
+import { makeScene, sceneFrame, sceneTime } from './drillScenes';
 import { DrillScene, type DrillSceneHandle } from './DrillScene';
 import { activityLine, statusText } from './drillLabels';
 import { anchorFor, facingFor, groundY, hashString, type Placement, type Target } from './layout';
