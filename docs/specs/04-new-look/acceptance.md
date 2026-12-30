@@ -22,9 +22,10 @@ Also seen: after a simulated crash of the graphics driver the page reloads itsel
 
 The same way as step 1: the built page in a browser window, drawn in software on Direct3D.
 
-- **E6.** Every drill was looked at as pictures of eight moments. A test goes through all throwing and catching drills: the glove and the
-  throwing hand are exactly where the drill puts the ball. Another one goes through the batting drills: the bat's barrel is within
-  7 cm of the ball's middle at contact, and both hands stay on the handle. Before, the bat passed 25 to 60 cm beside the ball.
+- **E6.** Every drill, with its coaches, partners and receivers, was looked at as pictures of eight moments. A test goes through the
+  throwing and catching drills: the glove and the throwing hand are exactly where the drill puts the ball. Another one goes through the
+  batting drills: the bat's barrel is within 7 cm of the ball's middle at contact, and both hands stay on the handle. Before, the bat
+  passed 25 to 60 cm beside the ball.
 - **E2.** Triangles per picture, old look and now: default view 1.69 and 0.89 million, from the field 1.54 and 0.32, the stands 1.50 and
   0.27, close to a player 1.50 and 0.60. Fans are drawn in full up to 16 m now (8 m in step 1).
 - **E3.** Everyone standing still: 1 or 2 pictures in 5 to 6 seconds. One at work: 30 a second.

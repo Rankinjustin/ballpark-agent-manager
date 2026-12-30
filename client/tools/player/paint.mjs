@@ -131,8 +131,8 @@ export function paint({ pieces, J }, look) {
     head(p, n, u, v) {
       const X = Math.abs(p[0]), [, y, z] = p, rough = (noise(X * 420, y * 420) - 0.5) * 0.012;
       // Short hair under the cap: behind the ears, down to the neck, with sideburns.
-      const back = smooth(0.045, 0.02, z + rough) * smooth(0.592, 0.635, y + rough);
-      const burns = z > 0.02 ? smooth(0.066, 0.06, z + rough) * smooth(eye[1] - 0.012, eye[1] + 0.004, y + rough) : 0;
+      const back = smooth(0.045, 0.02, z + rough) * smooth(0.592 - 0.02 * look.long, 0.635 - 0.03 * look.long, y + rough);
+      const burns = z > 0.02 ? smooth(0.066, 0.06, z + rough) * smooth(eye[1] - 0.012 - 0.025 * look.long, eye[1] + 0.004 - 0.025 * look.long, y + rough) : 0;
       const top = smooth(eye[1] + 0.045, eye[1] + 0.055, y + rough) * smooth(0.12, 0.1, z);
       const ear = X > 0.0735 && z > 0 && z < 0.06 && y < eye[1] + 0.022 && y > eye[1] - 0.05;
       const thin = 1 - look.fade * smooth(eye[1] + 0.03, eye[1] - 0.04, y);
@@ -142,7 +142,7 @@ export function paint({ pieces, J }, look) {
         ? smooth(0.0052, 0.002, Math.abs(by) + 0.0018 * noise(X * 1500, y * 700)) * smooth(0.028, 0.012, bx) * 0.8 : 0;
       // Beard: chin, cheeks and upper lip, not the lips.
       const lips = smooth(0.03, 0.022, X) * smooth(0.011, 0.007, Math.abs(y - mouth[1])) * smooth(0.1, 0.12, z);
-      const cheek = mouth[1] + 0.02 + 0.22 * Math.max(0, 0.1 - z);
+      const cheek = mouth[1] + 0.012 + 0.18 * Math.max(0, 0.1 - z);
       const beard = smooth(cheek + 0.006, cheek - 0.02, y + rough) * smooth(0.025, 0.06, z)
         * smooth(0.575, 0.6, y) * (1 - lips) * look.beard * (0.7 + 0.45 * noise(X * 1400, y * 1400));
       return V.mix(V.mix(skin(u, v), V.mul(HAIR, 1.3), Math.min(0.85, beard)), HAIR, Math.max(hair, brow));

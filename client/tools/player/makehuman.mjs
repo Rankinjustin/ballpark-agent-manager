@@ -39,9 +39,9 @@ export function obj(f) {
 /** Mixes. `face`: how much of each of MakeHuman's three faces; `muscle` and `weight`: from average to most
  * (weight also to least); above 1 is more than MakeHuman's own most. */
 export const LOOKS = [
-  { face: [0.34, 0.33, 0.33], muscle: 0.35, weight: 0, hair: '#2b1f17', beard: 0.2, fade: 0 },
-  { face: [0.7, 0.1, 0.2], muscle: 0, weight: -1.5, hair: '#4a3220', beard: 0.05, fade: 0 },
-  { face: [0.25, 0.6, 0.15], muscle: 0.4, weight: 1.2, hair: '#1b1512', beard: 0.7, fade: 0.45 },
+  { face: [0.1, 0.2, 0.7], muscle: 0.35, weight: 0, hair: '#221913', beard: 0.12, fade: 0, long: 0 },
+  { face: [1.3, -0.15, -0.15], muscle: 0, weight: -1.5, hair: '#75522f', beard: 0, fade: 0, long: 1 },
+  { face: [0.1, 0.95, -0.05], muscle: 0.4, weight: 1.2, hair: '#1b1512', beard: 0.5, fade: 0.45, long: 0 },
 ];
 
 export const WEIGHTS = () => JSON.parse(text('default_weights.mhw')).weights;

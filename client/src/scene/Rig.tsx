@@ -42,6 +42,7 @@ const clamp = (x: number, a: number, b: number) => Math.min(b, Math.max(a, x));
 /** Bends an arm so that its closed hand holds the bat at `to`, with the bat along `bat` (both in the torso's frame). */
 function reach(sh: THREE.Group, el: THREE.Group, to: THREE.Vector3, hold: Hold) {
   const { upperArm: a } = RIG, b = -hold.c.y;
+  let twist = 0;
   side.set(0, 0, 0);
   // The handle isn't in the middle of the arm. Where it is depends on how the arm lies, so: try, correct, again.
   for (let i = 0; i < 3; i++) {
@@ -57,9 +58,10 @@ function reach(sh: THREE.Group, el: THREE.Group, to: THREE.Vector3, hold: Hold) 
     low.setFromAxisAngle(X_AXIS, Math.acos((a * a + b * b - d * d) / (2 * a * b)) - Math.PI);
     // Turn the forearm until the bat lies in the hand.
     aim.copy(bat).applyQuaternion(roll.copy(sh.quaternion).multiply(low).invert());
-    let r = Math.atan2(aim.x, aim.z) - Math.atan2(hold.to.x, hold.to.z);
-    r = clamp(r - 2 * Math.PI * Math.round(r / (2 * Math.PI)), -1.7, 1.7);
-    el.quaternion.copy(low).multiply(roll.setFromAxisAngle(Y_AXIS, r));
+    const r = Math.atan2(aim.x, aim.z) - Math.atan2(hold.to.x, hold.to.z);
+    // An arm can't turn all the way: around contact the wrists roll over to the other side. Once per picture, not once per try.
+    twist = r - 2 * Math.PI * Math.round((r - twist) / (2 * Math.PI));
+    el.quaternion.copy(low).multiply(roll.setFromAxisAngle(Y_AXIS, clamp(twist, -1.7, 1.7)));
     side.set(hold.c.x, 0, hold.c.z).applyQuaternion(el.quaternion).applyQuaternion(sh.quaternion);
   }
 }

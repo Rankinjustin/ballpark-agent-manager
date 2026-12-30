@@ -3,7 +3,7 @@ import { fork } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { MeshoptSimplifier } from 'meshoptimizer/meshopt_simplifier.module.js';
-import { glove } from './glove.mjs';
+import { glove, laces } from './glove.mjs';
 import { LOOKS } from './makehuman.mjs';
 import { paint, place } from './paint.mjs';
 import { BONES, shape } from './shape.mjs';
@@ -82,7 +82,9 @@ const four = (p) => {
   return [0, 1, 2, 3].map((i) => [l[i] ? BONES.indexOf(l[i][0]) : 0, b[i] ?? 0]);
 };
 const g = glove(), gNear = fewer(new Uint32Array(g.tris.flat()), g.pts, 1500, 0.02), gKeep = [...new Set(gNear)], gIds = new Map(gKeep.map((i, k) => [i, k]));
-const gIndex = gNear.map((i) => gIds.get(i)), gFar = fewer(gIndex, gKeep.map((i) => g.pts[i]), 160, 0.5), gPts = gKeep.map((i) => g.pts[i]);
+const gPts = gKeep.map((i) => g.pts[i]), leather = gNear.map((i) => gIds.get(i)), gFar = fewer(leather, gPts, 160, 0.5);
+const lace = laces(), gIndex = [...leather, ...lace.tris.flat().map((i) => i + gPts.length)];
+gPts.push(...lace.pts);
 
 const hands = chosen.flatMap(([n], i) => (n.startsWith('hand') ? [i] : []));
 const data = {
