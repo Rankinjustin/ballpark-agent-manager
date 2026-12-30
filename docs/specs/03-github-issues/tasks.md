@@ -15,5 +15,5 @@ Status: Approved (2026-12-29). Follows [plan.md](plan.md). One task at a time, i
       *Done when:* tests cover every reason not to open one, and nothing goes out twice. (D5, D6, D7, D14, rest of D12)
 - [x] **6. Working without showing the plan.**
       *Done when:* it happens only for the owner's own label on an unchanged issue. (D11, part of D3)
-- [ ] **7. Trial and docs.** The owner's private test repo and key, the real `claude`, README, constitution, switch over.
+- [x] **7. Trial and docs.** The owner's private test repo and key, the real `claude`, README, constitution, switch over.
       *Done when:* D1 to D16 are recorded in `acceptance.md`, with anything unverified said plainly.
