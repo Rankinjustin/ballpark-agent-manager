@@ -109,7 +109,7 @@ describe('a solved issue', () => {
   });
 
   it('a refused push and a lost answer: Try again finishes the job once', async () => {
-    const { t, remote, job, write, there, posts } = await atWork();
+    const { t, remote, job, write, there } = await atWork();
     const hook = join(remote, 'hooks', 'update');
     writeFileSync(hook, '#!/bin/sh\necho "no entry today" >&2\nexit 1\n', { mode: 0o755 });
     write('main.txt', 'two\n');
@@ -119,12 +119,16 @@ describe('a solved issue', () => {
       return t.until(async () => { const j = (await t.at())[12]!; return j.out?.state !== 'sending' && j; }, 'the end');
     };
     rmSync(hook);
+    // What GitHub says to a key that can't read the repo's contents.
+    t.gh.refuse = { message: 'Validation Failed', errors: [{ message: 'not all refs are readable' }] };
+    expect((await retry()).out!.text).toMatch(/not all refs are readable.*Contents read/);
+    t.gh.refuse = undefined;
     t.gh.lose = true;
     expect((await retry()).out).toEqual({ state: 'failed', text: "GitHub can't be reached" });
     expect(await retry()).toMatchObject({ out: { state: 'sent' }, pr: 101 });
     expect((await t.post(`/api/jobs/${job.id}/send`)).status).toBe(409);
     expect(there()).toEqual(['#12 Issue 12']);
-    expect(posts()).toHaveLength(1);
+    expect(t.gh.pulls).toHaveLength(1);
   });
 
   it('a restart halfway sends nothing by itself; Try again does, also after he was dismissed', async () => {

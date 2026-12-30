@@ -180,7 +180,7 @@ request once he says the issue is solved and the project's check passes. You mer
 1. Under **All work**, open the project with **Change**. Allow jobs to work in their own copy, and give it a check command.
 2. Tick **Work on its GitHub issues**. The repo is filled in from the folder's git remote.
 3. Make a key on GitHub: Settings → Developer settings → Personal access tokens → Fine-grained tokens. Choose **Only select repositories**,
-   and under Repository permissions **Issues: Read-only** and **Pull requests: Read and write**. Let it expire. Paste it on the page and
+   and under Repository permissions **Issues: Read-only**, **Contents: Read-only** and **Pull requests: Read and write**. Let it expire. Paste it on the page and
    save it. One key serves all projects.
 4. Make a label called `ballpark` in the repo and put it on an issue.
 

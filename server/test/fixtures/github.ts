@@ -47,7 +47,7 @@ export async function fakeGitHub() {
     answers: { '/user': { login: 'owner' }, '/repos/acme/shop/issues': [] } as Record<string, unknown>, url: '',
     /** Pull requests. `lose`: the next one is made, but the answer gets lost. `sha`: what is on a branch there. */
     pulls: [] as { number: number; state: string; merged_at: string | null; title: string; body: string; base: string; head: { label: string; sha: string } }[],
-    lose: false, sha: (_branch: string) => '',
+    lose: false, refuse: undefined as object | undefined, sha: (_branch: string) => '',
     /** An open issue with the label. The fake claude stays at work on one with HANG in its text. */
     issue(number: number, day: number, body = 'HANG', more: object = {}) {
       const x = { number, title: `Issue ${number}`, body, user: { login: 'someone' }, created_at: `2026-12-${10 + day}T10:00:00Z`, ...more };
@@ -67,6 +67,7 @@ export async function fakeGitHub() {
       if (gh.away) { req.socket.destroy(); return; }
       const key = req.headers.authorization === `Bearer ${KEY}`;
       const pull = /^\/repos\/acme\/shop\/pulls(?:\/(\d+))?$/.exec(path);
+      if (pull && key && req.method === 'POST' && gh.refuse) { res.statusCode = 422; res.end(JSON.stringify(gh.refuse)); return; }
       if (pull && key && req.method === 'POST') {
         const { head, ...b } = JSON.parse(raw);
         gh.pulls.push({ number: 101 + gh.pulls.length, state: 'open', merged_at: null, ...b, head: { label: 'acme:' + head, sha: gh.sha(head) } });

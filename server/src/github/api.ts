@@ -45,6 +45,7 @@ export class GitHub {
     const no = json as { message?: string; errors?: { message?: string }[] } | undefined;
     const said = [no?.message, ...(Array.isArray(no?.errors) ? no.errors.map((e) => e?.message) : [])].filter(Boolean).join('. ').slice(0, 300);
     if (res.status === 404) throw new GitHubError(404, "GitHub doesn't show this to the key: the repo's name may be wrong, or the key doesn't cover it");
-    throw new GitHubError(res.status, `GitHub answered ${res.status}${said && ': ' + said}`);
+    const rights = res.status === 403 || said.includes('refs are readable') ? '. The key needs these rights for the repo: Issues read, Contents read, Pull requests read and write' : '';
+    throw new GitHubError(res.status, `GitHub answered ${res.status}${said && ': ' + said}${rights}`);
   }
 }

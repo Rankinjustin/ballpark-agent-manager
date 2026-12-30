@@ -65,7 +65,7 @@ function GitHubKey() {
           <label>GitHub key
             <input type="password" value={key} onChange={(e) => setKey(e.target.value)} aria-label="GitHub key" autoComplete="off" placeholder="github_pat_…" />
           </label>
-          <div className="card-note">A fine-grained token for just the repos you link: Issues read, Pull requests read and write. It stays on this computer, one key for all projects.</div>
+          <div className="card-note">A fine-grained token for just the repos you link: Issues read, Contents read, Pull requests read and write. It stays on this computer, one key for all projects.</div>
           <button type="button" className="jp-btn" disabled={busy || !key.trim()} onClick={() => void send(key)}>{busy ? 'Asking GitHub…' : 'Save the key'}</button>
         </>
       )}

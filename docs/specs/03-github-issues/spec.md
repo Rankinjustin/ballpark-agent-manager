@@ -41,8 +41,8 @@ On the project's page, under **GitHub**:
 ## The GitHub key
 
 The owner makes a key on GitHub (a fine-grained personal access token) and pastes it on the page once. It is limited to the
-repos the owner picks, with two rights: read issues, and read and write pull requests. (To be confirmed with the real key in the
-trial.) It is not used to push. Pushing uses the git login that already works on the computer.
+repos the owner picks, with three rights: read issues, read contents, and read and write pull requests. (Tried on 2026-12-30: without
+"contents" GitHub refuses to open the pull request.) It is not used to push. Pushing uses the git login that already works on the computer.
 
 The key is saved in the data folder, and the page never shows it again. The page says when GitHub refuses it, for example
 because it has expired.
