@@ -5,10 +5,12 @@ import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { describeRequest, projectOf } from '@bb/shared';
-import type { BallparkState, DugoutItem, HookEvent, Job, JobCopy, JobEvent, Play, Project, RosterEntry } from '@bb/shared';
+import type { BallparkState, DugoutItem, GitHubLink, HookEvent, Job, JobCopy, JobEvent, Play, Project, RosterEntry } from '@bb/shared';
 import { Conversations } from './conversations';
 import { applyHookEvent, applyJobEvent, freePlayers, freeSessions, initialState, isPlayerFree, refreshGoals, sweepStale } from './state';
 import { createGitInfo, type GitInfo } from './gitInfo';
+import { GitHub } from './github/api';
+import { remotesOf } from './github/repo';
 import { feedLine } from './jobs/streamParse';
 import { DEFAULT_CLAUDE_BIN, DEFAULT_MAX_JOBS, JobManager, LimitError } from './jobs/manager';
 import { runCheck, type RunningCheck } from './jobs/check';
@@ -39,7 +41,7 @@ const EARLIER_MAX = 50;
  * What clients may see: the state without the server-side goal bookkeeping (prompt text, descriptions, tool targets). Of what is
  * over, only the latest, and only what a list needs: this goes out on every change.
  */
-function clientState(s: BallparkState, extra: Pick<BallparkState, 'defaultCwd' | 'startAtLogin'>): Omit<BallparkState, 'goalMemo'> {
+function clientState(s: BallparkState, extra: Pick<BallparkState, 'defaultCwd' | 'startAtLogin' | 'github'>): Omit<BallparkState, 'goalMemo'> {
   const { goalMemo: _memo, ...all } = s;
   const latest = <T extends { updatedAt: number }>(list: T[]) => new Set(list.sort((a, b) => b.updatedAt - a.updatedAt).slice(0, EARLIER_MAX));
   // A copy can hold work that isn't saved, so its job always stays in sight.
@@ -114,6 +116,8 @@ function str(body: Record<string, unknown>, key: string): string {
 export interface ServerOpts { stateFile: string; roster: RosterEntry[]; port: number; dataDir?: string;
   /** Job options (tests); default to env `BALLPARK_CLAUDE` / `BALLPARK_MAX_JOBS` and the built mcp/dist. */
   claudeBin?: string; maxJobs?: number; mcpScript?: string; permissionMode?: string;
+  /** Where GitHub is (tests: a stand-in). */
+  githubApi?: string;
   /** Long-poll period of the MCP `wait` route (ms), default 25 s. */
   waitMs?: number;
   /** Machine-local safety rules and default working folder, from `ballpark.local.json`. */
@@ -137,7 +141,9 @@ export async function createServer(
   let token = '';
   try { mkdirSync(dirname(opts.stateFile), { recursive: true }); } catch { /* save will report */ }
   let state: BallparkState = loadState(opts.stateFile, opts.roster) ?? initialState(opts.roster);
-  const extra = { defaultCwd: opts.config?.defaultCwd, startAtLogin: opts.login?.on() };
+  const github = new GitHub(join(dataDir, 'github-key'), opts.githubApi);
+  const keyOf = () => (github.login ? { login: github.login } : undefined);
+  const extra = { defaultCwd: opts.config?.defaultCwd, startAtLogin: opts.login?.on(), github: keyOf() };
   const clients = new Set<WebSocket>();
   let saveTimer: NodeJS.Timeout | undefined;
 
@@ -332,6 +338,20 @@ export async function createServer(
     return job;
   };
 
+  /** A project's GitHub part, checked. */
+  const link = async (p: Project, b: Record<string, unknown>): Promise<GitHubLink> => {
+    const repo = str(b, 'repo').trim();
+    if (!p.copies) throw new HttpError(400, 'to pick up issues, its jobs must be allowed to work in their own copy');
+    const has = (await remotesOf(p.folder)).map((r) => r.repo);
+    if (!has.some((r) => r.toLowerCase() === repo.toLowerCase())) {
+      throw new HttpError(400, `${repo} is not a remote of that folder${has.length ? '. It has: ' + has.join(', ') : ''}`);
+    }
+    const other = state.projects?.find((x) => x.id !== p.id && x.github?.repo.toLowerCase() === repo.toLowerCase());
+    if (other) throw new HttpError(409, `${repo} is already linked to the project ${other.name}`);
+    if (!p.check && (b.noPlan === true || b.pr === true)) throw new HttpError(400, 'without a check command nothing would test the work, so the plan is always shown and no pull request is opened');
+    return { repo, ...(b.noPlan === true ? { noPlan: true } : {}), ...(b.pr === true ? { pr: true } : {}), ...(b.paused === true ? { paused: true } : {}) };
+  };
+
   /** The job and MCP routes; false when the path is not one of them. */
   const jobRoutes = async (req: IncomingMessage, res: ServerResponse, path: string): Promise<boolean> => {
     const ok = (body: unknown = { ok: true }) => send(res, 200, JSON.stringify(body));
@@ -397,6 +417,19 @@ export async function createServer(
       }));
       return true;
     }
+    if (req.method === 'POST' && path === '/api/github/key') {
+      const key = String((await readJson(req, res)).key ?? '').trim();
+      if (key && !/^[\w-]{20,400}$/.test(key)) throw new HttpError(400, "that doesn't look like a GitHub key");
+      if (key) await attempt(github.setKey(key)); else github.removeKey();
+      extra.github = keyOf();
+      changed();
+      ok();
+      return true;
+    }
+    if (req.method === 'POST' && path === '/api/remotes') {
+      ok({ repos: (await remotesOf(folder(str(await readJson(req, res), 'folder').trim()))).map((r) => r.repo) });
+      return true;
+    }
     m = /^\/api\/projects(?:\/([\w-]+)\/remove)?$/.exec(path);
     if (req.method === 'POST' && m) {
       const b = await readJson(req, res);
@@ -407,6 +440,7 @@ export async function createServer(
         const p: Project = { id: typeof b.id === 'string' && state.projects?.some((x) => x.id === b.id) ? b.id : randomBytes(4).toString('hex'),
           name: str(b, 'name').trim().slice(0, 60), folder: folder(str(b, 'folder').trim()), ...opt('check'), ...opt('setup'), ...(b.copies === true ? { copies: true } : {}) };
         if (p.copies) await attempt(repoOf(p.folder, copiesDir));
+        if (b.github) p.github = await link(p, b.github as Record<string, unknown>);
         projects = [...others(p.id), p].sort((x, y) => x.name.localeCompare(y.name));
       }
       state = { ...state, projects };

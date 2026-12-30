@@ -32,7 +32,9 @@ export interface DugoutItem { id: string; kind: 'question' | 'plan' | 'permissio
   /** The text was too long to show in full, so it can't be allowed. */
   cut?: boolean }
 /** A folder the owner works on. `check` runs after an editing job, `setup` in every new copy; `copies`: jobs may get their own. */
-export interface Project { id: string; name: string; folder: string; check?: string; setup?: string; copies?: boolean }
+export interface Project { id: string; name: string; folder: string; check?: string; setup?: string; copies?: boolean; github?: GitHubLink }
+/** The GitHub repo (`owner/name`) whose labelled issues become jobs. `noPlan`: without showing the plan first; `pr`: open a pull request. */
+export interface GitHubLink { repo: string; noPlan?: boolean; pr?: boolean; paused?: boolean }
 /** A job's own copy: a git worktree at `root`, on `branch`, of the repository at `repo`. */
 export interface JobCopy { root: string; branch: string; repo: string }
 export interface JobCheck { state: 'running' | 'passed' | 'failed' | 'stopped'; output?: string }
@@ -90,7 +92,9 @@ export interface BallparkState { roster: RosterEntry[]; assignments: Assignment[
   /** Added to the client copy only: the working folder the job form starts with (`ballpark.local.json`). */
   defaultCwd?: string;
   /** Whether the app starts when the owner signs in; missing where that isn't available. Only sent, not saved. */
-  startAtLogin?: boolean }
+  startAtLogin?: boolean;
+  /** The account of the GitHub key; missing without a key. Only sent, not saved. */
+  github?: { login: string } }
 export interface HookEvent { hook_event_name: string; session_id: string; cwd?: string; tool_name?: string;
   prompt?: string; message?: string; notification_type?: string;
   ballpark_job?: string; agent_id?: string; agent_type?: string; tool_use_id?: string; permission_mode?: string; prompt_id?: string;

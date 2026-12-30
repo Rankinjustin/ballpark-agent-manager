@@ -4,6 +4,7 @@ import type { Project } from '@bb/shared';
 import { ALL_WORK, apiPost, NEW_PROJECT, projectKey, useBallpark } from '../store';
 import { STATUS_COLOR } from '../scene/PlayerFigure';
 import { statusText } from '../scene/drillLabels';
+import { GitHubPart } from './GitHubPart';
 import { workByProject } from './jobView';
 
 export function AllWork() {
@@ -69,7 +70,7 @@ function ThisApp({ atLogin, atWork }: { atLogin?: boolean; atWork: number }) {
 
 export function ProjectForm({ project }: { project?: Project }) {
   const select = useBallpark((s) => s.select);
-  const [p, setP] = useState({ name: '', folder: '', check: '', setup: '', copies: false, ...project });
+  const [p, setP] = useState({ name: '', folder: '', check: '', setup: '', copies: false, github: undefined as Project['github'], ...project });
   const [error, setError] = useState('');
   const send = async (path: string, body: unknown, next: string) => {
     const r = await apiPost(path, body);
@@ -80,8 +81,12 @@ export function ProjectForm({ project }: { project?: Project }) {
       <input value={p[k]} onChange={(e) => setP({ ...p, [k]: e.target.value })} aria-label={label} placeholder={placeholder} spellCheck={false} />
     </label>
   );
+  const sent = () => {
+    const g = p.copies ? p.github : undefined, tested = !!p.check.trim();
+    return { ...p, github: g && { ...g, noPlan: g.noPlan && tested, pr: g.pr && tested } };
+  };
   return (
-    <form className="jp-form" onSubmit={(e) => { e.preventDefault(); void send('/api/projects', p, ALL_WORK); }}>
+    <form className="jp-form" onSubmit={(e) => { e.preventDefault(); void send('/api/projects', sent(), ALL_WORK); }}>
       <div className="jp-title">{project ? 'Change project' : 'Add a project'}</div>
       {field('name', 'Name', 'My shop')}
       {field('folder', 'Folder', 'Full path of the project folder')}
@@ -90,6 +95,7 @@ export function ProjectForm({ project }: { project?: Project }) {
       <label className="jp-check"><input type="checkbox" checked={p.copies} onChange={(e) => setP({ ...p, copies: e.target.checked })} />Jobs may work in their own copy</label>
       {p.copies && field('setup', 'Setup command for a new copy (optional)', 'npm install')}
       {p.copies && <div className="card-note">A copy starts from the last commit. Uncommitted and git-ignored files (.env, local settings) aren't in it; the setup command can bring them.</div>}
+      {p.copies && <GitHubPart p={p} setP={setP} />}
       <button className="jp-btn primary" disabled={!p.name.trim() || !p.folder.trim()}>Save</button>
       {project && (
         <button type="button" className="jp-btn" onClick={() => {
