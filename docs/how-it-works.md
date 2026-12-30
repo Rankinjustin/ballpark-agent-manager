@@ -95,6 +95,10 @@ A player with a card stands in line in front of the manager instead, or in the t
 on the left and the line are drawn from the same list (`shared/src/cards.ts`), in the same order: requests first, then results,
 oldest first. A session that can't be answered from the page (VS Code panel, desktop app) has no card and waits in the dugout.
 
+The page draws only when something moves: about 30 pictures a second while a player is working or walking, more while you move the
+view, and practically none when everyone stands still (`client/src/scene/keepDrawing.ts`). Anything new that moves by itself must call
+`keepDrawing()` from its `useFrame`.
+
 ### Moving a session
 
 `data/conversations/<session id>.jsonl` belongs to the Claude session, not to the terminal or the job, and Claude Code keeps the id

@@ -54,7 +54,7 @@ export function App() {
   const select = useBallpark((s) => s.select);
   return (
     <>
-      <Canvas shadows dpr={[1, 1.75]} gl={{ antialias: true, powerPreference: 'high-performance' }}
+      <Canvas frameloop="demand" shadows dpr={[1, 1.75]} gl={{ antialias: true, powerPreference: 'high-performance' }}
         camera={{ position: [0, 40, -46], fov: 45, near: 0.3, far: 3000 }}
         onCreated={({ gl, camera }) => {
           gl.toneMapping = THREE.ACESFilmicToneMapping;

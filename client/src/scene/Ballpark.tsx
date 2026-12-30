@@ -10,6 +10,7 @@ import { Stadium } from './Stadium';
 import { PlayerFigure, poseSource } from './PlayerFigure';
 import { onField, placements, type Placement } from './layout';
 import { playerObjects } from './registry';
+import { keepDrawing } from './keepDrawing';
 import { hiddenHelpers, makeScene } from './drillScenes';
 import { Manager } from './Manager';
 import { helperBadge } from '../ui/jobView';
@@ -121,6 +122,7 @@ function CameraRig({ controls }: { controls: React.RefObject<OrbitControlsImpl |
     goalCam.copy(goalTarget).addScaledVector(tmp, 9);
     lastPlayer.copy(o.position);
     mode.current = 'fly';
+    keepDrawing();
     const stop = () => { mode.current = 'free'; };
     c.addEventListener('start', stop);
     return () => c.removeEventListener('start', stop);
@@ -141,6 +143,7 @@ function CameraRig({ controls }: { controls: React.RefObject<OrbitControlsImpl |
         c.target.lerp(goalTarget, k);
         camera.position.lerp(goalCam, k);
         if (camera.position.distanceTo(goalCam) < 0.05) mode.current = 'follow';
+        keepDrawing();
       } else {
         c.target.add(tmp);
         camera.position.add(tmp);

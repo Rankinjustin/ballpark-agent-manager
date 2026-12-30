@@ -15,6 +15,7 @@ import { applyPose, Rig, useBones } from './Rig';
 import { drillOccupants, type Occupant } from './sceneSync';
 import { glowTexture, jerseyTexture } from './textures';
 import { playerObjects } from './registry';
+import { keepDrawing } from './keepDrawing';
 import { useHover } from '../store';
 
 export { applyPose } from './Rig';
@@ -114,13 +115,13 @@ export function PlayerFigure({ placement, selected, onSelect, hiddenHelpers = ''
     return () => { if (drillOccupants.get(key) === o) drillOccupants.delete(key); };
   }, [src, target, slot, p]);
 
-  const sim = useRef<{ pos: THREE.Vector3; yaw: number; travelled: number; lock: number; pose: Pose } | null>(null);
+  const sim = useRef<{ pos: THREE.Vector3; yaw: number; travelled: number; lock: number; idle: number; pose: Pose } | null>(null);
   if (!sim.current) {
     sim.current = { pos: new THREE.Vector3(anchor[0], anchor[1], anchor[2]), yaw: facing, travelled: 0, lock: 0,
-      pose: newPose() };
+      idle: (seed % 1000) / 97, pose: newPose() };
   }
   // A new spot: jog there before running the drill exactly.
-  useEffect(() => { sim.current!.lock = 0; }, [target, slot]);
+  useEffect(() => { sim.current!.lock = 0; keepDrawing(); }, [target, slot]);
 
   useEffect(() => {
     const o = outer.current;
@@ -136,7 +137,8 @@ export function PlayerFigure({ placement, selected, onSelect, hiddenHelpers = ''
     const pose = s.pose;
     let t = 0;
     let partnerReady = true;
-    if (src === null) idlePose(clock.elapsedTime + (seed % 1000) / 97, seed % 13, pose);
+    // His own clock, so that he doesn't jump when the page draws again after a pause.
+    if (src === null) idlePose(s.idle += dt, seed % 13, pose);
     else if (scene) {
       t = sceneTime(src, slot, clock.elapsedTime, seed);
       const pi = frames.partner;
@@ -181,6 +183,7 @@ export function PlayerFigure({ placement, selected, onSelect, hiddenHelpers = ''
     const ky = 1 - Math.exp(-10 * dt);
     s.yaw += dy * (travelling ? ky : ky + (1 - ky) * s.lock);
     occ.current.locked = s.lock >= 1;
+    if (src !== null || s.lock < 1) keepDrawing();
 
     if (travelling) {
       pose.run = Math.sin((s.travelled / 1.7) * Math.PI * 2);
@@ -282,7 +285,8 @@ export function StaffFigure({ name, number, position, yaw, crouch = 0, skin = 1,
   const [bones, bone] = useBones();
   const pose = useMemo(() => newPose(), []);
   const role = name === 'Coach' && drill ? 'bp' : name === 'Bullpen' ? 'pen' : 'other';
-  useFrame(({ clock }) => {
+  const idle = useRef(0);
+  useFrame(({ clock }, dt) => {
     if (!bones.root) return;
     const t = clock.elapsedTime;
     if (role === 'bp' && drillOccupants.get('cage:0')?.locked) {
@@ -291,7 +295,7 @@ export function StaffFigure({ name, number, position, yaw, crouch = 0, skin = 1,
     } else if (role === 'pen' && drillOccupants.get('bullpen:0')?.locked) {
       penCatcherPose(t, pose);
     } else {
-      idlePose(t, 5, pose);
+      idlePose(idle.current += Math.min(0.1, dt), 5, pose);
       pose.crouch = Math.max(pose.crouch, crouch);
     }
     applyPose(bones, pose, false, false, false);
