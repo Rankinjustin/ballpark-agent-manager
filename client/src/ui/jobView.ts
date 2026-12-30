@@ -29,15 +29,18 @@ export function workByProject(s: Pick<BallparkState, 'jobs' | 'terminals' | 'pro
 
 const ISSUE_STATUS: Record<Job['phase'], string> = { working: 'at work', waiting: 'waiting for you', finished: 'result on his card', broken: 'broke down', resting: 'dismissed' };
 
-/** A project's issues, oldest first: the open ones with the label, and those that still have a player. */
-export function issueRows(s: Pick<BallparkState, 'issues' | 'jobs'>, project: Project): { issue: Issue; status: string; again: boolean }[] {
+/** A project's issues, oldest first: the open ones with the label, and those that still have a player. `why`: what stopped him. */
+export function issueRows(s: Pick<BallparkState, 'issues' | 'jobs'>, project: Project): { issue: Issue; status: string; why?: string; again: boolean }[] {
   return (s.issues ?? []).filter((i) => project.github && sameRepo(i.repo, project.github.repo)).sort((a, b) => a.at - b.at).flatMap((issue) => {
     if (!issue.jobId) return [{ issue, status: 'waiting its turn', again: false }];
-    const phase = s.jobs.find((j) => j.id === issue.jobId)?.phase ?? 'resting';
-    return issue.off && phase === 'resting' ? [] : [{ issue, status: ISSUE_STATUS[phase], again: phase === 'resting' }];
+    const job = s.jobs.find((j) => j.id === issue.jobId), phase = job?.phase ?? 'resting';
+    if (issue.off && phase === 'resting') return [];
+    const why = phase === 'broken' ? job!.error : job?.out?.text;
+    return [{ issue, status: issue.pr && (phase === 'finished' || phase === 'resting') && !why ? 'pull request open' : ISSUE_STATUS[phase], ...(why ? { why } : {}), again: phase === 'resting' }];
   });
 }
 
+export const pullUrl = (repo: string, pr: number) => `https://github.com/${repo}/pull/${pr}`;
 export const issueUrl = (i: { repo: string; number: number }) => `https://github.com/${i.repo}/issues/${i.number}`;
 
 const folderName = (cwd: string) => cwd.split(/[\\/]/).filter(Boolean).pop() ?? '';

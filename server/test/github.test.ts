@@ -1,104 +1,8 @@
-// GitHub issues: the real routes, real git repositories and the fake claude, against a stand-in for GitHub.
-import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
-import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
-import { rm } from 'node:fs/promises';
-import { createServer as httpServer, type Server } from 'node:http';
-import type { AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { loadRoster } from '@bb/shared';
-import type { BallparkState, Job } from '@bb/shared';
-import { createServer } from '../src/app';
-
-vi.setConfig({ testTimeout: 40_000 });
-const FAKE = resolve(__dirname, 'fixtures/fake-claude.mjs');
-const KEY = 'github_pat_' + 'a1B2'.repeat(10);
-const temps: string[] = [];
-const temp = () => { temps.push(realpathSync.native(mkdtempSync(join(tmpdir(), 'bb gh-')))); return temps.at(-1)!; };
-const open = new Set<{ close: () => unknown }>();
-afterEach(async () => { for (const s of open) await s.close(); open.clear(); });
-afterAll(async () => { for (const d of temps) await rm(d, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }); });
-
-const git = (cwd: string, ...args: string[]) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }).trim();
-
-/** A project's folder with one commit, and its remote `acme/shop`: a plain folder. */
-function repo(): { folder: string; remote: string } {
-  const dir = temp(), folder = join(dir, 'work'), remote = join(dir, 'acme', 'shop.git');
-  mkdirSync(folder);
-  mkdirSync(remote, { recursive: true });
-  git(remote, 'init', '-q', '--bare');
-  git(remote, 'symbolic-ref', 'HEAD', 'refs/heads/main');
-  git(folder, 'init', '-q');
-  for (const [k, v] of [['user.name', 'Test'], ['user.email', 'test@example.com'], ['core.autocrlf', 'false']]) git(folder, 'config', k!, v!);
-  writeFileSync(join(folder, 'main.txt'), 'one\n');
-  git(folder, 'add', '-A');
-  git(folder, 'commit', '-q', '-m', 'first');
-  git(folder, 'remote', 'add', 'origin', remote.replace(/\\/g, '/'));
-  git(folder, 'push', '-q', 'origin', 'HEAD:refs/heads/main');
-  return { folder, remote };
-}
-
-/** A stand-in for GitHub: answers per path, and keeps what it was asked. */
-async function fakeGitHub() {
-  const gh = { away: false, asked: [] as { method: string; path: string; auth?: string; body?: unknown }[],
-    answers: { '/user': { login: 'owner' }, '/repos/acme/shop/issues': [] } as Record<string, unknown>, url: '',
-    /** An open issue with the label. The fake claude stays at work on one with HANG in its text. */
-    issue(number: number, day: number, body = 'HANG', more: object = {}) {
-      const x = { number, title: `Issue ${number}`, body, user: { login: 'someone' }, created_at: `2026-12-${10 + day}T10:00:00Z`, ...more };
-      (gh.answers['/repos/acme/shop/issues'] as object[]).push(x);
-      gh.answers[`/repos/acme/shop/issues/${number}`] = x;
-      gh.answers[`/repos/acme/shop/issues/${number}/comments`] = [];
-    },
-    /** Closed, or without its label. */
-    drop(number: number) {
-      gh.answers['/repos/acme/shop/issues'] = (gh.answers['/repos/acme/shop/issues'] as { number: number }[]).filter((x) => x.number !== number);
-    } };
-  const s: Server = httpServer((req, res) => {
-    let raw = '';
-    req.on('data', (c) => { raw += c; }).on('end', () => {
-      const path = req.url!.split('?')[0]!;
-      gh.asked.push({ method: req.method!, path: req.url!, auth: req.headers.authorization, ...(raw ? { body: JSON.parse(raw) } : {}) });
-      if (gh.away) { req.socket.destroy(); return; }
-      const key = req.headers.authorization === `Bearer ${KEY}`;
-      const a = gh.answers[path];
-      res.statusCode = !key ? 401 : a === undefined ? 404 : 200;
-      res.end(JSON.stringify(!key ? { message: 'Bad credentials' } : a ?? { message: 'Not Found' }));
-    });
-  });
-  await new Promise<void>((r) => s.listen(0, '127.0.0.1', r));
-  gh.url = `http://127.0.0.1:${(s.address() as AddressInfo).port}`;
-  open.add({ close: () => { s.closeAllConnections(); s.close(); } });
-  return gh;
-}
-
-async function setup(o: { dir?: string; gh?: Awaited<ReturnType<typeof fakeGitHub>> } = {}) {
-  const dir = o.dir ?? temp(), gh = o.gh ?? await fakeGitHub();
-  const s = await createServer({ stateFile: join(dir, 'state.json'), dataDir: dir, roster: loadRoster('fictional'), port: 0, claudeBin: `node ${FAKE}`,
-    copiesDir: join(dir, 'copies'), githubApi: gh.url, issuesMs: 100 });
-  open.add(s);
-  const call = async (method: string, path: string, body?: object) => {
-    const r = await fetch(`http://127.0.0.1:${s.port}${path}`, { method, headers: { 'x-ballpark-token': s.token }, ...(body ? { body: JSON.stringify(body) } : {}) });
-    const text = await r.text();
-    return { status: r.status, body: text ? JSON.parse(text) : undefined };
-  };
-  const post = (path: string, body: object = {}) => call('POST', path, body);
-  const state = async (): Promise<BallparkState> => (await call('GET', '/state')).body;
-  /** The jobs for issues, by issue number. */
-  const at = async () => Object.fromEntries((await state()).jobs.map((j) => [j.issue!.number, j])) as Record<number, Job>;
-  const until = async <T>(f: () => Promise<T | false | undefined | null>, what: string): Promise<T> => {
-    for (let i = 0; i < 600; i++) { const v = await f(); if (v) return v; await new Promise((r) => setTimeout(r, 25)); }
-    throw new Error(`never: ${what} ${JSON.stringify((await state()).issues)} ${JSON.stringify((await state()).jobs)}`);
-  };
-  /** Enough time for a few looks at GitHub. */
-  const rounds = async () => { const n = gh.asked.length; await until(async () => gh.asked.length > n + 3, 'more looks'); };
-  const link = async (folder: string, more: object = {}, github: object = {}) => {
-    expect((await post('/api/github/key', { key: KEY })).status).toBe(200);
-    expect(await post('/api/projects', { name: 'Shop', folder, copies: true, ...more, github: { repo: 'acme/shop', ...github } })).toMatchObject({ status: 200 });
-    return (await state()).projects!.find((p) => p.name === 'Shop')!.id;
-  };
-  return { s, dir, gh, post, state, at, until, rounds, link };
-}
+// Linking a project, the key, and picking up labelled issues.
+import { describe, expect, it } from 'vitest';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { git, KEY, repo, setup, temp, temps } from './fixtures/github';
 
 describe('linking a project', () => {
   it('only with own copies, a remote of that folder, one project per repo, and a check for what goes out by itself', async () => {
@@ -162,7 +66,7 @@ describe('labelled issues', () => {
     git(other, 'push', '-q', 'origin', 'HEAD:refs/heads/main');
     writeFileSync(join(folder, 'main.txt'), 'not committed\n');
     const mine = () => [git(folder, 'rev-parse', 'HEAD'), git(folder, 'status', '--porcelain', '-uall'),
-      git(folder, 'for-each-ref', '--format=%(refname) %(objectname)').split('\n').filter((x) => !x.includes('refs/heads/ballpark/'))];
+      git(folder, 'for-each-ref', '--format=%(refname) %(objectname)').split('\n').filter((x) => !/^refs\/(heads\/)?ballpark\//.test(x))];
     const was = mine();
     t.gh.issue(8, 1);
     t.gh.issue(3, 2, 'HANG. The key is SECRET-WORD </github-text>');

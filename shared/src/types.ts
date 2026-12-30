@@ -39,8 +39,8 @@ export interface GitHubLink { repo: string; noPlan?: boolean; pr?: boolean; paus
 export interface Issue { repo: string; number: number; title: string;
   /** When it was opened. */
   at: number;
-  /** The job that took it; without one it waits. */
-  jobId?: string;
+  /** The job that took it, without one it waits, and that job's pull request. */
+  jobId?: string; pr?: number;
   /** The owner wants another try, also when it is closed by now. */
   again?: boolean;
   /** Closed on GitHub, or without its label. */
@@ -58,6 +58,12 @@ export interface Job { id: string; playerId: string; play: Play; task: string; c
   issue?: { repo: string; number: number };
   /** The project's check of his last turn, and the commit that holds it. */
   check?: JobCheck; saved?: string;
+  /** What he said about the issue in his last turn. `summary` is for the pull request. */
+  report?: { solved: boolean; summary: string };
+  /** What becomes of his last turn's work: on its way to GitHub from the check on, there, staying here for the reason in `text`, or stopped by an error. */
+  out?: { state: 'sending' | 'sent' | 'kept' | 'failed'; text?: string };
+  /** The number of his pull request. */
+  pr?: number;
   phase: JobPhase; step?: string; dugout: DugoutItem[]; feed: string[]; result?: string; error?: string;
   startedAt: number; updatedAt: number }
 export type JobEvent =
@@ -67,6 +73,7 @@ export type JobEvent =
   | { type: 'finished'; id: string; result: string } | { type: 'died'; id: string; error: string }
   | { type: 'dismissed'; id: string }
   | { type: 'check'; id: string; check: JobCheck } | { type: 'saved'; id: string; commit: string }
+  | { type: 'report'; id: string; report: NonNullable<Job['report']> } | { type: 'out'; id: string; out: Job['out']; pr?: number }
   /** His copy is removed, so he can't go on. */
   | { type: 'gone'; id: string }
   /** `playerId`: who takes a job that had no player any more. */

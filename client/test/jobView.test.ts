@@ -42,11 +42,12 @@ describe('issueRows', () => {
   it("lists a project's open issues oldest first, and a closed one only while it has a player", () => {
     const issue = (number: number, over = {}) => ({ repo: 'acme/shop', number, title: 't', at: number, ...over });
     const issues = [issue(5), issue(1, { jobId: 'w' }), issue(2, { jobId: 'gone' }), issue(3, { jobId: 'gone', off: true }),
-      issue(4, { jobId: 'f', off: true }), issue(6, { repo: 'acme/other' })];
-    const rows = issueRows({ issues, jobs: [job('waiting', { id: 'w' }), job('finished', { id: 'f' })] },
+      issue(4, { jobId: 'f', off: true }), issue(7, { jobId: 'p', pr: 9 }), issue(8, { jobId: 'n' }), issue(6, { repo: 'acme/other' })];
+    const rows = issueRows({ issues, jobs: [job('waiting', { id: 'w' }), job('finished', { id: 'f' }), job('finished', { id: 'p', pr: 9 }), job('resting', { id: 'n', out: { state: 'failed', text: 'refused' } })] },
       { id: 'p', name: 'Shop', folder: '/w', github: { repo: 'Acme/shop' } });
-    expect(rows.map((r) => [r.issue.number, r.status, r.again]))
-      .toEqual([[1, 'waiting for you', false], [2, 'dismissed', true], [4, 'result on his card', false], [5, 'waiting its turn', false]]);
+    expect(rows.map((r) => [r.issue.number, r.status + (r.why ?? ''), r.again]))
+      .toEqual([[1, 'waiting for you', false], [2, 'dismissed', true], [4, 'result on his card', false], [5, 'waiting its turn', false],
+        [7, 'pull request open', false], [8, 'dismissedrefused', true]]);
   });
 });
 

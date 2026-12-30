@@ -4,12 +4,13 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { describeRequest, projectOf, sameRepo } from '@bb/shared';
+import { describeRequest, projectOf, redact, sameRepo } from '@bb/shared';
 import type { BallparkState, DugoutItem, GitHubLink, HookEvent, Issue, Job, JobCopy, JobEvent, Play, Project, RosterEntry } from '@bb/shared';
 import { Conversations } from './conversations';
 import { applyHookEvent, applyJobEvent, freePlayers, freeSessions, initialState, isPlayerFree, refreshGoals, sweepStale } from './state';
 import { createGitInfo, type GitInfo } from './gitInfo';
 import { GitHub } from './github/api';
+import { sendWork, type Sent } from './github/pullRequest';
 import { remotesOf } from './github/repo';
 import { issueText, IssueWatch } from './github/watch';
 import { feedLine } from './jobs/streamParse';
@@ -229,7 +230,34 @@ export async function createServer(
       if (checks.get(id) !== run) return;
       checks.delete(id);
       onJobEvent({ type: 'check', id, check: { state: passed ? 'passed' : 'failed', output } });
+      if (state.jobs.find((j) => j.id === id)?.out?.state !== 'sending') return;
+      if (passed) void ship(id); else onJobEvent({ type: 'out', id, out: { state: 'kept', text: "The check failed, so nothing went out." } });
     });
+  }
+  /** What becomes of a finished turn's work for an issue, as its project is set now. Unset: it stays in his copy, as with any job. */
+  function wayOut(job: Job): Job['out'] {
+    if (job.report?.solved === false) return { state: 'kept', text: "He says the issue isn't solved." };
+    const p = projectOf(state.projects, job);
+    if (!job.issue || !p?.check || !p.github?.pr || !sameRepo(p.github.repo, job.issue.repo)) return undefined;
+    return job.report ? { state: 'sending' } : { state: 'kept', text: "He didn't say whether the issue is solved, so nothing went out. Reply to ask him." };
+  }
+  /** After a passed check: his work goes to GitHub. */
+  async function ship(id: string): Promise<void> {
+    let end: Sent;
+    try {
+      end = await alone(id, () => {
+        const job = state.jobs.find((j) => j.id === id)!;
+        if (wayOut(job)?.state !== 'sending') throw new Error('pull requests are off for this project now');
+        return sendWork(github, job, projectOf(state.projects, job)!.check!, dataDir, () => {
+          if (closed) throw new Error('the ballpark stopped');
+          if (state.jobs.find((j) => j.id === id)?.out?.state !== 'sending') throw new Error('he went back to work');
+        });
+      });
+    } catch (e) { end = { out: { state: 'failed', text: redact((e as Error).message) } }; }
+    // The next start finds it halfway, and it may already have this state file.
+    if (closed) return;
+    onJobEvent({ type: 'out', id, ...end });
+    save();
   }
   function onJobEvent(ev: JobEvent): void {
     noteTalk(ev);
@@ -237,7 +265,11 @@ export async function createServer(
     state = applyJobEvent(state, ev, Date.now());
     changed();
     dugout.onJobEvent(ev);
-    if (ev.type === 'finished') startCheck(ev.id);
+    if (ev.type === 'finished') {
+      const job = state.jobs.find((j) => j.id === ev.id), out = job && wayOut(job);
+      if (out) onJobEvent({ type: 'out', id: ev.id, out });
+      startCheck(ev.id);
+    }
     if (['created', 'gone'].includes(ev.type)) save();
     // There may be room for the next issue.
     if (['finished', 'died', 'dismissed'].includes(ev.type) && 'id' in ev && state.jobs.some((j) => j.id === ev.id && j.issue)) watch.run();
@@ -457,7 +489,7 @@ export async function createServer(
       const issue = state.issues?.find((i) => i.repo === b.repo && i.number === b.number);
       if (!issue?.jobId) throw new HttpError(404, 'no such issue, or it is waiting already');
       if (state.jobs.some((j) => j.id === issue.jobId && j.phase !== 'resting')) throw new HttpError(409, 'dismiss its player first');
-      const { jobId: _job, ...rest } = issue;
+      const { jobId: _job, pr: _pr, ...rest } = issue;
       state = { ...state, issues: state.issues!.map((i) => (i === issue ? { ...rest, again: true } : i)) };
       changed();
       watch.run();
@@ -488,6 +520,18 @@ export async function createServer(
       ok();
       return true;
     }
+    m = /^\/api\/jobs\/([\w-]+)\/send$/.exec(path);
+    if (req.method === 'POST' && m) {
+      const job = state.jobs.find((j) => j.id === m![1]);
+      if (!job?.copy || job.out?.state !== 'failed') throw new HttpError(409, 'there is nothing to send again');
+      if (!existsSync(job.copy.root)) throw new HttpError(409, 'his copy is gone');
+      const out = wayOut(job);
+      if (out?.state !== 'sending') throw new HttpError(409, 'pull requests are off for this project now');
+      onJobEvent({ type: 'out', id: job.id, out });
+      startCheck(job.id);
+      ok();
+      return true;
+    }
     m = /^\/api\/jobs\/([\w-]+)\/(reply|resume|dismiss)$/.exec(path);
     if (req.method === 'POST' && m) {
       const id = m[1]!;
@@ -503,6 +547,7 @@ export async function createServer(
         // A Dismiss for a result must not hit a player who is in the middle of a turn again; `stop` means it anyway.
         const phase = state.jobs.find((j) => j.id === id)?.phase;
         if (b.stop !== true && (phase === 'working' || phase === 'waiting')) throw new HttpError(409, 'player is still working');
+        if (busy.has(id) && phase === 'finished') throw new HttpError(409, 'one moment, the last thing is still running');
         manage((j) => j.dismiss(id));
       }
       ok();
@@ -528,6 +573,19 @@ export async function createServer(
         }
       });
       ok();
+      return true;
+    }
+    m = /^\/api\/mcp\/([\w-]+)\/report$/.exec(path);
+    if (req.method === 'POST' && m) {
+      const id = m[1]!;
+      const b = await readJson(req, res);
+      const report = { solved: b.solved === true, summary: str(b, 'summary').slice(0, 20_000) };
+      if (!state.jobs.find((j) => j.id === id)?.issue) throw new HttpError(404, 'not a job for an issue');
+      // Said, not refused: his tool takes a refusal for the end of the job.
+      const no = typeof b.toolUseId === 'string' && jobs?.helperOf(id, b.toolUseId) ? 'Not recorded: only the player who leads the job reports.'
+        : report.solved && jobs?.isLocked(id) ? "Not recorded: your plan isn't approved yet. Call submit_plan first." : '';
+      if (!no) onJobEvent({ type: 'report', id, report });
+      ok({ text: no || 'ok' });
       return true;
     }
     m = /^\/api\/mcp\/([\w-]+)\/(ask|step)$/.exec(path);

@@ -388,16 +388,24 @@ function applyJob(s: BallparkState, ev: JobEvent, now: number): BallparkState {
     case 'answered':
       return setJob(s, ev.id, { dugout: cur.dugout.map((d) => (d.id === ev.itemId ? { ...d, answer: ev.answer } : d)) }, now);
     case 'finished': return setJob(s, ev.id, { result: ev.result, phase: 'finished' }, now);
-    case 'working': return setJob(s, ev.id, { phase: 'working', check: undefined, saved: undefined }, now);
+    case 'working': return setJob(s, ev.id, { phase: 'working', check: undefined, saved: undefined, report: undefined, out: undefined }, now);
     case 'check': return setJob(s, ev.id, { check: ev.check }, now);
     case 'saved': return setJob(s, ev.id, { saved: ev.commit }, now);
+    case 'report': return setJob(s, ev.id, { report: ev.report }, now);
+    case 'out': {
+      // The number stays, whatever he does next; the rest belongs to a turn that is over.
+      const atWork = cur.phase === 'working' || cur.phase === 'waiting';
+      if (ev.pr && s.issues) s = { ...s, issues: s.issues.map((i) => (i.jobId === ev.id ? { ...i, pr: ev.pr } : i)) };
+      return setJob(s, ev.id, { ...(ev.pr ? { pr: ev.pr } : {}), ...(atWork ? {} : { out: ev.out }) }, now);
+    }
     case 'gone': return { ...s, jobs: s.jobs.filter((j) => j.id !== ev.id) };
     case 'died':
       // The result of a finished job stands without its idle process; a reply starts the session again.
       return cur.phase === 'finished' || cur.phase === 'resting' ? s : setJob(s, ev.id, { error: ev.error, phase: 'broken' }, now);
-    case 'dismissed': return setJob(s, ev.id, { phase: 'resting', check: undefined }, now);
+    case 'dismissed': return setJob(s, ev.id, { phase: 'resting', check: undefined,
+      ...(cur.out?.state === 'sending' ? { out: { state: 'failed', text: 'He was dismissed before his work was on GitHub.' } } : {}) }, now);
     case 'resumed': {
-      const { error: _e, check: _c, saved: _s, ...rest } = cur;
+      const { error: _e, check: _c, saved: _s, report: _r, out: _o, ...rest } = cur;
       const j: Job = { ...rest, playerId: ev.playerId ?? cur.playerId, phase: 'working' };
       // Helpers of the process before this one are gone.
       s = { ...s, jobs: s.jobs.map((x) => (x.id === ev.id ? j : x)), assignments: s.assignments.filter((a) => a.parentSessionId !== 'job:' + ev.id) };

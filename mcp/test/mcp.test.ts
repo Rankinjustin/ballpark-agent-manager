@@ -32,6 +32,7 @@ function fakeApp(answers: Record<string, string>, refuse?: { status: number; rou
       return json(200, { answer: answers[it.kind] ?? '?' });
     }
     if (req.url === '/api/mcp/job1/step') return json(200, { ok: true });
+    if (req.url === '/api/mcp/job1/report') return json(200, { text: 'noted' });
     json(404, { error: 'not found' });
   });
   return { server, items, seen };
@@ -45,10 +46,10 @@ afterEach(async () => {
   for (const o of open.splice(0)) { await o.client.close(); o.server?.close(); }
 });
 
-async function connect(port: number, server?: Server) {
+async function connect(port: number, server?: Server, env: Record<string, string> = {}) {
   const transport = new StdioClientTransport({ command: process.execPath, args: [DIST], stderr: 'pipe',
     env: { ...process.env as Record<string, string>, BALLPARK_JOB: 'job1', BALLPARK_JOB_SECRET: SECRET,
-      BALLPARK_URL: `http://127.0.0.1:${port}`, BALLPARK_MCP_BACKOFF_MS: '100' } });
+      BALLPARK_URL: `http://127.0.0.1:${port}`, BALLPARK_MCP_BACKOFF_MS: '100', ...env } });
   const client = new Client({ name: 'test', version: '0' });
   await client.connect(transport);
   open.push({ client, server });
@@ -63,6 +64,14 @@ describe('ballpark MCP server', () => {
     const client = await connect(await listen(app.server), app.server);
     const names = (await client.listTools()).tools.map((t) => t.name).sort();
     expect(names).toEqual(['ask_manager', 'permission', 'report_step', 'submit_plan']);
+  });
+
+  it('a job for an issue can also report whether it is solved', async () => {
+    const app = fakeApp({});
+    const client = await connect(await listen(app.server), app.server, { BALLPARK_ISSUE: '1' });
+    const report = { solved: true, summary: 'The cart keeps its items.' };
+    expect(textOf(await client.callTool({ name: 'report_issue', arguments: report }))).toBe('noted');
+    expect(app.seen.at(-1)!.body).toMatchObject(report);
   });
 
   it('ask_manager returns the answer', async () => {

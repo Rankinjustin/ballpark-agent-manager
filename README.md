@@ -116,7 +116,8 @@ The full table of events and what each one changes is in [docs/how-it-works.md](
 - **Kept:** the field state is saved to `data/state.json` in this folder, so the field survives a restart. Sessions
   silent for 30 minutes leave the field. What you and Claude said in terminal sessions and jobs, and the names of the files edited, are in
   `data/conversations/` and are deleted after 30 days. The content of a permission prompt is not saved once it is answered.
-- **Nothing leaves your machine.** The server only listens on `127.0.0.1`, refuses requests from other web sites,
+- **Nothing leaves your machine**, unless you link a project to its GitHub repo. Then the app reads that repo's issues and, if you allow it
+  for that project, pushes its own branch and opens a pull request. The server only listens on `127.0.0.1`, refuses requests from other web sites,
   and needs a fresh random token (made on every start) for the live state and for anything that changes something.
 
 ## Handing a player a job
@@ -158,7 +159,7 @@ in `ballpark-copies` in your home folder (`BALLPARK_COPIES` picks another place)
 
 - A copy starts from the last commit. Uncommitted and git-ignored files (`.env`, `node_modules`) aren't in it; the project's
   **setup command** (such as `npm install`) runs in every new copy and can bring them.
-- **Save to branch** commits everything in the copy to its local branch, with your git hooks. Nothing is ever pushed; merging is up
+- **Save to branch** commits everything in the copy to its local branch, with your git hooks. It pushes nothing; merging is up
   to you.
 - **Dismiss** keeps the copy. To remove it, open the dismissed job under **All work** and choose **Remove his copy**. It asks first
   when there is work you haven't saved. The branch stays, unless the branch you have checked out already contains all of it.

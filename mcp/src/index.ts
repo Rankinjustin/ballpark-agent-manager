@@ -125,6 +125,19 @@ server.registerTool('report_step', {
   return text('ok');
 });
 
+if (process.env.BALLPARK_ISSUE) server.registerTool('report_issue', {
+  description: 'Tell the ballpark whether the GitHub issue is solved. Call it every time you finish, before your final report. '
+    + 'Only work reported as solved goes to GitHub.',
+  inputSchema: { solved: z.boolean(), summary: z.string().min(1).describe('What you changed and why, for the pull request') },
+}, async ({ solved, summary }, extra) => {
+  try {
+    return text((await call<{ text: string }>('POST', jobPath('report'), { solved, summary, toolUseId: callId(extra) })).text);
+  } catch (e) {
+    if (isStopped(e)) return text(STOPPED_TEXT);
+    throw e;
+  }
+});
+
 server.registerTool('permission', {
   description: 'Permission prompt handler (used by --permission-prompt-tool). Asks the owner to allow or deny.',
   inputSchema: {

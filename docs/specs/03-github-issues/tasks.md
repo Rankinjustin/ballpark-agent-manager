@@ -11,7 +11,7 @@ Status: Approved (2026-12-29). Follows [plan.md](plan.md). One task at a time, i
       *Done when:* tests cover the label, pull requests, a restart and GitHub being away. (D8, D9, D13, D15)
 - [x] **4. His own copy** from the newest state on GitHub, on the issue's branch.
       *Done when:* two issues run side by side and the owner's folder and branches are unchanged. (part of D4)
-- [ ] **5. The pull request.** The player's report, commit, push, pull request, more work on the same one, Try again.
+- [x] **5. The pull request.** The player's report, commit, push, pull request, more work on the same one, Try again.
       *Done when:* tests cover every reason not to open one, and nothing goes out twice. (D5, D6, D7, D14, rest of D12)
 - [ ] **6. Working without showing the plan.**
       *Done when:* it happens only for the owner's own label on an unchanged issue. (D11, part of D3)

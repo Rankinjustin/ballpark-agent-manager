@@ -19,13 +19,14 @@ through the **manager**, a figure on the field. It works for any project on the 
    result, the dugout means free, done or waiting in a session the page can't answer, the trainer's room means it broke. The
    field never shows progress that isn't happening.
 3. **The owner is in charge.** The owner starts jobs, decides permissions and accepts results. The owner can talk to anyone
-   or stop everything at any moment.
+   or stop everything at any moment. In a project the owner has linked to GitHub, the label on an issue starts a job. The owner accepts
+   the result by merging it.
 4. **The server enforces limits, not the prompt.** Anything an agent must not do is refused by the server or by
    Claude Code's permission rules. Asking an agent nicely is never the only protection.
 5. **Reports are honest.** Every report says what was checked, by whom, and what was not. "Done" is never claimed for
    something unverified.
-6. **Nothing leaves the computer on its own.** No push, merge, pull request or tracker update from the app. The server
-   listens only on `127.0.0.1`.
+6. **Nothing leaves the computer unless the owner turned it on for that project.** Then the app may push its own branch and open a
+   pull request. It never merges. The server listens only on `127.0.0.1`.
 7. **Agents don't collide.** Two players never edit the same folder, or one inside the other, at the same time.
 8. **Nothing is lost.** Jobs, cards and waiting messages survive a restart. A dead agent is shown and can be
    resumed.

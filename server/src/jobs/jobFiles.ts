@@ -35,7 +35,10 @@ export const HARD_DENY = [
 ];
 
 /** The player's own ballpark tools: without this, `default` mode asks permission to ask a question. */
-const PLAYER_TOOLS = ['ask_manager', 'submit_plan', 'report_step'].map((t) => `mcp__ballpark__${t}`);
+const PLAYER_TOOLS = ['ask_manager', 'submit_plan', 'report_step', 'report_issue'].map((t) => `mcp__ballpark__${t}`);
+
+/** An issue's text comes from others: GitHub's own command would act there as the owner. */
+const ISSUE_DENY = ['Bash(gh:*)', 'PowerShell(gh:*)'];
 
 /** The shell-command guard (repo `hooks/readonly-guard.mjs`): full for read-only jobs, `--git-only` for the rest. */
 export const READONLY_GUARD = resolve(import.meta.dirname, '../../../hooks/readonly-guard.mjs');
@@ -182,9 +185,11 @@ export function writeJobFiles(dataDir: string, rec: JobRecord, mcpScript = DEFAU
   config: LocalConfig = DEFAULT_CONFIG, baseUrl?: string): JobPaths {
   const p = jobPaths(dataDir, rec.id);
   mkdirSync(p.dir, { recursive: true });
-  writeFileSync(p.mcp, JSON.stringify({ mcpServers: { ballpark: { command: 'node', args: [mcpScript] } } }, null, 2));
-  writeFileSync(p.settings, JSON.stringify(jobSettings(rec.cwd, dataDir, config, baseUrl, rec.locked ? 'research' : rec.play), null, 2));
-  writeFileSync(p.play, playPrompt(rec.play, rec.issue ? `issue #${rec.issue.number} of ${rec.issue.repo}` : rec.task, rec.noPlan, rec.locked));
+  writeFileSync(p.mcp, JSON.stringify({ mcpServers: { ballpark: { command: 'node', args: [mcpScript],
+    ...(rec.issue ? { env: { BALLPARK_ISSUE: '1' } } : {}) } } }, null, 2));
+  writeFileSync(p.settings, JSON.stringify(jobSettings(rec.cwd, dataDir,
+    rec.issue ? { ...config, extraDeny: [...config.extraDeny, ...ISSUE_DENY] } : config, baseUrl, rec.locked ? 'research' : rec.play), null, 2));
+  writeFileSync(p.play, playPrompt(rec.play, rec.issue ? `issue #${rec.issue.number} of ${rec.issue.repo}` : rec.task, rec.noPlan, rec.locked, !!rec.issue));
   saveJobRecord(dataDir, rec);
   return p;
 }

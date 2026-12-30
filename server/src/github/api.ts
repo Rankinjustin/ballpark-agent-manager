@@ -42,7 +42,8 @@ export class GitHub {
     try { json = JSON.parse(text); } catch { /* handled below */ }
     if (res.ok && json !== undefined) return json as T;
     if (res.status === 401) throw new GitHubError(401, 'GitHub refuses the key: it is wrong or has expired');
-    const said = String((json as { message?: unknown } | undefined)?.message ?? '').slice(0, 300);
+    const no = json as { message?: string; errors?: { message?: string }[] } | undefined;
+    const said = [no?.message, ...(Array.isArray(no?.errors) ? no.errors.map((e) => e?.message) : [])].filter(Boolean).join('. ').slice(0, 300);
     if (res.status === 404) throw new GitHubError(404, "GitHub doesn't show this to the key: the repo's name may be wrong, or the key doesn't cover it");
     throw new GitHubError(res.status, `GitHub answered ${res.status}${said && ': ' + said}`);
   }

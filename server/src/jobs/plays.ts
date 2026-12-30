@@ -11,8 +11,10 @@ const TAIL = 'You are a player in the Brewers Ballpark. Use ask_manager for any 
   + 'Only end your turn when the job is done. Ask questions only through ask_manager, never in plain text.';
 
 /** The text of a job's play.md, appended to Claude Code's system prompt. `locked`: his edit tools are refused until the approval. */
-export function playPrompt(play: Play, task: string, noPlan = false, locked = false): string {
+export function playPrompt(play: Play, task: string, noPlan = false, locked = false, issue = false): string {
   const rule = play === 'free' && noPlan ? 'This is a Free play: do the task.' : RULES[play];
   const lock = locked ? ' Until then your edit tools and commands that change files are refused, also for your subagents: read, and plan.' : '';
-  return `${rule}${lock}\n\nThe job: ${task}\n\n${TAIL}\n`;
+  const report = issue ? '\n\nEvery time you finish, first call `report_issue`: whether the issue is solved, and a short summary of what you changed. Others read that '
+    + 'summary in the pull request, so no secrets and no paths of this computer. Never commit, push or open a pull request yourself: the app does that.' : '';
+  return `${rule}${lock}\n\nThe job: ${task}\n\n${TAIL}${report}\n`;
 }

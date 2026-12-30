@@ -18,7 +18,7 @@ async function git(cwd: string, ...args: string[]): Promise<string> {
 }
 
 /** Runs git in the copy. Without its own .git, git would take a repository further up (a home folder can be one). */
-async function inCopy(c: JobCopy, ...args: string[]): Promise<string> {
+export async function inCopy(c: JobCopy, ...args: string[]): Promise<string> {
   if (!hasGit(c)) throw new Error(`${c.root} is no longer a git copy`);
   return git(c.root, ...args);
 }
@@ -41,11 +41,16 @@ export async function planCopy(name: string, folder: string, copiesDir: string, 
   const id = (name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 20) || 'copy') + '-' + randomBytes(3).toString('hex');
   const root = join(copiesDir, id);
   if (!issue) return { copy: { root, branch: 'ballpark/' + id, repo }, cwd: resolve(root, prefix) };
+  // Also not one that is only on GitHub: it can't be pushed to.
+  const there = await git(repo, 'ls-remote', '--heads', issue.remote, `ballpark/issue-${issue.number}*`);
   let branch = `ballpark/issue-${issue.number}`;
-  for (let n = 2; await hasBranch(repo, branch); n++) branch = `ballpark/issue-${issue.number}-${n}`;
+  for (let n = 2; there.split('\n').some((l) => l.endsWith('refs/heads/' + branch)) || await hasBranch(repo, branch); n++) branch = `ballpark/issue-${issue.number}-${n}`;
   return { copy: { root, branch, repo, remote: issue.remote }, cwd: resolve(root, prefix) };
 }
 const hasBranch = async (repo: string, branch: string) => (await runGit(['show-ref', '--verify', '--quiet', 'refs/heads/' + branch], repo)).code === 0;
+
+/** Where a copy for an issue started, kept as long as the copy is. */
+export const baseOf = (c: JobCopy) => 'refs/ballpark/' + basename(c.root);
 
 const making = new Map<string, Promise<void>>();
 /** One at a time in a repository: git can't fetch there while another copy is half made. */
@@ -60,10 +65,9 @@ async function make(c: JobCopy): Promise<void> {
   if (hasGit(c)) { await inCopy(c, 'reset', '--hard'); return; }
   if (await hasBranch(c.repo, c.branch)) { await git(c.repo, 'worktree', 'add', c.root, c.branch); return; }
   // Fetched under a name of its own: the owner's branches and remote-tracking branches stay as they are.
-  const from = c.remote ? 'refs/ballpark/' + basename(c.root) : 'HEAD';
+  const from = c.remote ? baseOf(c) : 'HEAD';
   if (c.remote) await git(c.repo, 'fetch', '--no-tags', c.remote, `+HEAD:${from}`);
   await git(c.repo, 'worktree', 'add', '--no-track', '-b', c.branch, c.root, from);
-  if (c.remote) await runGit(['update-ref', '-d', from], c.repo);
 }
 
 /** Commits everything in the copy to its branch; the commit, or undefined when there is nothing new. */
@@ -94,6 +98,7 @@ export async function removeCopy(c: JobCopy): Promise<void> {
   }
   await rm(gone, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
   await runGit(['worktree', 'remove', '--force', c.root], c.repo);
+  if (c.remote) await runGit(['update-ref', '-d', baseOf(c)], c.repo);
   if ((await runGit(['merge-base', '--is-ancestor', c.branch, 'HEAD'], c.repo)).code === 0) await runGit(['branch', '-d', c.branch], c.repo);
 }
 

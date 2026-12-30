@@ -59,7 +59,7 @@ because it has expired.
 5. **He can't solve it.** The player says so, also when he has changed some files. No pull request. The owner replies or dismisses.
 6. **The check fails.** No pull request. The card shows the output. The owner replies or dismisses.
 7. **The work is good but can't go out.** A commit hook fails, the push is refused, or GitHub is down. The card shows the reason
-   and **Try again**.
+   and **Try again**, which starts with the check. The same after a restart of the app halfway.
 8. **Several issues.** Two are worked on at the same time, each in its own copy. The others wait their turn, oldest first.
 9. **An issue gives orders.** Its text asks for secrets or for other commands. That gives the player no extra rights.
 10. **GitHub can't be reached.** Players go on working. The page says since when, and the app keeps trying.
