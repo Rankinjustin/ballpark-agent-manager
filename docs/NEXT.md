@@ -21,7 +21,7 @@ The build log with every decision is in `docs/history/progress.md`.
 
 1. **Players report to the manager** (`docs/specs/02-report-to-the-manager/`): built and checked. Open: the owner's own look, and
    a real sign-in with the start setting on. See `tasks.md` there.
-2. **GitHub issues** (`docs/specs/03-github-issues/`): approved and being built, one task at a time. See `tasks.md` there.
+2. **GitHub issues** (`docs/specs/03-github-issues/`): built; the trial with a real repo is open. See `tasks.md` and `acceptance.md` there.
 3. **Other coding agents** besides Claude Code.
 
 ## Known gaps and backlog

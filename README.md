@@ -171,6 +171,34 @@ trusted it. Until then players may ask you more often.
 
 The check and setup commands run as you. The check runs code a player has just changed.
 
+## Working on GitHub issues
+
+Link a project to its GitHub repo, and an issue that gets the label `ballpark` becomes a Free task by itself: a player reads it and comes
+to the manager with a plan. After you approve it he works in his own copy, and if you allow it for the project, the app opens a pull
+request once he says the issue is solved and the project's check passes. You merge it on GitHub; the app never does.
+
+1. Under **All work**, open the project with **Change**. Allow jobs to work in their own copy, and give it a check command.
+2. Tick **Work on its GitHub issues**. The repo is filled in from the folder's git remote.
+3. Make a key on GitHub: Settings → Developer settings → Personal access tokens → Fine-grained tokens. Choose **Only select repositories**,
+   and under Repository permissions **Issues: Read-only** and **Pull requests: Read and write**. Let it expire. Paste it on the page and
+   save it. One key serves all projects.
+4. Make a label called `ballpark` in the repo and put it on an issue.
+
+Pushing uses the git login that already works on your computer, not the key.
+
+- The app looks once a minute. Two issues are worked on at the same time, oldest first, and each one is picked up only once.
+  **Start again** under **All work** gives it another try. **Pause** stops new ones.
+- A copy starts from the newest state on GitHub, on the branch `ballpark/issue-<number>`. Your folder and branches stay as they are.
+- **Reply** on the result card sends him back to work; the next commit goes to the same pull request. If something refuses the commit, the
+  push or the pull request, the card says why and has **Try again**.
+- **Work without showing me the plan** counts only for issues you labelled yourself, with the account of the key, that nobody changed since.
+- Until the plan is approved, his edit tools and the usual file-changing commands are refused.
+
+> **Issues are written by other people.** A player gets the issue and the comments of the repo's owner, members and collaborators, marked as
+> text from GitHub. That is not a sandbox (see above): read an issue before you label it, and link only repos where you trust everyone
+> who can label. Everything in the copy that git doesn't ignore goes into the pull request; known forms of secrets and paths of your
+> computer are taken out of its text, not out of the files.
+
 ## Moving a session between a terminal and the ballpark
 
 - **Terminal to ballpark:** close the session in its terminal, then pick it under **All work → Continue earlier work**. A player
