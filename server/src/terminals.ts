@@ -222,6 +222,8 @@ export class Terminals {
         this.release(sid);
         this.set(sid, { waiting: false, ended: true, reply: undefined });
         return;
+      // Taken for closed after a long silence in the middle of a turn.
+      case 'PreToolUse': if (this.get(sid)?.ended) this.set(sid, { ended: false }); return;
       case 'SubagentStop': this.dropAsks((a) => a.helper === `${sid}#${ev.agent_id}`); return;
       case 'PostToolUse': case 'PostToolUseFailure': this.dropAsks((a) => a.sid === sid && !!ev.call && a.call === ev.call); return;
       case 'UserPromptSubmit': this.onPrompt(sid, ev);

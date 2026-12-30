@@ -179,6 +179,16 @@ describe('messages to a terminal session', () => {
   });
 });
 
+it('a terminal that was taken for closed is back as soon as it does something', async () => {
+  const t = await setup();
+  const a = t.session();
+  await a.types('go on for hours');
+  await a.watch({ hook_event_name: 'SessionEnd' });
+  expect((await a.term())!.ended).toBe(true);
+  await a.watch({ hook_event_name: 'PreToolUse', tool_name: 'Read', tool_input: { file_path: 'x' } });
+  expect((await a.term())!.ended).toBe(false);
+});
+
 it('text the owner pasted shows without the tags around it', async () => {
   const t = await setup();
   const a = t.session();
