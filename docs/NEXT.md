@@ -23,7 +23,7 @@ The build log with every decision is in `docs/history/progress.md`.
    there. Starting at sign-in was taken out again on 2026-12-30.
 2. **GitHub issues** (`docs/specs/03-github-issues/`): built, and tried with a real repo on 2026-12-30. See `acceptance.md` there.
 3. **A new look** (`docs/specs/04-new-look/`): done: a realistic park and realistic players.
-4. **Football** (`docs/specs/05-football/`): built: a stadium and football drills, picked by the `roster` setting. See
+4. **Football** (`docs/specs/05-football/`): done: a stadium and football drills, picked by the `roster` setting. See
    `acceptance.md` there.
 5. **Other coding agents** besides Claude Code.
 

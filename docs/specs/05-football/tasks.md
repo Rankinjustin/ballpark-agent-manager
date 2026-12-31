@@ -1,6 +1,6 @@
 # Tasks 05: Football
 
-Status: In progress (2026-12-30)
+Status: Done (2026-12-31)
 
 - [x] **1. Take the sports apart.** No visible change.
   - [x] 1a. A session keeps a player when the roster changes.
@@ -11,5 +11,5 @@ Status: In progress (2026-12-30)
       *Done when:* the owner approved the pictures. (F2, F4, 2026-12-30)
 - [x] **3. One finished football player** as a picture.
       *Done when:* the owner approved it. (F4, 2026-12-31)
-- [ ] **4. All drills, all players, the coach**, and the football words in the page, the messages, the README and the constitution.
-      *Done when:* F5 to F8 are recorded and the owner approved the whole. (F4)
+- [x] **4. All drills, all players, the coach**, and the football words in the page, the messages, the README and the constitution.
+      *Done when:* F5 to F8 are recorded and the owner approved the whole. (F4, 2026-12-31)

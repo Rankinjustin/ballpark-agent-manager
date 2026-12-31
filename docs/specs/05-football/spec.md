@@ -1,6 +1,6 @@
 # Spec 05: Football
 
-Status: Approved (2026-12-30)
+Status: Built and approved by the owner (2026-12-31)
 
 ## In plain words
 
@@ -85,14 +85,14 @@ The owner looks after steps 2 and 3, before the rest is built.
 
 ## Acceptance checks
 
-- [ ] F1. After step 1 the ballpark looks and works as before: same pictures, all tests pass.
-- [ ] F2. Changing `roster` and restarting changes the sport, and changing it back brings the ballpark back.
-- [ ] F3. With a terminal session, a running job and a finished card open, a switch loses none of them.
-- [ ] F4. The owner approves the stadium, then the player, then the whole.
-- [ ] F5. In every drill the ball meets the hands or the foot, and sled and dummies are hit where they stand.
-- [ ] F6. All six states can be told apart from the default view.
-- [ ] F7. Triangles, still-page pictures and requests are within today's limits.
-- [ ] F8. No page, card or message says "dugout" or "ballpark" in football. (test)
+- [x] F1. After step 1 the ballpark looks and works as before: same pictures, all tests pass.
+- [x] F2. Changing `roster` and restarting changes the sport, and changing it back brings the ballpark back.
+- [x] F3. With a terminal session, a running job and a finished card open, a switch loses none of them.
+- [x] F4. The owner approves the stadium, then the player, then the whole.
+- [x] F5. In every drill the ball meets the hands or the foot, and sled and dummies are hit where they stand.
+- [x] F6. All six states can be told apart from the default view.
+- [x] F7. Triangles, still-page pictures and requests are within today's limits.
+- [x] F8. No page, card or message says "dugout" or "ballpark" in football. (test)
 
 ## Not in this spec
 
