@@ -1,13 +1,14 @@
 import { createServer as createHttpServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { randomBytes } from 'node:crypto';
-import { existsSync, mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { describeRequest, projectOf, redact, sameRepo } from '@bb/shared';
-import type { BallparkState, DugoutItem, GitHubLink, HookEvent, Issue, Job, JobCopy, JobEvent, Play, Project, RosterEntry, Sport } from '@bb/shared';
+import { describeRequest, loadRoster, otherSport, projectOf, redact, sameRepo, sportOf, withCallUps, WORDS } from '@bb/shared';
+import type { BallparkState, DugoutItem, GitHubLink, HookEvent, Issue, Job, JobCopy, JobEvent, Play, Project, RosterEntry, RosterKind } from '@bb/shared';
 import { Conversations } from './conversations';
-import { applyHookEvent, applyJobEvent, freePlayers, freeSessions, initialState, isPlayerFree, refreshGoals, sweepStale } from './state';
+import { applyHookEvent, applyJobEvent, freePlayers, freeSessions, initialState, isPlayerFree, refreshGoals, reseat, sweepStale } from './state';
+import { rosterFile } from './config';
 import { createGitInfo, type GitInfo } from './gitInfo';
 import { GitHub } from './github/api';
 import { planFirst } from './github/ownLabel';
@@ -43,7 +44,7 @@ const EARLIER_MAX = 50;
  * What clients may see: the state without the server-side goal bookkeeping (prompt text, descriptions, tool targets). Of what is
  * over, only the latest, and only what a list needs: this goes out on every change.
  */
-function clientState(s: BallparkState, extra: Pick<BallparkState, 'defaultCwd' | 'github'>): Omit<BallparkState, 'goalMemo'> {
+function clientState(s: BallparkState, extra: Pick<BallparkState, 'defaultCwd' | 'github' | 'sport'>): Omit<BallparkState, 'goalMemo'> {
   const { goalMemo: _memo, ...all } = s;
   const latest = <T extends { updatedAt: number }>(list: T[]) => new Set(list.sort((a, b) => b.updatedAt - a.updatedAt).slice(0, EARLIER_MAX));
   // A copy can hold work that isn't saved, so its job always stays in sight.
@@ -115,7 +116,7 @@ function str(body: Record<string, unknown>, key: string): string {
   return v;
 }
 
-export interface ServerOpts { stateFile: string; roster: RosterEntry[]; /** What the page shows, default baseball. */ sport?: Sport; port: number; dataDir?: string;
+export interface ServerOpts { stateFile: string; roster: RosterEntry[]; /** Which roster that is, and with it the sport; default baseball. */ kind?: RosterKind; port: number; dataDir?: string;
   /** Job options (tests); default to env `BALLPARK_CLAUDE` / `BALLPARK_MAX_JOBS` and the built mcp/dist. */
   claudeBin?: string; maxJobs?: number; mcpScript?: string; permissionMode?: string;
   /** Where GitHub is (tests: a stand-in). */
@@ -148,7 +149,8 @@ export async function createServer(
   const github = new GitHub(join(dataDir, 'github-key'), opts.githubApi);
   const watch = new IssueWatch({ github, state: () => state, everyMs: opts.issuesMs, start: (p, i) => sendOut(p, i),
     update: (issues) => { state = { ...state, issues }; changed(); } });
-  const extra = { defaultCwd: opts.config?.defaultCwd,
+  let kind = opts.kind ?? 'brewers2026';
+  const extra = { defaultCwd: opts.config?.defaultCwd, get sport() { return sportOf(kind); },
     get github() { return { login: github.login, problems: watch.problems }; } };
   const clients = new Set<WebSocket>();
   let saveTimer: NodeJS.Timeout | undefined;
@@ -440,6 +442,20 @@ export async function createServer(
         ...(copy ? { copy, setup: project?.setup } : {}) })));
       return true;
     }
+    if (req.method === 'POST' && path === '/api/sport') {
+      const { sport } = await readJson(req, res), other = otherSport(kind);
+      if (sport !== sportOf(kind)) {
+        if (sport !== sportOf(other)) throw new HttpError(400, 'bad sport');
+        const roster = withCallUps(loadRoster(other), sportOf(other));
+        writeFileSync(rosterFile(dataDir), other);
+        kind = other;
+        state = { ...state, roster, assignments: reseat(state.assignments, roster) };
+        process.title = WORDS[sportOf(kind)].title; // the window's title
+        changed();
+      }
+      ok();
+      return true;
+    }
     if (req.method === 'POST' && path === '/api/quit' && opts.quit) {
       res.on('finish', opts.quit);
       ok();
@@ -670,7 +686,7 @@ export async function createServer(
       if (opts.clientDir && (req.method === 'GET' || req.method === 'HEAD')) {
         const file = staticPath(opts.clientDir, dataDir, path);
         if (file === 'bad') return send(res, 400, '{"error":"bad path"}');
-        if (file) return sendStatic(res, file, { token: pageNavigation(req) ? token : undefined, sport: opts.sport ?? 'baseball' }, req.method === 'HEAD');
+        if (file) return sendStatic(res, file, { token: pageNavigation(req) ? token : undefined, sport: sportOf(kind) }, req.method === 'HEAD');
       }
       send(res, 404, '{"error":"not found"}');
     } catch {
@@ -707,8 +723,8 @@ export async function createServer(
   token = createToken(dataDir);
   secret = hookSecret(dataDir);
   terminals = new Terminals({ state: () => state, update: (s) => { state = s; changed(); }, event: onHook, save, talk, sessions,
-    cardDelayMs: opts.cardDelayMs, checkMs: opts.checkMs, sport: opts.sport });
-  jobs = new JobManager({ dataDir, claudeBin, sport: opts.sport,
+    cardDelayMs: opts.cardDelayMs, checkMs: opts.checkMs, get sport() { return sportOf(kind); } });
+  jobs = new JobManager({ dataDir, claudeBin, get sport() { return sportOf(kind); },
     maxJobs: opts.maxJobs ?? DEFAULT_MAX_JOBS, baseUrl: `http://127.0.0.1:${port}`, emit: onJobEvent,
     ...(opts.mcpScript ? { mcpScript: opts.mcpScript } : {}),
     ...(opts.config ? { config: opts.config } : {}),

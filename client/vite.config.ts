@@ -10,20 +10,17 @@ function ballparkToken(): Plugin {
     name: 'ballpark-token',
     // Dev server only: a built page must never carry a token; `npm start` injects the live one server-side.
     apply: 'serve',
-    transformIndexHtml() {
+    async transformIndexHtml() {
       let token = '';
       try { token = readFileSync(resolve(__dirname, '../data/token'), 'utf8').trim(); } catch { /* server not started */ }
-      const children = `window.__BALLPARK_TOKEN__=${JSON.stringify(token)};window.__BALLPARK_SPORT__=${JSON.stringify(sport())}`;
+      let sport = 'baseball';
+      try {
+        sport = ((await (await fetch(api + '/state', { headers: { 'x-ballpark-token': token } })).json()) as { sport?: string }).sport ?? sport;
+      } catch { /* server not started: the page loads again when it hears the sport */ }
+      const children = `window.__BALLPARK_TOKEN__=${JSON.stringify(token)};window.__BALLPARK_SPORT__=${JSON.stringify(sport)}`;
       return [{ tag: 'script', children, injectTo: 'head-prepend' }];
     },
   };
-}
-
-/** The sport of the roster the server uses: env BALLPARK_ROSTER, else `roster` in ballpark.local.json. */
-function sport(): string {
-  const json = (f: string) => { try { return JSON.parse(readFileSync(resolve(__dirname, '..', f), 'utf8')); } catch { return {}; } };
-  const roster = process.env.BALLPARK_ROSTER ?? json('ballpark.local.json').roster;
-  return json(`shared/data/roster.${roster}.json`).sport ?? 'baseball';
 }
 
 /** The API server's port: env BALLPARK_PORT, else `port` in ballpark.local.json, else 4410 (same as the server). */

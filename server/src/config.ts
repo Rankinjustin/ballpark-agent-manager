@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { isAbsolute, win32 } from 'node:path';
+import { isAbsolute, join, win32 } from 'node:path';
 import { ROSTERS, type RosterKind } from '@bb/shared';
 import { DEFAULT_CONFIG, type LocalConfig } from './jobs/jobFiles';
 
@@ -57,13 +57,19 @@ export function loadLocalConfig(file: string): LocalConfig {
   return cfg;
 }
 
-/** Port, roster and job limit: env `BALLPARK_PORT` / `BALLPARK_ROSTER` / `BALLPARK_MAX_JOBS` win over the file. */
-export function runSettings(cfg: LocalConfig, env: NodeJS.ProcessEnv = process.env):
+/** Holds the roster that was chosen last on the page. */
+export const rosterFile = (dataDir: string) => join(dataDir, 'roster');
+export function chosenRoster(dataDir: string): RosterKind | undefined {
+  try { const k = readFileSync(rosterFile(dataDir), 'utf8').trim() as RosterKind; return ROSTERS.includes(k) ? k : undefined; } catch { return undefined; }
+}
+
+/** Port, roster and job limit: env `BALLPARK_PORT` / `BALLPARK_ROSTER` / `BALLPARK_MAX_JOBS` win, then the roster chosen on the page, then the file. */
+export function runSettings(cfg: LocalConfig, env: NodeJS.ProcessEnv = process.env, chosen?: RosterKind):
   { port: number; roster: RosterKind; maxJobs: number } {
   const r = env.BALLPARK_ROSTER as RosterKind;
   return {
     port: env.BALLPARK_PORT ? Number(env.BALLPARK_PORT) : cfg.port ?? 4410,
-    roster: ROSTERS.includes(r) ? r : cfg.roster ?? 'brewers2026',
+    roster: ROSTERS.includes(r) ? r : chosen ?? cfg.roster ?? 'brewers2026',
     maxJobs: Number(env.BALLPARK_MAX_JOBS) || cfg.maxJobs || 6,
   };
 }

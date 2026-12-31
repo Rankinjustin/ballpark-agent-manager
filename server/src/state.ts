@@ -26,6 +26,17 @@ export function freePlayers(s: Pick<BallparkState, 'roster' | 'assignments'>): R
   return regulars.length ? regulars : open.slice(0, 1);
 }
 
+/** The sessions with this roster. A player who isn't on it hands his session to a free one, and it keeps its place in the list. */
+export function reseat(saved: Assignment[], roster: RosterEntry[]): Assignment[] {
+  const ids = new Set(roster.map((r) => r.id));
+  let assignments = saved;
+  for (const a of saved.filter((x) => !ids.has(x.playerId))) {
+    const free = freePlayers({ roster, assignments }), to = free[Math.floor(Math.random() * free.length)];
+    assignments = assignments.flatMap((x) => (x !== a ? [x] : to ? [{ ...a, playerId: to.id }] : []));
+  }
+  return assignments;
+}
+
 /** Seats a session (or subagent child) on a uniformly random free player, or queues it as unassigned. */
 function seat(
   s: BallparkState, key: string, now: number, rng: () => number, make: (playerId: string) => Assignment,

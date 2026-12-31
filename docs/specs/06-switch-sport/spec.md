@@ -1,6 +1,6 @@
 # Spec 06: Switch the sport on the page
 
-Status: Proposed (2026-12-31)
+Status: Approved (2026-12-31)
 
 ## In plain words
 
@@ -28,10 +28,10 @@ A button on the page changes between baseball and football. The app keeps runnin
 
 ## Checks
 
-- [ ] G1. With a terminal session, a running job, an open question and a finished card: a switch and a switch back keep them all, and the job
+- [x] G1. With a terminal session, a running job, an open question and a finished card: a switch and a switch back keep them all, and the job
       finishes by itself.
-- [ ] G2. After a restart the app shows the sport chosen last, and `BALLPARK_ROSTER` wins over it. (test)
-- [ ] G3. A second open page switches too.
-- [ ] G4. `ballpark.local.json` is the same before and after. (test)
-- [ ] G5. Only the page can switch: without its token the server refuses. (test)
-- [ ] G6. With the real `claude`: a job that runs during a switch finishes with a good result.
+- [x] G2. After a restart the app shows the sport chosen last, and `BALLPARK_ROSTER` wins over it. (test)
+- [x] G3. A second open page switches too.
+- [x] G4. `ballpark.local.json` is the same before and after.
+- [x] G5. Only the page can switch: without its token the server refuses. (test)
+- [x] G6. With the real `claude`: a job that runs during a switch finishes with a good result.

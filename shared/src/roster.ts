@@ -12,6 +12,10 @@ export const loadRoster = (kind: RosterKind) => FILES[kind].players as RosterEnt
 /** Every roster belongs to a sport, so the choice of a roster is also the choice of the sport. */
 export const sportOf = (kind: RosterKind) => FILES[kind].sport as Sport;
 
+/** The same kind of names, real or made up, in the other sport. */
+export const otherSport = (kind: RosterKind) =>
+  ROSTERS.find((k) => sportOf(k) !== sportOf(kind) && k.startsWith('fictional') === kind.startsWith('fictional'))!;
+
 /** What each sport calls the place, in messages of the server and on the page. */
 export const WORDS: Record<Sport, { title: string; place: string; player: string; full: string }> = {
   baseball: { title: 'Brewers Ballpark', place: 'ballpark', player: 'in the Brewers Ballpark', full: "Bullpen's full" },

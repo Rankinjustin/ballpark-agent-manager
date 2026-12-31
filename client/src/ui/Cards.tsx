@@ -1,6 +1,7 @@
 // The left side: what players report or ask, in the order they stand in line. This is the only place to answer them.
 import { useState } from 'react';
 import { cards, type BallparkState, type Card } from '@bb/shared';
+import { isFootball } from '../scene/sport';
 import { ALL_WORK, apiFetch, NEW_JOB, useBallpark } from '../store';
 import { CopyBox } from './CopyBox';
 import { cardHead, deliveryNote, issueUrl } from './jobView';
@@ -101,6 +102,7 @@ function CardView({ card, state }: { card: Card; state: BallparkState }) {
 export function Cards() {
   const state = useBallpark((s) => s.state);
   const select = useBallpark((s) => s.select);
+  const { busy, error, run } = useAction();
   if (!state) return null;
   const list = cards(state);
   const waiting = list.filter((c) => !c.background).length;
@@ -109,7 +111,10 @@ export function Cards() {
       <div className="jp-row">
         <button className="jp-btn primary" onClick={() => select(NEW_JOB)}>New job</button>
         <button className="jp-btn solid" onClick={() => select(ALL_WORK)}>All work</button>
+        <button className="jp-btn solid" disabled={busy} title="Everyone stays, with a player of the other team"
+          onClick={() => void run('/api/sport', { sport: isFootball ? 'baseball' : 'football' })}>{isFootball ? '⚾' : '🏈'} {isFootball ? 'Baseball' : 'Football'}</button>
       </div>
+      {error && <div className="jp-error" role="alert">{error}</div>}
       {waiting > 0 && <div className="jp-title" role="status">{waiting} waiting on you</div>}
       {list.map((c) => <CardView key={c.id} card={c} state={state} />)}
     </section>

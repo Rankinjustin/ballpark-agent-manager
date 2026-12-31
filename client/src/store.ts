@@ -92,7 +92,10 @@ export function connectBallpark(): void {
     ws.onmessage = (e) => {
       try {
         const msg = JSON.parse(String(e.data)) as { type?: string; state?: BallparkState };
-        if (msg.type === 'state' && msg.state) useBallpark.setState({ state: msg.state });
+        if (msg.type !== 'state' || !msg.state) return;
+        // The other sport is on: this page knows neither its players nor its places, so it loads again.
+        if (msg.state.sport && msg.state.sport !== (window.__BALLPARK_SPORT__ ?? 'baseball')) location.reload();
+        else useBallpark.setState({ state: msg.state });
       } catch { /* ignore malformed frames */ }
     };
     ws.onclose = () => {

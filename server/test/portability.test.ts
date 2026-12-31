@@ -4,7 +4,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { createServer as createHttpServer, request } from 'node:http';
-import { loadRoster, sportOf, type BallparkState, type HookEvent, type RosterEntry, type RosterKind } from '@bb/shared';
+import { loadRoster, type BallparkState, type HookEvent, type RosterEntry, type RosterKind } from '@bb/shared';
 import { loadLocalConfig, runSettings } from '../src/config';
 import { APP_ROOT, DEFAULT_CONFIG, jobSettings, ruleRoots, underAny, type LocalConfig } from '../src/jobs/jobFiles';
 import { applyHookEvent, initialState } from '../src/state';
@@ -31,6 +31,8 @@ describe('ballpark.local.json', () => {
     // managerModel: a setting of an older version.
     const c = loadLocalConfig(file({ roster: 'fictional', port: 4420, maxJobs: 3, _comment: 'ignored', managerModel: 'opus' }));
     expect(runSettings(c, {})).toEqual({ port: 4420, roster: 'fictional', maxJobs: 3 });
+    expect(runSettings(c, {}, 'packers2026').roster).toBe('packers2026'); // chosen on the page
+    expect(runSettings(c, { BALLPARK_ROSTER: 'brewers2026' }, 'packers2026').roster).toBe('brewers2026');
     expect(runSettings(c, { BALLPARK_PORT: '4499', BALLPARK_ROSTER: 'brewers2026', BALLPARK_MAX_JOBS: '2' }))
       .toEqual({ port: 4499, roster: 'brewers2026', maxJobs: 2 });
   });
@@ -130,7 +132,7 @@ describe('npm start: the server serves the built client', () => {
       '<!doctype html><html><head><script>window.__BALLPARK_TOKEN__="stale"</script><title>x</title></head>'
       + '<body></body></html>');
     writeFileSync(join(clientDir, 'assets', 'app.js'), 'console.log(1)');
-    srv = await createServer({ stateFile: join(dataDir, 'state.json'), dataDir, roster: loadRoster(kind), sport: sportOf(kind),
+    srv = await createServer({ stateFile: join(dataDir, 'state.json'), dataDir, roster: loadRoster(kind), kind,
       port: 0, clientDir });
     return { root, base: `http://127.0.0.1:${srv.port}`, port: srv.port };
   };

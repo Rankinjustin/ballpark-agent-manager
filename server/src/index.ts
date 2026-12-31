@@ -4,7 +4,7 @@ import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadRoster, sportOf, withCallUps, WORDS } from '@bb/shared';
 import { createServer } from './app';
-import { loadLocalConfig, runSettings } from './config';
+import { chosenRoster, loadLocalConfig, runSettings } from './config';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 // BALLPARK_DATA moves the runtime folder (token, state, jobs), e.g. for a second server beside the usual one, and
@@ -12,7 +12,7 @@ const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const dataDir = process.env.BALLPARK_DATA ? resolve(process.env.BALLPARK_DATA) : resolve(root, 'data');
 const stateFile = process.env.BALLPARK_STATE ?? resolve(dataDir, 'state.json');
 const config = loadLocalConfig(resolve(root, 'ballpark.local.json'));
-const { port, roster: kind, maxJobs } = runSettings(config);
+const { port, roster: kind, maxJobs } = runSettings(config, process.env, chosenRoster(dataDir));
 // `npm start` passes --serve-client: the built page is served on this port, so no Vite dev server is needed.
 const serveClient = process.argv.includes('--serve-client');
 const clientDir = resolve(root, 'client', 'dist');
@@ -31,7 +31,7 @@ const openPage = (p: number) => {
 
 const { title, place } = WORDS[sportOf(kind)];
 mkdirSync(dirname(stateFile), { recursive: true });
-const srv = await createServer({ stateFile, roster: withCallUps(loadRoster(kind), sportOf(kind)), sport: sportOf(kind), port, dataDir, config,
+const srv = await createServer({ stateFile, roster: withCallUps(loadRoster(kind), sportOf(kind)), kind, port, dataDir, config,
   copiesDir: process.env.BALLPARK_COPIES ? resolve(process.env.BALLPARK_COPIES) : undefined, maxJobs,
   quit: () => stop(), ...(serveClient ? { clientDir } : {}) }).catch((e: NodeJS.ErrnoException) => {
   if (e?.code !== 'EADDRINUSE') throw e;

@@ -105,7 +105,11 @@ bodies and five skin tones, picked by the player's id. The body comes from `clie
 `client/tools/player/` make. A drill that moves a joint or a ball needs no change to it. A bat is aimed at `HIT` in `drillMotion.ts`, so a
 batting drill whose ball is somewhere else needs its own entry there.
 
-**Baseball or football.** Every roster file says its sport. The server writes it into the page, and `client/src/scene/sport.ts` picks
+**Baseball or football.** The button on the page posts to `/api/sport`: the server changes the roster, gives every session a player of it
+(`reseat` in `state.ts`), keeps the choice in `data/roster`, and sends the new state. A page that shows the other sport loads again. Jobs
+aren't touched.
+
+Every roster file says its sport. The server writes it into the page, and `client/src/scene/sport.ts` picks
 `baseball.ts` or `football/football.ts`: the words, camera, places, drills, ball and clothes. The rest of the page asks `SPORT` and knows no
 sport by name. The words that the server also needs are in `shared/src/roster.ts` (`WORDS`). In the code the places keep their baseball
 names: `dugout` is also the bench, `trainer` the medical tent. A football drill is one entry in `football/drills.ts` (movement, ball, gear)

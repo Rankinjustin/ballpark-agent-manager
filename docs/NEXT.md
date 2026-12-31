@@ -25,7 +25,7 @@ The build log with every decision is in `docs/history/progress.md`.
 3. **A new look** (`docs/specs/04-new-look/`): done: a realistic park and realistic players.
 4. **Football** (`docs/specs/05-football/`): done: a stadium and football drills, picked by the `roster` setting. See
    `acceptance.md` there.
-5. **Switch the sport on the page** (`docs/specs/06-switch-sport/`): spec proposed 2026-12-31.
+5. **Switch the sport on the page** (`docs/specs/06-switch-sport/`): built: a button beside **New job**. See `acceptance.md` there.
 6. **Other coding agents** besides Claude Code.
 
 ## Known gaps and backlog

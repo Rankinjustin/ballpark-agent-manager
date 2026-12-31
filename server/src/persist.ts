@@ -1,7 +1,7 @@
 import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import type { BallparkState, Job, JobPhase, RosterEntry } from '@bb/shared';
 import { STOPPED } from './jobs/dugout';
-import { freePlayers, initialState } from './state';
+import { initialState, reseat } from './state';
 
 const isStr = (v: unknown): boolean => v === undefined || typeof v === 'string';
 
@@ -46,15 +46,8 @@ export function loadState(file: string, roster: RosterEntry[]): BallparkState {
         || !p.unassigned.every((u) => u && typeof u.id === 'string' && typeof u.updatedAt === 'number')) throw new Error('bad shape');
     // Roster always comes from the current roster file, not the saved copy.
     // Sessions with corrupt times rejoin on their next event. The helpers of jobs are gone.
-    const saved = p.assignments.filter((a) => a && Number.isFinite(a.startedAt) && Number.isFinite(a.updatedAt)
-      && !a.parentSessionId?.startsWith('job:'));
-    // A player who isn't on the roster any more hands his session to a free one, and it keeps its place in the list.
-    const ids = new Set(roster.map((r) => r.id));
-    let assignments = saved;
-    for (const a of saved.filter((x) => !ids.has(x.playerId))) {
-      const free = freePlayers({ roster, assignments }), to = free[Math.floor(Math.random() * free.length)];
-      assignments = assignments.flatMap((x) => (x !== a ? [x] : to ? [{ ...a, playerId: to.id }] : []));
-    }
+    const assignments = reseat(p.assignments.filter((a) => a && Number.isFinite(a.startedAt) && Number.isFinite(a.updatedAt)
+      && !a.parentSessionId?.startsWith('job:')), roster);
     const raw: Job[] = Array.isArray(p.jobs) ? p.jobs : [];
     const jobs = raw.filter((j) => j && typeof j.id === 'string' && Array.isArray(j.dugout) && Array.isArray(j.feed))
       .map(afterRestart);

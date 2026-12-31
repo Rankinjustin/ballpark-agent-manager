@@ -3,7 +3,7 @@
 A 3D ballpark in your browser that shows what your Claude Code sessions are doing. Every Claude Code session on
 your computer becomes a baseball player on the field, and every helper agent (subagent) it starts becomes another
 player next to it. You can see at a glance who is working, who is running tests, who is waiting for you, and who is
-done. You can also hand a player a job yourself. If you prefer football, one setting turns the park into Lambeau Field: see
+done. You can also hand a player a job yourself. If you prefer football, one click turns the park into Lambeau Field: see
 [Football instead of baseball](#football-instead-of-baseball).
 
 ![The ballpark with demo sessions on the field](docs/ballpark.png)
@@ -233,7 +233,7 @@ machine) and keep only the keys you need:
 | `readOnlyDirs` | Folders where jobs may look but not change anything. A job started inside one gets edit blocks there, a best-effort guard that blocks file-changing shell commands, and asks you (on his card) before anything Claude Code would normally prompt for | none |
 | `protectedDirs` | Folders no job may edit | none |
 | `extraDeny` | Extra Claude Code permission rules every job is denied, e.g. `"Bash(*deploy.sh*)"` | none |
-| `roster` | The team, and with it the sport. Baseball: `"brewers2026"` (real 2026 Brewers names) or `"fictional"`. Football: `"packers2026"` (real 2026 Packers names) or `"fictional-football"` | `brewers2026` |
+| `roster` | The team, and with it the sport. Baseball: `"brewers2026"` (real 2026 Brewers names) or `"fictional"`. Football: `"packers2026"` (real 2026 Packers names) or `"fictional-football"`. Counts until you [switch on the page](#football-instead-of-baseball) | `brewers2026` |
 | `port` | Server port (the hook script and the dev page read it too) | `4410` |
 | `maxJobs` | Most players working at once on jobs from the app | `6` |
 
@@ -255,8 +255,8 @@ the file.
 
 ## Football instead of baseball
 
-Set `"roster": "packers2026"` in `ballpark.local.json` and restart the server. The page becomes Lambeau Field, and everything works the same
-with other words:
+Click **🏈 Football** beside **New job**. The page becomes Lambeau Field, and everything works the same with other words. **⚾ Baseball** goes
+back.
 
 | | Baseball | Football |
 |---|---|---|
@@ -266,8 +266,9 @@ with other words:
 | Free, or done | the dugout | the bench |
 | Broke down | the trainer's room | the blue medical tent |
 
-Open sessions, jobs and cards stay when you switch; each gets a player of the other team. A job that is running stops, as with every
-restart, and **Resume** on its card goes on with it. Set `brewers2026` to go back.
+Open sessions, jobs and cards stay when you switch, and running jobs keep running; each gets a player of the other team. Text you typed but
+didn't send is lost. The app remembers the choice for the next start, and it counts more than `roster` in `ballpark.local.json`.
+`BALLPARK_ROSTER` wins over both.
 
 ## The hook
 
