@@ -28,8 +28,8 @@ building: the app only listens to what Claude Code reports about itself.
 ## Quick start
 
 ```
-git clone https://github.com/Rankinjustin/ballpark-agent-manager.git
-cd ballpark-agent-manager
+git clone https://github.com/Rankinjustin/sports-agent-manager.git
+cd sports-agent-manager
 npm run setup      # installs packages, builds the helper tools, installs the Claude Code hook
 npm start          # builds the page and starts the server
 ```

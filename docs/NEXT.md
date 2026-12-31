@@ -47,7 +47,7 @@ Not blocking, roughly in order of value:
 ## Picking it up on another computer
 
 1. Install Node 22+ and Claude Code, and log in.
-2. `git clone https://github.com/Rankinjustin/ballpark-agent-manager.git`, then `cd ballpark-agent-manager`.
+2. `git clone https://github.com/Rankinjustin/sports-agent-manager.git`, then `cd sports-agent-manager`.
 3. `npm run setup` (installs, builds the MCP tools, installs the hook into that computer's `~/.claude/settings.json`),
    then `npm start` and open http://127.0.0.1:4410/.
 4. Optional: copy `ballpark.local.example.json` to `ballpark.local.json` for machine-specific folders and rules.
