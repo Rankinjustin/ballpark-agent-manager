@@ -1,6 +1,6 @@
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { spawn } from 'node:child_process';
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import type { JobEvent } from '@bb/shared';
@@ -66,7 +66,7 @@ describe('JobManager', () => {
     expect(run.env).toEqual({ BALLPARK_JOB: job.id, BALLPARK_JOB_SECRET: secret, BALLPARK_URL: 'http://127.0.0.1:4410',
       MCP_TOOL_TIMEOUT: '86400000' });
     expect(job).not.toHaveProperty('secret');
-    expect(resolve(run.cwd).toLowerCase()).toBe(resolve(cwd).toLowerCase());
+    expect(realpathSync.native(run.cwd).toLowerCase()).toBe(realpathSync.native(cwd).toLowerCase());
     const mcp = JSON.parse(readFileSync(join(dir, 'mcp.json'), 'utf8'));
     expect(mcp.mcpServers.ballpark.command).toBe('node');
     expect(readFileSync(join(dir, 'play.md'), 'utf8')).toMatch(/read-only/i);
@@ -386,9 +386,9 @@ describe('jobSettings', () => {
     // Same rules for a read-only job, alongside its folder's denies.
     expect((jobSettings('C:\\Mono\\vendor', dataDir, MONO) as { permissions: { deny: string[] } })
       .permissions.deny).toContain(`Read(//c/${base}/**)`);
-    // Git Bash and forward-slash forms of the data dir give the same rules.
+    // On Windows the Git Bash form of the data dir gives the same rules; elsewhere /c is a folder like any other.
     expect((jobSettings('C:\\x', '/c/My Apps/brewersBallpark/data/') as {
-      permissions: { deny: string[] } }).permissions.deny).toContain(`Read(//C/${base}/**)`);
+      permissions: { deny: string[] } }).permissions.deny).toContain(`Read(//${process.platform === 'win32' ? 'C' : 'c'}/${base}/**)`);
   });
 
   it('every job is denied edits of the app folder itself', () => {
