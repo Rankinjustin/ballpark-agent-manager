@@ -3,10 +3,8 @@ import { useEffect, useState } from 'react';
 import { useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { RGBELoader } from 'three/examples/jsm/loaders/RGBELoader.js';
+import { SPORT } from './sport';
 
-const SUN = new THREE.Vector3(-45, 160, -25);
-/** Turns the photo so that its sun is behind home plate, like ours. */
-const TURN = 2.2;
 /** The photo's own sun would count twice: nothing in it is brighter than this. */
 const BRIGHTEST = THREE.DataUtils.toHalfFloat(6);
 
@@ -26,7 +24,7 @@ export function SkyLight() {
   }, [gl, invalidate]);
 
   useEffect(() => {
-    scene.backgroundRotation.y = scene.environmentRotation.y = TURN;
+    scene.backgroundRotation.y = scene.environmentRotation.y = SPORT.sun.turn;
     scene.environmentIntensity = 0.9;
     new THREE.TextureLoader().load('/look/sky.jpg', (t) => {
       t.mapping = THREE.EquirectangularReflectionMapping;
@@ -50,7 +48,7 @@ export function SkyLight() {
       <color attach="background" args={['#8fb0d6']} />
       <fog attach="fog" args={['#b4c0cf', 420, 2200]} />
       <hemisphereLight args={['#dbe8ff', '#4d6b3a', 1.4]} visible={!lit} />
-      <directionalLight position={SUN} intensity={3} color="#fff0d8" castShadow
+      <directionalLight position={SPORT.sun.from} intensity={3} color="#fff0d8" castShadow
         shadow-mapSize={[4096, 4096]} shadow-bias={-0.0004} shadow-normalBias={0.04}
         shadow-camera-left={-160} shadow-camera-right={160} shadow-camera-top={170} shadow-camera-bottom={-120}
         shadow-camera-near={10} shadow-camera-far={420} />

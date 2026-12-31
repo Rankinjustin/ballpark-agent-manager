@@ -3,8 +3,11 @@ import * as THREE from 'three';
 import { invalidate } from '@react-three/fiber';
 import { SKIN_TONES } from './figureParts';
 import type { Bones } from './Rig';
+import { isFootball } from './sport';
 
-export const BODY_FILES = ['player.bin', 'player-0.jpg', 'player-1.jpg', 'player-2.jpg', 'player-folds.jpg'];
+/** The files of one sport's players. */
+export const bodyFiles = (sport: 'player' | 'football') => [`${sport}.bin`, `${sport}-0.jpg`, `${sport}-1.jpg`, `${sport}-2.jpg`, `${sport}-folds.jpg`];
+const SPORT_FILES = isFootball ? 'football' : 'player';
 export const LOOKS = 3;
 
 type Range = [start: number, count: number];
@@ -16,6 +19,8 @@ const ARRAYS = { Int16Array, Int8Array, Uint8Array, Uint16Array };
 export interface BodyFile {
   span: number; bones: (keyof Bones)[]; parts: { near: Parts; far: Parts }; glove: { near: Range; far: Range };
   looks: { bind: Record<string, number[]>; grip: Record<'L' | 'R', { c: number[]; to: number[] }> }[];
+  /** Where something shiny, the helmet, is in the picture: x, y, width and height, 0 to 1. */
+  shiny?: [number, number, number, number];
   get(name: string): Numbers;
   /** Points in metres. */
   metres(name: string): Float32Array;
@@ -59,10 +64,19 @@ function picture(name: string, plain: [number, number, number], colour: boolean,
 }
 
 let loading: Promise<Body> | null = null;
-export const loadBody = () => (loading ??= fetch('/look/player.bin').then((r) => {
-  if (!r.ok) throw new Error(`player.bin: ${r.status}`);
+export const loadBody = () => (loading ??= fetch(`/look/${SPORT_FILES}.bin`).then((r) => {
+  if (!r.ok) throw new Error(`${SPORT_FILES}.bin: ${r.status}`);
   return r.arrayBuffer();
 }).then(build));
+
+/** How rough each part of the picture is: cloth and skin, and a polished helmet. */
+function roughness([x, y, w, h]: [number, number, number, number]): THREE.Texture {
+  const [W, H] = [128, 64], data = new Uint8Array(W * H * 4).fill(255);
+  for (let j = Math.floor(y * H); j < (y + h) * H; j++) for (let i = Math.floor(x * W); i < (x + w) * W; i++) data[(j * W + i) * 4 + 1] = 70;
+  const t = new THREE.DataTexture(data, W, H);
+  t.needsUpdate = true;
+  return t;
+}
 
 function build(buffer: ArrayBuffer): Body {
   const file = readBody(buffer), whole = (name: string, n: number) => new THREE.BufferAttribute(file.get(name), n, true);
@@ -78,10 +92,11 @@ function build(buffer: ArrayBuffer): Body {
     hands.forEach((at, k) => { for (let a = 0; a < 3; a++) { closed[at * 3 + a] = fp[k * 3 + a]!; closedN[at * 3 + a] = fn[k * 3 + a]!; } });
     const pair = (q: Float32Array, m: Numbers) => [new THREE.BufferAttribute(q, 3), new THREE.BufferAttribute(m, 3, true)];
     const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, side: THREE.DoubleSide });
-    picture(`player-${i}.jpg`, [4, 8, 24], true, (t) => { material.map = t; });
+    picture(`${SPORT_FILES}-${i}.jpg`, [4, 8, 24], true, (t) => { material.map = t; });
     return { inverses, hold: { L: hold('L'), R: hold('R') }, open: pair(p, n), fist: pair(closed, closedN), material };
   });
-  picture('player-folds.jpg', [128, 128, 255], false, (t) => { for (const l of looks) l.material.normalMap = t; });
+  if (file.shiny) for (const l of looks) l.material.roughnessMap = roughness(file.shiny);
+  picture(`${SPORT_FILES}-folds.jpg`, [128, 128, 255], false, (t) => { for (const l of looks) l.material.normalMap = t; });
   const glove = (S: 'L' | 'R', level: 'near' | 'far') => {
     const g = new THREE.BufferGeometry(), p = file.metres('gp'), n = file.get('gn').slice(), index = file.get('gi').slice();
     if (S === 'R') {

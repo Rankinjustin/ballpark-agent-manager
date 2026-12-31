@@ -32,8 +32,8 @@ export function rng(seed: number): () => number {
 }
 
 export function surname(name: string): string {
-  const parts = name.trim().split(/\s+/);
-  return (parts[parts.length - 1] ?? name).toUpperCase();
+  // "Cox Jr." stays together.
+  return (/\S+(\s+([JS]r\.?|I{2,3}|IV))?$/.exec(name.trim())?.[0] ?? name).toUpperCase();
 }
 
 /**

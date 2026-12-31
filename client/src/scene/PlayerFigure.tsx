@@ -13,8 +13,7 @@ import { SPORT } from './sport';
 import { figureParts, SKIN_TONES } from './figureParts';
 import { applyPose, Rig, useBones } from './Rig';
 import { drillOccupants, type Occupant } from './sceneSync';
-import { glowTexture, jerseyTexture } from './textures';
-import { LOOKS } from './playerBody';
+import { glowTexture } from './textures';
 import { playerObjects } from './registry';
 import { keepDrawing } from './keepDrawing';
 import { useHover } from '../store';
@@ -53,7 +52,7 @@ const selectedRingMaterial = () => (ringMat ??= new THREE.MeshBasicMaterial({
 
 function useLetters(name: string, number: number | string) {
   const mat = useMemo(() => new THREE.MeshStandardMaterial({
-    map: jerseyTexture(name, number), roughness: 0.75, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2,
+    map: SPORT.figure.letters(name, number), roughness: 0.75, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2,
   }), [name, number]);
   useEffect(() => () => { mat.map?.dispose(); mat.dispose(); }, [mat]);
   return mat;
@@ -218,8 +217,8 @@ export function PlayerFigure({ placement, selected, onSelect, hiddenHelpers = ''
   return (
     <>
       <group ref={outer} onClick={click} onPointerOver={over} onPointerMove={move} onPointerOut={out}>
-        <Rig bones={bones} bone={bone} skin={seed % SKIN_TONES.length} look={(seed >>> 4) % LOOKS} letters={letters}
-          prop={batting ? 'bat' : 'glove'} gloveLeft={p.throws !== 'L'} />
+        <Rig bones={bones} bone={bone} skin={seed % SKIN_TONES.length} look={SPORT.figure.look(p, seed)} letters={letters}
+          prop={batting ? 'bat' : SPORT.figure.glove ? 'glove' : 'none'} gloveLeft={p.throws !== 'L'} />
         <mesh geometry={figureParts().lightBall} material={mats.ball} position={[0, 2.25, 0]} />
         <sprite material={mats.glow} position={[0, 2.25, 0]} scale={[0.75, 0.75, 0.75]} />
         {selected && <mesh geometry={figureParts().ring} material={selectedRingMaterial()} position={[0, 0.03, 0]} />}
@@ -284,7 +283,7 @@ export function StaffFigure({ name, number, position, yaw, crouch = 0, skin = 1,
   });
   return (
     <group position={position} rotation-y={yaw}>
-      <Rig bones={bones} bone={bone} skin={skin} look={look} letters={letters} prop={works ? 'glove' : 'none'} gloveLeft />
+      <Rig bones={bones} bone={bone} skin={skin} look={look} letters={letters} prop={works && SPORT.figure.glove ? 'glove' : 'none'} gloveLeft />
     </group>
   );
 }

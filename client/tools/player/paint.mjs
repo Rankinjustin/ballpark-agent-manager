@@ -1,14 +1,16 @@
 // Paints one picture for the whole player: every pixel knows its place on the 3D shape, so stripes, piping and hair follow the body.
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
+import { colours, folded } from './football.mjs';
 import { png, readPng, smooth, V } from './makehuman.mjs';
 import { CUFF } from './shape.mjs';
 
 // The picture, in pixels: the outfit left, the skin right, and small things where the skin picture isn't used.
 export const WIDTH = 2048, HEIGHT = 1024;
 const HALF = 1024;
-const BOX = { shoes: [4, 300, 430, 430], cap: [440, 300, 110, 440], brim: [556, 300, 76, 200], eyes: [556, 510, 76, 76],
-  belt: [4, 740, 430, 14], sockL: [120, 770, 130, 120], sockR: [260, 770, 130, 120], buckle: [584, 612, 20, 18] };
+export const BOX = { shoes: [4, 300, 430, 430], cap: [440, 300, 110, 440], brim: [556, 300, 76, 200], eyes: [556, 510, 76, 76],
+  belt: [4, 740, 430, 14], sockL: [120, 770, 130, 120], sockR: [260, 770, 130, 120], buckle: [584, 612, 20, 18],
+  helmet: [440, 300, 110, 440], lining: [556, 300, 24, 200], mask: [584, 300, 20, 200], strap: [608, 300, 24, 200] };
 
 /** Gives every point its place in the picture (`at`); `uv` stays its place in the source picture. */
 export function place(pieces) {
@@ -16,7 +18,7 @@ export function place(pieces) {
     const [u, v] = p.uv, box = BOX[x.name];
     if (x.name === 'jersey' || x.name === 'pants') p.at = [(u * HALF) / WIDTH, v];
     else if (box) {
-      const [a, b] = x.name === 'cap' ? [v, u] : x.name === 'brim' ? [(p.under ? 0.52 : 0) + v * 0.48, u] : x.name === 'buckle' ? [0.5, 0.5] : [u, v];
+      const [a, b] = x.name === 'cap' || x.name === 'helmet' ? [v, u] : x.name === 'brim' ? [(p.under ? 0.52 : 0) + v * 0.48, u] : x.name === 'buckle' ? [0.5, 0.5] : [u, v];
       p.at = [(HALF + box[0] + 1 + a * (box[2] - 2)) / WIDTH, 1 - (box[1] + 1 + (1 - b) * (box[3] - 2)) / HEIGHT];
     } else p.at = [(HALF + u * HALF) / WIDTH, v];
   }
@@ -68,7 +70,7 @@ const load = () => (sources ??= { suit: readPng('male_casualsuit04_diffuse.png')
   eye: readPng('brown_eye.png') });
 
 /** The look's picture, and the picture of the folds in the cloth (the same for every look), as PNG. */
-export function paint({ pieces, J }, look) {
+export function paint({ pieces, J, side }, look, football = false) {
   shade(pieces);
   const S = load(), HAIR = hex(look.hair), eye = J['l-eye'], mouth = J.mouth, piece = (n) => pieces.find((x) => x.name === n);
 
@@ -149,6 +151,8 @@ export function paint({ pieces, J }, look) {
     },
   };
 
+  if (football) Object.assign(COLOUR, colours({ hex, line, weave, hash, skin, S, distance, collar, hems }), { ear: [0, eye[1] - 0.012, side[2] + 0.004] });
+
   const colour = Buffer.alloc(WIDTH * HEIGHT * 3, 60), folds = Buffer.alloc(WIDTH * HEIGHT * 3), done = new Uint8Array(WIDTH * HEIGHT);
   for (let i = 0; i < folds.length; i += 3) folds.set([128, 128, 255], i);
   const set = (i, c, open3, fold) => {
@@ -157,7 +161,7 @@ export function paint({ pieces, J }, look) {
     if (fold) folds.set(fold.map(Math.round), i * 3);
   };
   for (const x of pieces) {
-    const f = COLOUR[x.name.replace(/[LR]$/, '')], cloth = x.name === 'jersey' || x.name === 'pants';
+    const f = COLOUR[x.name.replace(/[LR]$/, '')].bind(COLOUR), cloth = x.name === 'jersey' || x.name === 'pants';
     if (x.name === 'buckle') {
       const [bx, by, bw, bh] = BOX.buckle;
       for (let j = 0; j < bh; j++) for (let i = 0; i < bw; i++) set((by + j) * WIDTH + HALF + bx + i, f(), 1);
@@ -177,8 +181,9 @@ export function paint({ pieces, J }, look) {
         // 2: inside a triangle. 1: just outside one, so that the edges have no gaps.
         if (done[id] === 2 || (!inside && (done[id] || least < slack))) continue;
         const mix = (g) => g(c[0]).map((_, i) => g(c[0])[i] * k0 + g(c[1])[i] * k1 + g(c[2])[i] * k2), [u, v] = mix((p) => p.uv);
-        set(id, f(mix((p) => p.p), V.norm(mix((p) => p.n)), u, v, px, y), c[0].open * k0 + c[1].open * k1 + c[2].open * k2,
-          cloth ? S.folds.at(u, v, 4) : undefined);
+        const p = mix((q) => q.p), deep = football && cloth ? folded(x.name, p) : 1;
+        set(id, f(p, V.norm(mix((q) => q.n)), u, v, px, y), c[0].open * k0 + c[1].open * k1 + c[2].open * k2,
+          cloth ? V.mix([128, 128, 255], S.folds.at(u, v, 4), deep) : undefined);
         done[id] = inside ? 2 : 1;
       }
     }

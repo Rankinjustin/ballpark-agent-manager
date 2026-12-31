@@ -1,7 +1,7 @@
 // What is painted or printed in the football stadium: the field's lines and letters, name bands, boards and the outer wall.
 import * as THREE from 'three';
 import { invalidate } from '@react-three/fiber';
-import { rng, toTexture } from '../textures';
+import { rng, surname, toTexture } from '../textures';
 import { BORDER, END_LINE, GOAL_LINE, SIDELINE, YD } from './layout';
 
 export const GREEN = '#203731';
@@ -92,6 +92,51 @@ export function fieldPaint(): THREE.CanvasTexture {
     ctx.restore();
   }
   withLogo(tex, (img) => { ctx.setTransform(s, 0, 0, s, W / 2, H / 2); ctx.drawImage(img, -4.6, -4.6 / LOGO_SHAPE, 9.2, 9.2 / LOGO_SHAPE); });
+  return tex;
+}
+
+/** Block digits as lines on a field 4 wide and 7 high, with cut corners. */
+const DIGITS = ['M1 0H3L4 1V6L3 7H1L0 6V1ZM1 0H2', 'M.6 1L2 0V7M.4 7H3.6', 'M0 1.8V1L1 0H3L4 1V2.6L0 6V7H4', 'M0 1.5V1L1 0H3L4 1V2.6L3.2 3.4H1.5M3.2 3.4L4 4.2V6L3 7H1L0 6V5.5', 'M3 7V0L0 4.6V5.2H4.4',
+  'M4 0H0V3H3L4 4V6L3 7H1L0 6V5.4', 'M4 1.6V1L3 0H1L0 1V6L1 7H3L4 6V4L3 3H0', 'M0 0H4V1L1.6 7', 'M1 0H3L4 1V2.4L3.1 3.4L4 4.4V6L3 7H1L0 6V4.4L.9 3.4L0 2.4V1ZM.9 3.4H3.1', 'M0 5.4V6L1 7H3L4 6V1L3 0H1L0 1V3L1 4H4'];
+function blockNumber(ctx: CanvasRenderingContext2D, number: number | string, x: number, y: number, high: number) {
+  const text = String(number), LINE = 1.75, step = 6.5;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(high / (7 + LINE), high / (7 + LINE));
+  ctx.translate(-((text.length - 1) * step) / 2 - 2, -3.5);
+  ctx.strokeStyle = ctx.fillStyle;
+  ctx.lineWidth = LINE;
+  ctx.miterLimit = 3;
+  for (const d of text) { ctx.stroke(new Path2D(DIGITS[Number(d)])); ctx.translate(step, 0); }
+  ctx.restore();
+}
+
+/**
+ * What lies on a player's outfit: name and number on the back, the number on the chest, and below them the helmet's logo and the number on
+ * the shoulders. client/tools/player/football.mjs says which part goes where.
+ */
+export function footballLetters(name: string, number: number | string): THREE.CanvasTexture {
+  const [c, ctx] = canvas(768, 768), tex = toTexture(c);
+  ctx.scale(0.75, 0.75); // 1024 units to the picture; a metre is 1422 units across and 1455 up, 2560 for the lower parts
+  ctx.fillStyle = '#f2f0e8';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  /** Block letters `high` units high around (x, y). */
+  const write = (text: string, x: number, y: number, high: number, wide: number, space = 0) => {
+    ctx.save();
+    ctx.font = '900 100px "Arial Black", Impact, sans-serif';
+    ctx.letterSpacing = `${space}px`;
+    const m = ctx.measureText(text), tall = m.actualBoundingBoxAscent, w = (m.width * high) / tall;
+    ctx.translate(x, y + high / 2);
+    ctx.scale((high / tall) * Math.min(1, wide / w), high / tall);
+    ctx.fillText(text, 0, 0);
+    ctx.restore();
+  };
+  write(surname(name), 256, 112, 66, 400, 6);
+  blockNumber(ctx, number, 256, 350, 290);
+  blockNumber(ctx, number, 768, 330, 290);
+  blockNumber(ctx, number, 768, 832, 170);
+  withLogo(tex, (img) => ctx.drawImage(img, 256 - 160, 832 - 160 / LOGO_SHAPE, 320, 320 / LOGO_SHAPE));
   return tex;
 }
 

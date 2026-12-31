@@ -3,6 +3,7 @@ import { pickDrill, testStation } from '@bb/shared';
 import { hiddenHelpers, makeScene, sceneFrame, sceneTime } from './drillScenes';
 import { anchorFor, facingFor, groundY, MANAGER, MANAGER_YAW, onField } from './layout';
 import type { Sport } from './sport';
+import { jerseyTexture } from './textures';
 
 export const baseball: Sport = {
   words: {
@@ -28,7 +29,10 @@ export const baseball: Sport = {
     },
   },
   camera: { from: [0, 40, -46], at: [0, 0, 42], open: [0, 30] },
+  // From behind home plate.
+  sun: { from: [-45, 160, -25], turn: 2.2 },
   manager: { at: MANAGER, yaw: MANAGER_YAW, name: 'Skipper' },
+  figure: { letters: jerseyTexture, look: (_p, seed) => seed >>> 4, glove: true },
   testSpots: new Set(['cage', 'bullpen']),
   // Batting practice is on while some hitter is testing at the turtle; only then do pitchers shag fly balls.
   workSpot: (p, testing, seed, testers) => (testing ? testStation(p)

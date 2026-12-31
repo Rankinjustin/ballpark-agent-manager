@@ -1,5 +1,6 @@
 // The one place that knows which sport is shown. Everything a sport decides for itself is asked here; only the buildings are
 // chosen elsewhere (Ballpark.tsx).
+import type { Texture } from 'three';
 import type { RosterEntry } from '@bb/shared';
 import type { PoseKind } from './drillMotion';
 import type { Target, Vec3 } from './layout';
@@ -17,7 +18,11 @@ export interface Sport {
   };
   /** Where the page starts looking from and at, and a spot in the open to look from when a wall is behind the camera. */
   camera: { from: Vec3; at: Vec3; open: [number, number] };
+  /** Where the sun shines from, and how far the sky's photo is turned so that its own sun is there too. */
+  sun: { from: Vec3; turn: number };
   manager: { at: [number, number]; yaw: number; name: string };
+  /** How players look: the lettering on the outfit, which of the three builds, and whether they wear a glove. */
+  figure: { letters(name: string, number: number | string): Texture; look(p: RosterEntry, seed: number): number; glove: boolean };
   /** Where tests are run. */
   testSpots: ReadonlySet<Target>;
   /** Where he works or tests. `testers`: everyone who tests now. */
