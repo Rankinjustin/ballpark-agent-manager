@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { projectOf, type Play } from '@bb/shared';
 import { apiPost, NEW_PROJECT, useBallpark } from '../store';
 import { startErrorText } from './jobView';
+import { useDraft } from './useDraft';
 
 const PLAYS: [Play, string][] = [['research', 'Research'], ['review', 'Review'], ['free', 'Free task']];
 
@@ -18,7 +19,7 @@ export function JobForm() {
   const taken = !!project && jobs.some((j) => j.play === 'free' && j.phase !== 'resting' && !j.copy && projectOf(projects, j)?.id === project.id);
   const [ownCopy, setOwnCopy] = useState<boolean | undefined>(undefined);
   const copy = play === 'free' && !!project?.copies && (ownCopy ?? taken);
-  const [task, setTask] = useState('');
+  const [task, setTask] = useDraft('new-job');
   const defaultCwd = useBallpark((s) => s.state?.defaultCwd);
   const [typed, setCwd] = useState<string | undefined>(undefined);
   const cwd = typed ?? defaultCwd ?? '';
@@ -29,7 +30,7 @@ export function JobForm() {
     setError('');
     const r = await apiPost('/api/jobs', { play, task: task.trim(), ...(project ? { projectId: project.id, copy } : { cwd: cwd.trim() }), plan });
     setBusy(false);
-    if (r.ok) select((r.data as { playerId: string }).playerId);
+    if (r.ok) { setTask(''); select((r.data as { playerId: string }).playerId); }
     else setError(startErrorText(r.status, r.error));
   };
   return (

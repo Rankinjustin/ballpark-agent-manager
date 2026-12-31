@@ -1,5 +1,5 @@
-import { describe, it, expect, afterEach } from 'vitest';
-import { mkdtempSync } from 'node:fs';
+import { describe, it, expect, afterEach, vi } from 'vitest';
+import { mkdirSync, mkdtempSync, readFileSync, rmdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { request } from 'node:http';
@@ -48,6 +48,30 @@ describe('server', () => {
     await new Promise((r) => setTimeout(r, 200));
     expect(msgs.at(-1).state.assignments[0].status).toBe('working');
     ws.close();
+  });
+
+  it('tells the owner when saved data is unreadable or changes are not saved, and leaves a trace of an unexpected error', async () => {
+    const said = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const dir = mkdtempSync(join(tmpdir(), 'bb-app-')), stateFile = join(dir, 'state.json');
+    writeFileSync(stateFile, '{"assignments":[');
+    srv = await createServer({ stateFile, roster: loadRoster('brewers2026'), port: 0 });
+    const base = `http://127.0.0.1:${srv.port}`;
+    const notice = async () => (await (await getState(base)).json()).notice;
+    const until = async (part: string) => { while (!(await notice())?.includes(part)) await new Promise((r) => setTimeout(r, 50)); };
+    expect(await notice()).toContain('state.json.bad');
+    mkdirSync(stateFile + '.tmp'); // nothing can be written there now
+    await post(base, JSON.stringify(ev));
+    await until("can't be saved");
+    rmdirSync(stateFile + '.tmp');
+    await post(base, JSON.stringify(ev));
+    await until('state.json.bad');
+    expect(JSON.parse(readFileSync(stateFile, 'utf8'))).not.toHaveProperty('notice');
+    mkdirSync(join(dir, 'roster'));
+    said.mockClear();
+    const r = await fetch(base + '/api/sport', { method: 'POST', body: '{"sport":"football"}', headers: { 'x-ballpark-token': srv.token } });
+    expect([r.status, (await r.json()).error]).toEqual([500, expect.stringContaining('its window says what')]);
+    expect(said.mock.calls).toEqual([['POST /api/sport failed', expect.any(Error)]]);
+    said.mockRestore();
   });
 
   it('bad JSON body gives 400 and server keeps running', async () => {

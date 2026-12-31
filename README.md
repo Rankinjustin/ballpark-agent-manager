@@ -139,7 +139,7 @@ folder, and press Start. The server then:
 
 1. starts `claude -p` (headless Claude Code) in that folder with your normal settings, its output streamed back as
    JSON lines, plus a small rules file for the play and a few hard blocks (no `git push`, `commit`, `reset`,
-   `stash`, `checkout`, `switch`; no reading the app's own token or other jobs' files; no editing this app's
+   `restore`, `clean`, `stash`, `checkout`, `switch`, and no changing git's remotes or settings; no reading the app's own token or other jobs' files; no editing this app's
    folder; no shell commands that name the app's address or data folder);
 2. gives the job the **ballpark tools** (an MCP server in `mcp/`): `ask_manager` for questions, `submit_plan` to
    get a plan approved, `report_step` for progress, and `permission` for any action Claude Code would normally ask
@@ -152,7 +152,7 @@ folder, and press Start. The server then:
 A Free task shows you its plan before it changes files, unless you turn off **Show me the plan first**.
 
 At most 6 jobs work at once (change it with `maxJobs`). Jobs use your Claude Code subscription like any other
-session. Details: [docs/how-it-works.md](docs/how-it-works.md#manager-mode).
+session. Details: [docs/how-it-works.md](docs/how-it-works.md#manager-mode-one-job).
 
 > **Jobs are not sandboxed.** A job runs as you, with your files, network and tools. The blocks above are Claude Code
 > permission rules plus a best-effort shell-command guard: defence in depth, not a security boundary, and a
@@ -200,6 +200,8 @@ Pushing uses the git login that already works on your computer, not the key.
 
 - The app looks once a minute. Two issues are worked on at the same time, oldest first, and each one is picked up only once.
   **Start again** under **All work** gives it another try. **Pause** stops new ones.
+- These jobs get only the app's own tools, not your connectors (mail, chat, GitHub) or other MCP servers.
+- The app pushes only to the address the project had when you saved it. If you change the git remote, save the project again.
 - A copy starts from the newest state on GitHub, on the branch `ballpark/issue-<number>`. Your folder and branches stay as they are.
 - **Reply** on the result card sends him back to work; the next commit goes to the same pull request. If something refuses the commit, the
   push or the pull request, the card says why and has **Try again**.
@@ -266,8 +268,7 @@ back.
 | Free, or done | the dugout | the bench |
 | Broke down | the trainer's room | the blue medical tent |
 
-Open sessions, jobs and cards stay when you switch, and running jobs keep running; each gets a player of the other team. Text you typed but
-didn't send is lost. The app remembers the choice for the next start, and it counts more than `roster` in `ballpark.local.json`.
+Open sessions, jobs and cards stay when you switch, and running jobs keep running; each gets a player of the other team. The app remembers the choice for the next start, and it counts more than `roster` in `ballpark.local.json`.
 `BALLPARK_ROSTER` wins over both.
 
 ## The hook

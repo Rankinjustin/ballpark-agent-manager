@@ -40,8 +40,9 @@ export interface DugoutItem { id: string; kind: 'question' | 'plan' | 'permissio
   cut?: boolean }
 /** A folder the owner works on. `check` runs after an editing job, `setup` in every new copy; `copies`: jobs may get their own. */
 export interface Project { id: string; name: string; folder: string; check?: string; setup?: string; copies?: boolean; github?: GitHubLink }
-/** The GitHub repo (`owner/name`) whose labelled issues become jobs. `noPlan`: without showing the plan first; `pr`: open a pull request. */
-export interface GitHubLink { repo: string; noPlan?: boolean; pr?: boolean; paused?: boolean }
+/** The GitHub repo (`owner/name`) whose labelled issues become jobs. `noPlan`: without showing the plan first; `pr`: open a pull request.
+ * `pushTo`: a fingerprint of the address its remote pushed to when the owner saved the project. */
+export interface GitHubLink { repo: string; pushTo?: string; noPlan?: boolean; pr?: boolean; paused?: boolean }
 /** An issue of a linked repo that has, or had, the label. */
 export interface Issue { repo: string; number: number; title: string;
   /** When it was opened. */
@@ -124,6 +125,8 @@ export interface BallparkState { roster: RosterEntry[]; assignments: Assignment[
   defaultCwd?: string;
   /** Which sport the page has to show. Only sent, not saved. */
   sport?: Sport;
+  /** Something wrong with the saved data that the owner has to know. Only sent, not saved. */
+  notice?: string;
   /** The account of the GitHub key, if there is one, and problems by project id. Only sent, not saved. */
   github?: { login?: string; problems: Record<string, GitHubProblem> } }
 export interface HookEvent { hook_event_name: string; session_id: string; cwd?: string; tool_name?: string;

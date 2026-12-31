@@ -54,11 +54,11 @@ describe('ballpark.local.json', () => {
 describe('job rules on any OS', () => {
   it('with no config, jobs get the built-in git blocks, app-folder edit denies and the data-dir denies', () => {
     const rules = deny('C:\\Projects\\app', undefined, 'C:\\bb\\data');
-    expect(rules.filter((r) => r.startsWith('Bash(git'))).toEqual(['Bash(git push:*)', 'Bash(git stash:*)',
-      'Bash(git reset:*)', 'Bash(git checkout:*)', 'Bash(git switch:*)', 'Bash(git commit:*)']);
+    const git = ['push', 'stash', 'reset', 'checkout', 'switch', 'commit', 'restore', 'clean'];
+    expect(rules.filter((r) => /^\w+\(git/.test(r))).toEqual(git.flatMap((v) => [`Bash(git ${v}:*)`, `PowerShell(git ${v}:*)`]));
     const app = ruleRoots(APP_ROOT);
     const dataWords = ['C:\\bb\\data', 'C:/bb/data', '/c/bb/data'];
-    expect(rules.every((r) => r.startsWith('Bash(git') || r.includes('/bb/data/')
+    expect(rules.every((r) => /^\w+\(git/.test(r) || r.includes('/bb/data/')
       || dataWords.some((w) => r === `Bash(*${w}*)` || r === `PowerShell(*${w}*)`)
       || app.some((root) => r.endsWith(`(${root}/**)`)))).toBe(true);
   });

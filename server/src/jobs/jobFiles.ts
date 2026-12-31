@@ -27,12 +27,10 @@ export interface LocalConfig {
 export const DEFAULT_CONFIG: LocalConfig = { readOnlyDirs: [], protectedDirs: [], extraDeny: [] };
 
 /**
- * Built-in blocks for every job: git commands that change or publish the user's checkout.
+ * Built-in blocks for every job: git commands that publish the user's checkout, change it or throw work away.
  */
-export const HARD_DENY = [
-  'Bash(git push:*)', 'Bash(git stash:*)', 'Bash(git reset:*)', 'Bash(git checkout:*)', 'Bash(git switch:*)',
-  'Bash(git commit:*)',
-];
+export const HARD_DENY = ['push', 'stash', 'reset', 'checkout', 'switch', 'commit', 'restore', 'clean']
+  .flatMap((verb) => [`Bash(git ${verb}:*)`, `PowerShell(git ${verb}:*)`]);
 
 /** The player's own ballpark tools: without this, `default` mode asks permission to ask a question. */
 const PLAYER_TOOLS = ['ask_manager', 'submit_plan', 'report_step', 'report_issue'].map((t) => `mcp__ballpark__${t}`);
@@ -148,7 +146,7 @@ export function jobSettings(cwd: string, dataDir?: string, config: LocalConfig =
   if (looksOnly) deny.push('Edit', 'Write', 'NotebookEdit');
   const command = `node "${READONLY_GUARD.replace(/\\/g, '/')}"${readOnly || looksOnly ? '' : ' --git-only'}`;
   return { permissions: { allow: PLAYER_TOOLS, deny },
-    hooks: { PreToolUse: [{ matcher: 'Bash|PowerShell', hooks: [{ type: 'command', command }] }] } };
+    hooks: { PreToolUse: [{ matcher: 'Bash|PowerShell|Monitor', hooks: [{ type: 'command', command }] }] } };
 }
 
 /** The job record kept on disk so a job can be resumed after a server restart. */

@@ -38,7 +38,8 @@ function afterRestart(j: Job): Job {
   return { ...j, dugout, ...check, ...out, ...(cutOff ? { phase: 'broken', error: 'server restarted' } : { phase }) };
 }
 
-export function loadState(file: string, roster: RosterEntry[]): BallparkState {
+/** `problem` hears when the file can't be used: the app then starts empty, and the file is set aside. */
+export function loadState(file: string, roster: RosterEntry[], problem?: (text: string) => void): BallparkState {
   if (!existsSync(file)) return initialState(roster);
   try {
     const p = JSON.parse(readFileSync(file, 'utf8')) as BallparkState;
@@ -62,8 +63,10 @@ export function loadState(file: string, roster: RosterEntry[]): BallparkState {
       ...(validMemo(p.goalMemo) ? { goalMemo: p.goalMemo } : {}),
       assignments: assignments.map((a) => (dead.has(a.sessionId) ? { ...a, status: 'error' as const } : a)),
     };
-  } catch {
-    try { renameSync(file, file + '.bad'); } catch { /* best effort */ }
+  } catch (e) {
+    let kept = `The old file is kept as ${file}.bad.`;
+    try { renameSync(file, file + '.bad'); } catch { kept = `Copy ${file} now if you want to keep it: the next change replaces it.`; }
+    problem?.(`The saved data couldn't be read (${(e as Error).message}), so the app started without its jobs and projects. ${kept}`);
     return initialState(roster);
   }
 }

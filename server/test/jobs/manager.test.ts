@@ -353,7 +353,7 @@ describe('jobSettings', () => {
     // Claude Code only matches Edit(path) for file changes and warns about Write/NotebookEdit path rules.
     expect(deny('C:\\Mono\\vendor\\lib').some((r) => /^(Write|NotebookEdit)\(/.test(r))).toBe(false);
     const guard = settings('C:\\Mono\\vendor\\lib').hooks!.PreToolUse[0]!;
-    expect(guard.matcher).toBe('Bash|PowerShell');
+    expect(guard.matcher).toBe('Bash|PowerShell|Monitor');
     expect(guard.hooks[0]!.command).toMatch(/^node ".*hooks\/readonly-guard\.mjs"$/);
     expect(existsSync(guard.hooks[0]!.command.match(/"(.*)"/)![1]!)).toBe(true);
     // Elsewhere only the git-only guard (hard-blocked git verbs).

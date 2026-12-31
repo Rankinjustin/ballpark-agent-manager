@@ -25,7 +25,9 @@ describe('persist', () => {
     const d = dir();
     const f = join(d, 'state.json');
     writeFileSync(f, '{not json');
-    expect(loadState(f, roster)).toEqual(initialState(roster));
+    const said: string[] = [];
+    expect(loadState(f, roster, (t) => said.push(t))).toEqual(initialState(roster));
+    expect(said).toEqual([expect.stringContaining(`kept as ${f}.bad`)]);
     expect(existsSync(join(d, 'state.json.bad'))).toBe(true);
     expect(existsSync(f)).toBe(false);
   });

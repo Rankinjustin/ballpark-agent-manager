@@ -13,7 +13,7 @@ import { createGitInfo, type GitInfo } from './gitInfo';
 import { GitHub } from './github/api';
 import { planFirst } from './github/ownLabel';
 import { sendWork, type Sent } from './github/pullRequest';
-import { remotesOf } from './github/repo';
+import { pushTarget, remotesOf } from './github/repo';
 import { issueText, IssueWatch } from './github/watch';
 import { feedLine } from './jobs/streamParse';
 import { DEFAULT_CLAUDE_BIN, DEFAULT_MAX_JOBS, JobManager, LimitError } from './jobs/manager';
@@ -30,6 +30,7 @@ import { checkHeader, checkSecret, checkToken, createToken, hookSecret } from '.
 const MAX_BODY = 1024 * 1024;
 const SWEEP_MS = 60_000;
 const SAVE_DEBOUNCE_MS = 500;
+const SAVE_RETRY_MS = 1000;
 
 /** The Vite dev page (`npm run dev`); trusted only when this server does not serve the page itself. */
 const DEV_ORIGINS = ['http://localhost:5173', 'http://127.0.0.1:5173'];
@@ -44,7 +45,7 @@ const EARLIER_MAX = 50;
  * What clients may see: the state without the server-side goal bookkeeping (prompt text, descriptions, tool targets). Of what is
  * over, only the latest, and only what a list needs: this goes out on every change.
  */
-function clientState(s: BallparkState, extra: Pick<BallparkState, 'defaultCwd' | 'github' | 'sport'>): Omit<BallparkState, 'goalMemo'> {
+function clientState(s: BallparkState, extra: Pick<BallparkState, 'defaultCwd' | 'github' | 'sport' | 'notice'>): Omit<BallparkState, 'goalMemo'> {
   const { goalMemo: _memo, ...all } = s;
   const latest = <T extends { updatedAt: number }>(list: T[]) => new Set(list.sort((a, b) => b.updatedAt - a.updatedAt).slice(0, EARLIER_MAX));
   // A copy can hold work that isn't saved, so its job always stays in sight.
@@ -145,31 +146,42 @@ export async function createServer(
   // Made only once the port is ours, so a second start that can't listen leaves the running server's token alone.
   let token = '';
   try { mkdirSync(dirname(opts.stateFile), { recursive: true }); } catch { /* save will report */ }
-  let state: BallparkState = loadState(opts.stateFile, opts.roster) ?? initialState(opts.roster);
+  let lost = '', saveError = '';
+  let state: BallparkState = loadState(opts.stateFile, opts.roster, (text) => { lost = text; console.error(text); });
   const github = new GitHub(join(dataDir, 'github-key'), opts.githubApi);
   const watch = new IssueWatch({ github, state: () => state, everyMs: opts.issuesMs, start: (p, i) => sendOut(p, i),
     update: (issues) => { state = { ...state, issues }; changed(); } });
   let kind = opts.kind ?? 'brewers2026';
   const extra = { defaultCwd: opts.config?.defaultCwd, get sport() { return sportOf(kind); },
+    get notice() { return saveError || lost || undefined; },
     get github() { return { login: github.login, problems: watch.problems }; } };
   const clients = new Set<WebSocket>();
+  let closed = false;
   let saveTimer: NodeJS.Timeout | undefined;
 
   const save = () => {
     clearTimeout(saveTimer);
     saveTimer = undefined;
-    try { saveState(opts.stateFile, state); } catch (e) { console.error('save failed', e); }
+    const before = saveError;
+    try { saveState(opts.stateFile, state); saveError = ''; } catch (e) {
+      if (!before) console.error('save failed', e);
+      saveError = `Changes can't be saved right now (${(e as Error).message}). The app keeps trying.`;
+      if (!closed) saveTimer = setTimeout(save, SAVE_RETRY_MS);
+    }
+    if (saveError !== before) tell();
   };
-  const changed = () => {
+  const tell = () => {
     const msg = JSON.stringify({ type: 'state', state: clientState(state, extra) });
     for (const c of clients) if (c.readyState === c.OPEN) c.send(msg);
+  };
+  const changed = () => {
+    tell();
     // Not restarted by the next change: with players at work there is always one.
     saveTimer ??= setTimeout(save, SAVE_DEBOUNCE_MS);
   };
 
   // Branch lookups never block /hook: branchOf answers from cache, and a lookup that finds a new branch
   // refreshes the goals and re-broadcasts (the 204 has long been sent by then).
-  let closed = false;
   const onBranch = () => {
     if (closed) return;
     const next = refreshGoals(state, git.branchOf);
@@ -250,7 +262,7 @@ export async function createServer(
       end = await alone(id, () => {
         const job = state.jobs.find((j) => j.id === id)!;
         if (wayOut(job)?.state !== 'sending') throw new Error('pull requests are off for this project now');
-        return sendWork(github, job, projectOf(state.projects, job)!.check!, dataDir, () => {
+        return sendWork(github, job, projectOf(state.projects, job)!, dataDir, () => {
           if (closed) throw new Error('the app stopped');
           if (state.jobs.find((j) => j.id === id)?.out?.state !== 'sending') throw new Error('he went back to work');
         });
@@ -383,14 +395,14 @@ export async function createServer(
   const link = async (p: Project, b: Record<string, unknown>): Promise<GitHubLink> => {
     const repo = str(b, 'repo').trim();
     if (!p.copies) throw new HttpError(400, 'to pick up issues, its jobs must be allowed to work in their own copy');
-    const has = (await remotesOf(p.folder)).map((r) => r.repo);
-    if (!has.some((r) => sameRepo(r, repo))) {
+    const remotes = await remotesOf(p.folder), has = remotes.map((r) => r.repo), remote = remotes.find((r) => sameRepo(r.repo, repo))?.remote;
+    if (!remote) {
       throw new HttpError(400, `${repo} is not a remote of that folder${has.length ? '. It has: ' + has.join(', ') : ''}`);
     }
     const other = state.projects?.find((x) => x.id !== p.id && x.github && sameRepo(x.github.repo, repo));
     if (other) throw new HttpError(409, `${repo} is already linked to the project ${other.name}`);
     if (!p.check && (b.noPlan === true || b.pr === true)) throw new HttpError(400, 'without a check command nothing would test the work, so the plan is always shown and no pull request is opened');
-    return { repo, ...(b.noPlan === true ? { noPlan: true } : {}), ...(b.pr === true ? { pr: true } : {}), ...(b.paused === true ? { paused: true } : {}) };
+    return { repo, pushTo: await pushTarget(p.folder, remote), ...(b.noPlan === true ? { noPlan: true } : {}), ...(b.pr === true ? { pr: true } : {}), ...(b.paused === true ? { paused: true } : {}) };
   };
 
   /** Sends a player out for an issue, in a copy of the newest state on GitHub; false when there is no room for him now. */
@@ -689,8 +701,9 @@ export async function createServer(
         if (file) return sendStatic(res, file, { token: pageNavigation(req) ? token : undefined, sport: sportOf(kind) }, req.method === 'HEAD');
       }
       send(res, 404, '{"error":"not found"}');
-    } catch {
-      if (!res.headersSent) send(res, 500, '{"error":"server error"}'); else res.destroy();
+    } catch (e) {
+      console.error(`${req.method} ${(req.url ?? '').split('?')[0]} failed`, e);
+      if (!res.headersSent) send(res, 500, '{"error":"something went wrong in the app: its window says what"}'); else res.destroy();
     }
   });
 

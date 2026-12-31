@@ -480,7 +480,9 @@ export class JobManager {
     const mode = underAny(e.rec.cwd, this.config(e.rec).readOnlyDirs) ? 'default' : this.mode;
     const args = [...pre, '-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose',
       '--permission-mode', mode, '--permission-prompt-tool', 'mcp__ballpark__permission',
-      '--mcp-config', p.mcp, '--settings', p.settings, '--append-system-prompt-file', p.play,
+      '--mcp-config', p.mcp,
+      // An issue is written by others: that job gets the app's own tools, not the owner's mail, chat or GitHub connectors.
+      ...(e.rec.issue ? ['--strict-mcp-config'] : []), '--settings', p.settings, '--append-system-prompt-file', p.play,
       ...(resumeId ? ['--resume', resumeId] : [])];
     const env = { ...childEnv(process.env), BALLPARK_JOB: id, BALLPARK_JOB_SECRET: e.rec.secret ?? '',
       BALLPARK_URL: this.o.baseUrl, MCP_TOOL_TIMEOUT: '86400000' };

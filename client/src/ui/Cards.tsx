@@ -1,11 +1,12 @@
 // The left side: what players report or ask, in the order they stand in line. This is the only place to answer them.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { cards, type BallparkState, type Card } from '@bb/shared';
-import { isFootball } from '../scene/sport';
+import { isFootball, SPORT } from '../scene/sport';
 import { ALL_WORK, apiFetch, NEW_JOB, useBallpark } from '../store';
 import { CopyBox } from './CopyBox';
 import { cardHead, deliveryNote, issueUrl } from './jobView';
 import { useAction } from './useAction';
+import { useDraft } from './useDraft';
 
 const KIND_LABEL: Record<Card['kind'], string> = {
   question: 'Question', plan: 'Plan for approval', permission: 'Permission', result: 'Finished', broke: 'Broke down',
@@ -18,7 +19,7 @@ const WRITE: Partial<Record<Card['kind'], [string, string]>> = {
 
 function CardView({ card, state }: { card: Card; state: BallparkState }) {
   const select = useBallpark((s) => s.select);
-  const [text, setText] = useState('');
+  const [text, setText] = useDraft('card:' + card.id);
   const [picked, setPicked] = useState<Record<string, string[]>>({});
   const [full, setFull] = useState('');
   const { busy, error, setError, run } = useAction();
@@ -29,12 +30,15 @@ function CardView({ card, state }: { card: Card; state: BallparkState }) {
   const base = jobId ? `/api/jobs/${jobId}` : `/api/terminals/${card.sessionId}`;
   const request = `${base}/${jobId ? `dugout/${card.id}/answer` : `asks/${card.id}`}`;
   const yesNo = (yes: boolean) => run(request, { answer: !yes ? 'deny' : jobId && kind === 'plan' ? 'approved' : 'allow' });
-  const send = () => {
+  const send = async () => {
     const t = text.trim();
-    if (kind === 'result') return run(`${base}/${jobId ? 'reply' : 'message'}`, { text: t });
     // Claude Code has no free text as an answer: it goes along with a no.
-    return run(request, jobId ? { answer: t } : { answer: 'deny', message: t });
+    if (kind === 'result' ? await run(`${base}/${jobId ? 'reply' : 'message'}`, { text: t })
+      : await run(request, jobId ? { answer: t } : { answer: 'deny', message: t })) setText('');
   };
+  const write = questions ? ['None of these? Tell him…', 'Send'] : WRITE[kind];
+  // The other buttons don't send the text, so they wait until it is sent or cleared.
+  const typed = !!write && !!text.trim();
   const pick = (q: string, label: string, multi?: boolean) => setPicked((old) => {
     const now = old[q] ?? [];
     return { ...old, [q]: !multi ? [label] : now.includes(label) ? now.filter((x) => x !== label) : [...now, label] };
@@ -45,7 +49,6 @@ function CardView({ card, state }: { card: Card; state: BallparkState }) {
       setFull(lines.filter((l) => l.who === 'player').pop()?.text ?? card.text);
     } catch (e) { setError((e as Error).message); }
   };
-  const write = questions ? ['None of these? Tell him…', 'Send'] : WRITE[kind];
   const note = kind === 'result' && card.sessionId ? deliveryNote(state.terminals?.[card.sessionId]) : '';
   return (
     <article className={`card ${kind}`} aria-label={`${label}: ${head.who}`}>
@@ -74,13 +77,13 @@ function CardView({ card, state }: { card: Card; state: BallparkState }) {
       {kind === 'result' && job && <CopyBox job={job} />}
       <div className="jp-row">
         {questions && (
-          <button className="jp-btn primary" disabled={busy || !questions.every((q) => picked[q.question]?.length)}
+          <button className="jp-btn primary" disabled={busy || typed || !questions.every((q) => picked[q.question]?.length)}
             onClick={() => void run(request, { answers: Object.fromEntries(questions.map((q) => [q.question, picked[q.question]!.join(', ')])) })}>
             Answer
           </button>
         )}
         {(kind === 'permission' || kind === 'plan') && !card.cut && (
-          <button className="jp-btn primary" disabled={busy} onClick={() => void yesNo(true)}>{kind === 'plan' ? 'Approve' : 'Allow'}</button>
+          <button className="jp-btn primary" disabled={busy || typed} onClick={() => void yesNo(true)}>{kind === 'plan' ? 'Approve' : 'Allow'}</button>
         )}
         {kind === 'permission' && <button className="jp-btn danger" disabled={busy} onClick={() => void yesNo(false)}>Deny</button>}
         {kind === 'broke' && <button className="jp-btn primary" disabled={busy} onClick={() => void run(`${base}/resume`)}>Resume</button>}
@@ -89,11 +92,12 @@ function CardView({ card, state }: { card: Card; state: BallparkState }) {
         <textarea rows={1} value={text} onChange={(e) => setText(e.target.value)} aria-label={write[1]} placeholder={write[0]} />
       )}
       <div className="jp-row">
-        {write && <button className="jp-btn" disabled={busy || !text.trim()} onClick={() => void send()}>{write[1]}</button>}
+        {write && <button className="jp-btn" disabled={busy || !typed} onClick={() => void send()}>{write[1]}</button>}
         {(kind === 'result' || kind === 'broke') && (
-          <button className="jp-btn" disabled={busy} onClick={() => void run(`${base}/dismiss`)}>Dismiss</button>
+          <button className="jp-btn" disabled={busy || typed} onClick={() => void run(`${base}/dismiss`)}>Dismiss</button>
         )}
       </div>
+      {write && typed && (questions || kind !== 'question') && <div className="card-note">Only “{write[1]}” sends what you typed. Clear the box to use the other button.</div>}
       {error && <div className="jp-error" role="alert">{error}</div>}
     </article>
   );
@@ -103,9 +107,11 @@ export function Cards() {
   const state = useBallpark((s) => s.state);
   const select = useBallpark((s) => s.select);
   const { busy, error, run } = useAction();
-  if (!state) return null;
-  const list = cards(state);
+  const list = state ? cards(state) : [];
   const waiting = list.filter((c) => !c.background).length;
+  // Seen on the tab while another one is open.
+  useEffect(() => { document.title = (waiting ? `(${waiting}) ` : '') + SPORT.words.title; }, [waiting]);
+  if (!state) return null;
   return (
     <section className="cards" aria-label="Reports to the manager">
       <div className="jp-row">
@@ -115,6 +121,7 @@ export function Cards() {
           onClick={() => void run('/api/sport', { sport: isFootball ? 'baseball' : 'football' })}>{isFootball ? '⚾' : '🏈'} {isFootball ? 'Baseball' : 'Football'}</button>
       </div>
       {error && <div className="jp-error" role="alert">{error}</div>}
+      {state.notice && <div className="jp-error" role="alert">{state.notice}</div>}
       {waiting > 0 && <div className="jp-title" role="status">{waiting} waiting on you</div>}
       {list.map((c) => <CardView key={c.id} card={c} state={state} />)}
     </section>

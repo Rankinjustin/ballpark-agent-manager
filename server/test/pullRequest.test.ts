@@ -106,6 +106,8 @@ describe('a solved issue', () => {
     expect(await t.tool(id, 'report', { solved: false, summary: 'no' })).toEqual({ text: 'ok' });
     const rules = JSON.parse(readFileSync(join(t.dir, 'jobs', id, 'settings.json'), 'utf8')).permissions.deny;
     expect(rules).toEqual(expect.arrayContaining(['Bash(gh:*)', 'PowerShell(gh:*)', 'Bash(git push:*)']));
+    // Nor do his owner's mail, chat or GitHub connectors go along.
+    expect(JSON.parse(readFileSync(join(t.dir, 'jobs', id, 'fake-argv.json'), 'utf8')).argv).toContain('--strict-mcp-config');
   });
 
   it('a refused push and a lost answer: Try again finishes the job once', async () => {
@@ -161,7 +163,22 @@ describe('a solved issue', () => {
     writeFileSync(join(job.cwd, 'main.txt'), 'two\n');
     git(folder, 'remote', 'set-url', '--push', 'origin', other.remote.replace('acme', 'elsewhere').replace(/\\/g, '/'));
     expect((await t.finish(12, SOLVED)).out).toEqual({ state: 'failed', text: "the git remote origin doesn't push to acme/shop" });
+    // The same owner and name on another host, alone or beside the right address: only the full address gives that away.
+    const again = async () => {
+      expect((await t.post(`/api/jobs/${job.id}/send`)).status).toBe(200);
+      return t.until(async () => { const j = (await t.at())[12]!; return j.out?.state !== 'sending' && j; }, 'the end');
+    };
+    const pushTo = (...args: string[]) => git(folder, 'remote', 'set-url', ...args.map((x) => x.replace(/\\/g, '/')));
+    const refused = { state: 'failed', text: expect.stringContaining('pushes to another address') };
+    pushTo('--push', 'origin', other.remote);
+    expect((await again()).out).toEqual(refused);
+    pushTo('--push', 'origin', remote);
+    pushTo('--add', '--push', 'origin', 'https://elsewhere.example/x');
+    expect((await again()).out).toEqual(refused);
+    expect(git(other.remote, 'for-each-ref', '--format=%(refname:short)')).toBe('main');
     expect(git(remote, 'for-each-ref', '--format=%(refname:short)').split('\n')).toEqual(['ballpark/issue-12', 'main']);
+    git(folder, 'config', '--unset-all', 'remote.origin.pushurl');
+    expect(await again()).toMatchObject({ out: { state: 'sent' }, pr: 101 });
   });
 });
 

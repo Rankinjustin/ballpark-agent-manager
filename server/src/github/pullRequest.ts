@@ -1,10 +1,10 @@
 // Brings a solved issue's work to GitHub: commit, push, pull request. Never merges and never pushes with force.
 import { homedir } from 'node:os';
 import { redact, sameRepo } from '@bb/shared';
-import type { Job } from '@bb/shared';
+import type { Job, Project } from '@bb/shared';
 import { baseOf, inCopy, saveCopy } from '../jobs/copies';
 import type { GitHub } from './api';
-import { remotesOf } from './repo';
+import { pushTarget, remotesOf } from './repo';
 
 const SUMMARY_MAX = 4000;
 
@@ -28,7 +28,7 @@ export function forGitHub(text: string, copy: string, dirs: string[]): string {
  * One turn's work. Each step looks first at what is there already, so it can be repeated after any failure. `still` throws when the
  * player has gone back to work in the meantime.
  */
-export async function sendWork(github: GitHub, job: Job, check: string, dataDir: string, still: () => void): Promise<Sent> {
+export async function sendWork(github: GitHub, job: Job, project: Project, dataDir: string, still: () => void): Promise<Sent> {
   const { repo, number } = job.issue!, copy = job.copy!, pulls = `/repos/${repo}/pulls`;
   const clean = (s: string) => forGitHub(s, copy.root, [copy.repo, dataDir, homedir()]);
   const title = clean(job.task.split('\n')[0]!);
@@ -45,6 +45,9 @@ export async function sendWork(github: GitHub, job: Job, check: string, dataDir:
   if (!(await remotesOf(copy.root, 'push')).some((r) => r.remote === copy.remote && sameRepo(r.repo, repo))) {
     throw new Error(`the git remote ${copy.remote} doesn't push to ${repo}`);
   }
+  if (await pushTarget(copy.root, copy.remote!) !== project.github?.pushTo) {
+    throw new Error(`${copy.remote} pushes to another address than when the project was saved. Look at "git remote -v"; if it is right, save the project again under All work`);
+  }
   still();
   await inCopy(copy, 'push', '--no-follow-tags', '--no-recurse-submodules', copy.remote!, `HEAD:refs/heads/${copy.branch}`);
   if (job.pr) return { out: { state: 'sent' }, pr: job.pr };
@@ -56,6 +59,6 @@ export async function sendWork(github: GitHub, job: Job, check: string, dataDir:
   const base = /^ref: refs\/heads\/(.+)\tHEAD$/m.exec(await inCopy(copy, 'ls-remote', '--symref', copy.remote!, 'HEAD'))?.[1];
   if (!base) throw new Error(`${repo} doesn't say what its default branch is`);
   const summary = clean(job.report!.summary).trim();
-  const body = `Fixes #${number}\n\n${summary.length > SUMMARY_MAX ? summary.slice(0, SUMMARY_MAX) + '…' : summary}\n\nCheck passed: \`${clean(check)}\``;
+  const body = `Fixes #${number}\n\n${summary.length > SUMMARY_MAX ? summary.slice(0, SUMMARY_MAX) + '…' : summary}\n\nCheck passed: \`${clean(project.check!)}\``;
   return { out: { state: 'sent' }, pr: (await github.call<Pull>('POST', pulls, { title, body, head: copy.branch, base })).number };
 }

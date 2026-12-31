@@ -140,8 +140,9 @@ export class Terminals {
     const helper = text(b.agent_id) ? `${sid}#${text(b.agent_id)}` : undefined;
     const questions = questionsOf(text(b.tool_name), input);
     const plan = b.tool_name === 'ExitPlanMode' ? text(input.plan) : '';
-    const ask: TerminalAsk = { id, kind: questions ? 'question' : plan ? 'plan' : 'permission', at: Number(b.at) || Date.now(),
-      ...cardText(questions ? questions.map((q) => q.question).join('\n') : plan || describeRequest(text(b.tool_name), input)),
+    const kind = questions ? 'question' : plan ? 'plan' : 'permission';
+    const ask: TerminalAsk = { id, kind, at: Number(b.at) || Date.now(),
+      ...cardText(questions ? questions.map((q) => q.question).join('\n') : plan || describeRequest(text(b.tool_name), input), kind),
       ...(helper ? { helper } : {}), ...(questions ? { questions } : {}) };
     this.o.event({ hook_event_name: 'PermissionRequest', session_id: sid, cwd: text(b.cwd) });
     this.asks.set(id, { sid, res, since: Date.now(), call: text(b.call), ...(helper ? { helper } : {}),

@@ -6,6 +6,7 @@ import { apiFetch, apiPost, useBallpark } from '../store';
 import { STATUS_COLOR } from '../scene/PlayerFigure';
 import { deliveryNote, startErrorText } from './jobView';
 import { useAction } from './useAction';
+import { useDraft } from './useDraft';
 
 function useConversation(sid: string | undefined, stamp: unknown): ConversationLine[] {
   const [lines, setLines] = useState<ConversationLine[]>([]);
@@ -48,7 +49,7 @@ function ToTerminal({ job }: { job: Job }) {
 /** A terminal session goes on as a player. The server refuses while it is still open there. */
 function ContinueHere({ sid, waiting }: { sid: string; waiting: string }) {
   const select = useBallpark((s) => s.select);
-  const [text, setText] = useState(waiting);
+  const [text, setText] = useDraft('continue:' + sid, waiting);
   const [plan, setPlan] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -57,7 +58,7 @@ function ContinueHere({ sid, waiting }: { sid: string; waiting: string }) {
     setError('');
     const r = await apiPost('/api/jobs', { sessionId: sid, task: text.trim(), plan });
     setBusy(false);
-    if (r.ok) select((r.data as { playerId: string }).playerId);
+    if (r.ok) { setText(''); select((r.data as { playerId: string }).playerId); }
     else setError(startErrorText(r.status, r.error));
   };
   return (
@@ -74,7 +75,7 @@ function ContinueHere({ sid, waiting }: { sid: string; waiting: string }) {
 /** `sessionKey`: a session id, or `job:<id>`. */
 export function SessionPage({ sessionKey, state }: { sessionKey: string; state: BallparkState }) {
   const select = useBallpark((s) => s.select);
-  const [text, setText] = useState('');
+  const [text, setText] = useDraft('say:' + sessionKey);
   const { busy, error, run } = useAction();
   const box = useRef<HTMLDivElement>(null);
   const job = state.jobs.find((j) => 'job:' + j.id === sessionKey);

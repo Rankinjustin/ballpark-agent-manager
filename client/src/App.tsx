@@ -1,3 +1,4 @@
+import { Component, type ReactNode } from 'react';
 import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
 import type { PlayerStatus } from '@bb/shared';
@@ -8,7 +9,7 @@ import { SPORT } from './scene/sport';
 import { Cards } from './ui/Cards';
 import { SidePanel } from './ui/SidePanel';
 import { HoverTip } from './ui/HoverTip';
-import { useBallpark, useConnection } from './store';
+import { NEW_JOB, projectKey, useBallpark, useConnection } from './store';
 
 const LEGEND: [PlayerStatus, string][] = [
   ['idle', 'Idle'], ['working', 'Working'], ['waiting', 'Waiting'], ['testing', 'Testing'],
@@ -50,20 +51,36 @@ function Hud() {
   );
 }
 
+/** Without 3D (graphics blocked, or the driver is gone) the cards still have to work. */
+class Scene extends Component<{ children: ReactNode }, { failed: boolean }> {
+  state = { failed: false };
+  static getDerivedStateFromError() { return { failed: true }; }
+  render() {
+    return this.state.failed
+      ? <p className="no-scene" role="alert">The 3D view can't start: this browser has no graphics (WebGL) right now. The buttons and cards on the left still work. Reload the page to try again.</p>
+      : this.props.children;
+  }
+}
+
+/** A click beside the players closes the panel, but not a form that is being filled in. */
+function clickedField() {
+  const { selected, select } = useBallpark.getState();
+  if (selected !== NEW_JOB && !selected?.startsWith(projectKey(''))) select(null);
+}
+
 export function App() {
-  const select = useBallpark((s) => s.select);
   return (
     <>
-      <Canvas frameloop="demand" shadows dpr={[1, 1.75]} gl={{ antialias: true, powerPreference: 'high-performance' }}
+      <Scene><Canvas frameloop="demand" shadows dpr={[1, 1.75]} gl={{ antialias: true, powerPreference: 'high-performance' }}
         camera={{ position: SPORT.camera.from, fov: 45, near: 0.3, far: 3000 }}
         onCreated={({ gl, camera }) => {
           gl.toneMapping = THREE.ACESFilmicToneMapping;
           gl.toneMappingExposure = 0.8;
           if (import.meta.env.DEV) Object.assign(window, { __gl: gl, __camera: camera });
         }}
-        onPointerMissed={() => select(null)}>
+        onPointerMissed={clickedField}>
         <Ballpark />
-      </Canvas>
+      </Canvas></Scene>
       <Hud />
       <Cards />
       <SidePanel />

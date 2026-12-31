@@ -177,16 +177,18 @@ sends `force`. Jobs that still have a copy never drop off the list of earlier wo
 - **Plays.** Research (read-only), Review (read-only code review of a branch or the working tree), Free task (must `submit_plan` before changing files, unless the job was started without "Show me the plan first").
   The play rules go in `play.md`, appended to Claude Code's system prompt.
 - **Hard blocks** (every job, in its `settings.json` `permissions.deny`): `git push`, `stash`, `reset`, `checkout`,
-  `switch`, `commit`; reading or editing the app's `data/token` and `data/jobs/**`; editing anything in the app's
+  `switch`, `commit`, `restore`, `clean`; reading or editing the app's `data/token` and `data/jobs/**`; editing anything in the app's
   own folder (server, hooks, MCP script); Bash/PowerShell commands that name the server (`127.0.0.1:<port>`,
   `localhost:<port>`) or the data folder; plus your `protectedDirs` and `extraDeny`. Because prefix rules miss forms
-  like `git -C . push` or `git -c k=v commit`, every job also runs `hooks/readonly-guard.mjs --git-only` as a
-  PreToolUse hook for those git verbs. A job started inside one of your `readOnlyDirs` instead gets the full guard
+  like `git -C "my folder" push` or `/usr/bin/git -c k=v commit`, every job also runs `hooks/readonly-guard.mjs --git-only` as a
+  PreToolUse hook. It reads the words of a command as a shell does and blocks those git verbs, and changes to remotes, git's settings and
+  aliases. A job started inside one of your `readOnlyDirs` instead gets the full guard
   (file writes, deletes, downloads, archive extraction, package installs and builds, git writes), edit denies there
   and permission mode `default`, so anything unusual becomes a permission card. The guard matches
   command text: it is best effort, not a sandbox.
 - **Permissions.** Other jobs run in permission mode `auto` (override with `BALLPARK_PERMISSION_MODE`). Anything
-  Claude Code would ask you about goes through the `permission` tool to a card, and you allow or deny it.
+  Claude Code would ask you about goes through the `permission` tool to a card, and you allow or deny it. What looks like a secret is masked on
+  the card, but never a piece that the shell would run (`--token=$(...)`): that is shown.
 - **Stop the player** ends a job in the middle of its work (kills its process tree). **Resume** restarts a job that broke down
   from its saved session id.
 - **Limits.** At most `maxJobs` (default 6) jobs mid-turn at once. If the server stops, its jobs are stopped too;
@@ -253,7 +255,10 @@ and `api_key: ...`/`password: ...` pairs, `x-api-key` headers, passwords in URLs
 (`sk-...`, `sk_live_...`, `ghp_`/`gho_`/`github_pat_...`, `glpat-...`, `npm_...`, `AIza...`, `xoxb-`/`xoxp-...`,
 `AKIA...`, JWTs). It is pattern matching: an unusual secret can slip through.
 
-**Nothing leaves the machine.** The server makes no outgoing connections; the only other programs it runs are `git`
-(branch names), `claude` (your manager jobs, which talk to Anthropic exactly like any Claude Code session you start
+**Nothing leaves the machine unless you link a project to its GitHub repo.** Then the server asks `api.github.com` for that repo's issues with your
+key (`data/github-key`), and pushes a job's branch and opens a pull request if you allow that. It compares the address the remote pushes to with a
+fingerprint from when you saved the project, since a job could change the remote. A job for an issue starts with `--strict-mcp-config`, so it has only
+the app's own tools. The server makes no other outgoing connections; the only other programs it runs are `git`, your check and setup
+commands, `claude` (your manager jobs, which talk to Anthropic exactly like any Claude Code session you start
 yourself, and `claude agents --json`, which lists the open sessions) and the process lookups above. Delete `data/` to forget everything; `npm run hook:uninstall` removes the
 hook.

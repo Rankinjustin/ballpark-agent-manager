@@ -15,9 +15,15 @@ export class DugoutError extends Error {
 export type WaitResult = { answer: string } | { pending: true };
 export const DUGOUT_KINDS: DugoutItem['kind'][] = ['question', 'plan', 'permission'];
 
-/** A request as its card shows it: what looks like a secret is masked (and the card says so), and a very long one is cut. */
-export function cardText(raw: string): { text: string; cut?: boolean } {
-  const full = redact(raw);
+/** Where another command, or the first word of one (`TOKEN= rm x`), can begin. */
+const BEGINS = /([;&|<>()`$\n]|=\s+)/;
+
+/**
+ * A request as its card shows it: what looks like a secret is masked (and the card says so), and a very long one is cut. A mask may not
+ * hide a piece of a command (`--token=$(...)`) from the owner who allows it, so what he allows is masked piece by piece.
+ */
+export function cardText(raw: string, kind?: DugoutItem['kind']): { text: string; cut?: boolean } {
+  const full = kind === 'permission' ? raw.split(BEGINS).map(redact).join('') : redact(raw);
   const note = full === raw ? '' : '\n\n(Parts that look like secrets are shown as •••.)';
   return full.length > TEXT_MAX ? { text: full.slice(0, TEXT_MAX) + '\n… (too long to show in full)' + note, cut: true } : { text: full + note };
 }
@@ -46,7 +52,7 @@ export class Dugout {
     const j = this.job(jobId);
     if (stopped(j)) throw new DugoutError(409, 'job stopped');
     const id = randomBytes(6).toString('hex');
-    const item: DugoutItem = { id, kind, ...cardText(text), createdAt: Date.now(), ...(helper ? { helper } : {}) };
+    const item: DugoutItem = { id, kind, ...cardText(text, kind), createdAt: Date.now(), ...(helper ? { helper } : {}) };
     this.o.emit({ type: 'dugout', id: jobId, item });
     return id;
   }

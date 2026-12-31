@@ -22,7 +22,7 @@ A button on the page changes between baseball and football. The app keeps runnin
 
 ## Limits
 
-- Text that is typed but not sent is lost when the page loads again.
+- Text that is typed but not sent stays when the page loads again (since spec 07).
 - A job that is running was told at its start where it plays. It keeps those words until it ends; that changes nothing about its work.
 - No choice of single teams or rosters on the page, only of the sport.
 

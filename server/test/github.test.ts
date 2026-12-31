@@ -15,7 +15,7 @@ describe('linking a project', () => {
     for (const what of ['pr', 'noPlan']) expect((await save({ copies: true, github: { repo: 'acme/shop', [what]: true } })).status).toBe(400);
     expect((await t.state()).projects ?? []).toEqual([]);
     expect((await save({ copies: true, check: 'npm test', github: { repo: 'acme/shop', pr: true, paused: true } })).status).toBe(200);
-    expect((await t.state()).projects![0]!.github).toEqual({ repo: 'acme/shop', pr: true, paused: true });
+    expect((await t.state()).projects![0]!.github).toEqual({ repo: 'acme/shop', pushTo: expect.stringMatching(/^[0-9a-f]{64}$/), pr: true, paused: true });
     expect((await save({ name: 'Twin', copies: true, github: { repo: 'Acme/Shop' } })).status).toBe(409);
     // Unlinked again.
     expect((await save({ id: (await t.state()).projects![0]!.id, copies: true })).status).toBe(200);
