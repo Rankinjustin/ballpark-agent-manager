@@ -120,9 +120,9 @@ describe('a job and its cards', () => {
   it('after Ctrl+C and a new start: results and questions are still there and can be answered, cut-off work can be resumed', async () => {
     const a = await setup();
     const done = await a.start(0, 'look around');
+    await a.until(done, 'finished'); // before the others start: cards are in order of time
     const asks = await a.start(1, 'HANG');
     const busy = await a.start(2, 'HANG');
-    await a.until(done, 'finished');
     for (const id of [asks, busy]) for (let i = 0; i < 400 && !(await a.job(id)).sessionId; i++) await new Promise((r) => setTimeout(r, 25));
     const item = await a.ask(asks, { kind: 'question', text: 'which one?' });
     a.s.killAllSync(); // what the process does first on Ctrl+C
