@@ -1,4 +1,5 @@
-All files in this folder are public domain (CC0 1.0), except packers-g.svg: see the end.
+All files in this folder are public domain (CC0 1.0), except the Green Bay Packers' logo in
+packers-g.svg and, simplified, on the cap in coach.jpg: see the end.
 
 grass.jpg, grass-normal.jpg   Grass001     https://ambientcg.com/a/Grass001
 clay.jpg, clay-normal.jpg     Ground080    https://ambientcg.com/a/Ground080

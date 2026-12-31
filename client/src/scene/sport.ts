@@ -21,6 +21,8 @@ export interface Sport {
   manager: { at: [number, number]; yaw: number; name: string };
   /** How players look: the lettering on the outfit, which of the three builds, and whether they wear a glove. */
   figure: { letters(name: string, number: number | string): Texture; look(p: RosterEntry, seed: number): number; glove: boolean;
+    /** Seen from farther away than this, the light over his head is drawn bigger, so that its color stays readable. */
+    light?: number;
     /** What is written on the coaches' jackets, when they have some. */
     jacket?(): Texture };
   /** The ball, pointing along y, and half its thickness. Seen from farther away than `near`, it is drawn bigger, so that it stays visible. */

@@ -670,7 +670,7 @@ export async function createServer(
       if (opts.clientDir && (req.method === 'GET' || req.method === 'HEAD')) {
         const file = staticPath(opts.clientDir, dataDir, path);
         if (file === 'bad') return send(res, 400, '{"error":"bad path"}');
-        if (file) return sendStatic(res, file, pageNavigation(req) ? { token, sport: opts.sport ?? 'baseball' } : undefined, req.method === 'HEAD');
+        if (file) return sendStatic(res, file, { token: pageNavigation(req) ? token : undefined, sport: opts.sport ?? 'baseball' }, req.method === 'HEAD');
       }
       send(res, 404, '{"error":"not found"}');
     } catch {

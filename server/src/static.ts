@@ -32,18 +32,18 @@ export function staticPath(clientDir: string, dataDir: string, urlPath: string):
 /**
  * Sends a built client file. index.html gets the per-start token as `window.__BALLPARK_TOKEN__` and the sport as
  * `window.__BALLPARK_SPORT__` (what the Vite plugin does in dev) and is never cached, since both can change on every server start.
- * With `page` undefined (not a browser page load) the page is sent without them.
+ * Without `token` (not a browser page load) the page gets only the sport.
  */
-export function sendStatic(res: ServerResponse, file: string, page: { token: string; sport: Sport } | undefined, head: boolean): void {
+export function sendStatic(res: ServerResponse, file: string, page: { token?: string; sport: Sport }, head: boolean): void {
   const ext = extname(file).toLowerCase();
   let body = readFileSync(file);
   res.setHeader('x-content-type-options', 'nosniff');
   if (ext === '.html') {
-    const tag = !page ? '' : `<script>window.__BALLPARK_TOKEN__=${JSON.stringify(page.token)}</script>`
+    const tag = (page.token === undefined ? '' : `<script>window.__BALLPARK_TOKEN__=${JSON.stringify(page.token)}</script>`)
       + `<script>window.__BALLPARK_SPORT__=${JSON.stringify(page.sport)}</script>`;
     // Drop a token baked in by an old build, so only the live one is on the page.
     const html = body.toString('utf8').replace(/<script>window\.__BALLPARK_TOKEN__=[^<]*<\/script>/g, '')
-      .replace(/<title>[^<]*/, (t) => (page ? `<title>${WORDS[page.sport].title}` : t));
+      .replace(/<title>[^<]*/, () => `<title>${WORDS[page.sport].title}`);
     const at = /<head[^>]*>/i.exec(html);
     body = Buffer.from(at ? html.slice(0, at.index + at[0].length) + tag + html.slice(at.index + at[0].length)
       : tag + html);

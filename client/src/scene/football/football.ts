@@ -25,7 +25,7 @@ export const football: Sport = {
   // From the east, into the faces of the home bench.
   sun: { from: [75, 130, -45], turn: 1.13 },
   manager: { at: COACH, yaw: COACH_YAW, name: 'Coach' },
-  figure: { letters: footballLetters, look: (p) => (BIG.has(p.position) ? 2 : LEAN.has(p.position) ? 1 : 0), glove: false, jacket: jacketLetters },
+  figure: { letters: footballLetters, look: (p) => (BIG.has(p.position) ? 2 : LEAN.has(p.position) ? 1 : 0), glove: false, light: 60, jacket: jacketLetters },
   ball: { shape: ballShape, paint: ballPaint, r: BALL.r, near: 40 },
   testSpots: new Set(Object.keys(TESTING) as Target[]),
   workSpot: (p, testing, seed) => { const d = drillsFor(p); return testing ? testStation(p) : d[seed % d.length]!; },

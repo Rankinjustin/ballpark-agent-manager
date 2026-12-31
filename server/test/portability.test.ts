@@ -185,15 +185,16 @@ describe('npm start: the server serves the built client', () => {
     expect(await seen(await start('brewers2026', baseball.root))).toEqual({ sport: 'baseball', title: 'Brewers Ballpark', who: [['s1', true, false]] });
   });
 
-  it('GET / without browser navigation headers gets the page without any token', async () => {
-    const { port } = await start();
+  it('GET / without browser navigation headers gets the page of the right sport without any token', async () => {
+    const { port } = await start('packers2026');
     for (const headers of [{}, { ...NAV, 'sec-fetch-site': 'cross-site' }, { ...NAV, 'sec-fetch-mode': 'cors' },
       { ...NAV, 'sec-fetch-dest': 'empty' }, { ...NAV, 'sec-fetch-site': 'same-site' }]) {
       const r = await raw(port, '/', headers);
       expect(r.status).toBe(200);
       expect(r.body, JSON.stringify(headers)).not.toContain('__BALLPARK_TOKEN__');
       expect(r.body).not.toContain(srv!.token);
-      expect(r.body).toContain('<title>x</title>');
+      expect(r.body).toContain('__BALLPARK_SPORT__="football"');
+      expect(r.body).toContain('<title>Lambeau Field</title>');
     }
     expect((await raw(port, '/index.html')).body).not.toContain(srv!.token);
   });

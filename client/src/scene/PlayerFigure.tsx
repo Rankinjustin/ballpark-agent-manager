@@ -79,6 +79,7 @@ export function PlayerFigure({ placement, selected, onSelect, hiddenHelpers = ''
   const [bones, bone] = useBones();
   const outer = useRef<THREE.Group>(null);
   const [near, setNear] = useState(false);
+  const light = useRef<THREE.Group>(null);
   const [hover, setHover] = useState(false);
   const nearRef = useRef(false);
 
@@ -195,7 +196,8 @@ export function PlayerFigure({ placement, selected, onSelect, hiddenHelpers = ''
       view.update(frames.now, frames.trail, show, camera);
     }
 
-    const isNear = camera.position.distanceTo(o.position) < NAMEPLATE_RANGE;
+    const away = camera.position.distanceTo(o.position), isNear = away < NAMEPLATE_RANGE;
+    light.current!.scale.setScalar(Math.max(1, away / (SPORT.figure.light ?? Infinity)));
     if (isNear !== nearRef.current) { nearRef.current = isNear; setNear(isNear); }
   });
 
@@ -222,8 +224,10 @@ export function PlayerFigure({ placement, selected, onSelect, hiddenHelpers = ''
       <group ref={outer} onClick={click} onPointerOver={over} onPointerMove={move} onPointerOut={out}>
         <Rig bones={bones} bone={bone} skin={seed % SKIN_TONES.length} look={SPORT.figure.look(p, seed)} letters={letters}
           prop={batting ? 'bat' : SPORT.figure.glove ? 'glove' : 'none'} gloveLeft={p.throws !== 'L'} />
-        <mesh geometry={figureParts().lightBall} material={mats.ball} position={[0, 2.25, 0]} />
-        <sprite material={mats.glow} position={[0, 2.25, 0]} scale={[0.75, 0.75, 0.75]} />
+        <group ref={light} position={[0, 2.25, 0]}>
+          <mesh geometry={figureParts().lightBall} material={mats.ball} />
+          <sprite material={mats.glow} scale={[0.75, 0.75, 0.75]} />
+        </group>
         {selected && <mesh geometry={figureParts().ring} material={selectedRingMaterial()} position={[0, 0.03, 0]} />}
         {/* Hovering a far player shows the screen-space tooltip (HoverTip) instead of this in-world plate. */}
         {(near || selected) && !hover && (
