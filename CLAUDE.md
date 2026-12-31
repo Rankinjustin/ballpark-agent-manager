@@ -7,7 +7,7 @@ is in `docs/NEXT.md`.**
 
 ## Layout
 
-npm workspaces, TypeScript everywhere, Node >= 22, vitest.
+npm workspaces, TypeScript everywhere, Node >= 22.13, vitest.
 
 | Folder | What it is |
 |---|---|
@@ -22,7 +22,9 @@ npm workspaces, TypeScript everywhere, Node >= 22, vitest.
 ## Commands
 
 - `npm test` and `npm run typecheck` from the root run every workspace. Both must pass before calling work done.
-  One workspace: `npm test -w server`.
+  One workspace: `npm test -w server`. GitHub runs them on Windows, macOS and Linux too (`.github/workflows/tests.yml`).
+- `client/test/page.test.tsx` drives the real page against the real app, without a browser: a change of what a button or a card does
+  belongs there. It has no 3D; look at the players themselves in a browser.
 - `npm run dev`: server with auto-reload on 4410 + Vite page on http://localhost:5173. `npm start`: built page on 4410.
 - `npm run demo` posts fake sessions to a running server (`BALLPARK_URL` picks the server).
 

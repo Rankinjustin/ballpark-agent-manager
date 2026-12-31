@@ -20,7 +20,7 @@ building: the app only listens to what Claude Code reports about itself.
 
 ## What you need
 
-- **Node.js 22 or newer** (`node --version`).
+- **Node.js 22.13 or newer** (`node --version`).
 - **Claude Code** installed and logged in (`claude --version` works in a terminal). Manager mode uses your normal
   Claude Code login; no API key.
 - A browser with WebGL (any current Chrome, Edge, Firefox or Safari).
@@ -339,8 +339,9 @@ The grass, clay, brick, concrete and sky are public-domain (CC0) photos from [am
 
 ## Status and what's next
 
-Everything described above is built. macOS and Linux have only been covered by automated tests so far, not used for real. Next
-is support for coding agents other than Claude Code; see [docs/NEXT.md](docs/NEXT.md) for the plan and the known gaps.
+Everything described above is built. GitHub runs all tests on Windows, macOS and Linux for every change, but the app hasn't been used for
+real on macOS and Linux yet. Next is support for coding agents other than Claude Code; see [docs/NEXT.md](docs/NEXT.md) for the plan and the
+known gaps.
 
 ## License
 

@@ -7,7 +7,8 @@ spec, plan and results in one.
 
 ## What changed, and how it was checked
 
-"Trial" is the real app on its own port and data folder, with real clicks in a real browser that draws in software.
+"Trial" is the real app on its own port and data folder, with real clicks in a real browser that draws in software. Since then,
+`client/test/page.test.tsx` repeats most of it on every test run, with the real page and the real app but without a browser.
 
 | | Now | Checked |
 |---|---|---|
@@ -25,11 +26,10 @@ spec, plan and results in one.
 
 - The project form keeps its fields after a click on the field, but not after another panel or a reload.
 - The guard is still best effort, not a sandbox: a script or an unusual way to start git can get past it.
-- The page's own behavior has no automatic tests; the trial was by hand-written script.
+- The automatic tests of the page have no 3D: the players, and a click on the field, were only tried by hand.
 - A project that was linked before this has to be saved once more before the app pushes for it.
 
 ## Left for later
 
-- Automatic tests of the page, and tests on GitHub for every push (Windows, macOS, Linux).
 - Narrow windows: the panel covers the cards. Screen readers: focus, and the status in **All work**.
 - Old jobs are never cleaned up.

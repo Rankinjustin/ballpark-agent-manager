@@ -49,5 +49,5 @@ export default defineConfig({
       '/api': { target: api },
     },
   },
-  test: { environment: 'node', include: ['test/**/*.test.ts'] },
+  test: { environment: 'node', include: ['test/**/*.test.{ts,tsx}'] },
 });
