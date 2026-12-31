@@ -3,7 +3,8 @@
 A 3D ballpark in your browser that shows what your Claude Code sessions are doing. Every Claude Code session on
 your computer becomes a baseball player on the field, and every helper agent (subagent) it starts becomes another
 player next to it. You can see at a glance who is working, who is running tests, who is waiting for you, and who is
-done. You can also hand a player a job yourself.
+done. You can also hand a player a job yourself. If you prefer football, one setting turns the park into Lambeau Field: see
+[Football instead of baseball](#football-instead-of-baseball).
 
 ![The ballpark with demo sessions on the field](docs/ballpark.png)
 
@@ -232,7 +233,7 @@ machine) and keep only the keys you need:
 | `readOnlyDirs` | Folders where jobs may look but not change anything. A job started inside one gets edit blocks there, a best-effort guard that blocks file-changing shell commands, and asks you (on his card) before anything Claude Code would normally prompt for | none |
 | `protectedDirs` | Folders no job may edit | none |
 | `extraDeny` | Extra Claude Code permission rules every job is denied, e.g. `"Bash(*deploy.sh*)"` | none |
-| `roster` | `"brewers2026"` (real 2026 Brewers names) or `"fictional"` | `brewers2026` |
+| `roster` | The team, and with it the sport. Baseball: `"brewers2026"` (real 2026 Brewers names) or `"fictional"`. Football: `"packers2026"` (real 2026 Packers names) or `"fictional-football"` | `brewers2026` |
 | `port` | Server port (the hook script and the dev page read it too) | `4410` |
 | `maxJobs` | Most players working at once on jobs from the app | `6` |
 
@@ -251,6 +252,22 @@ In JSON, Windows paths need double backslashes. On macOS/Linux write `/home/you/
 a broken file stops the server with a message naming the file, so a protection is never dropped silently. Restart
 the server after editing. Projects are not in this file; add them on the page. Environment variables `BALLPARK_PORT`, `BALLPARK_ROSTER` and `BALLPARK_MAX_JOBS` override
 the file.
+
+## Football instead of baseball
+
+Set `"roster": "packers2026"` in `ballpark.local.json` and restart the server. The page becomes Lambeau Field, and everything works the same
+with other words:
+
+| | Baseball | Football |
+|---|---|---|
+| Working | fielding drills | drills of his position: throws, routes, the sled, the dummy, kicks |
+| Testing | batting practice, or the bullpen | field goals, throws into the net, catches in the end zone |
+| Needs you, or has a result | in line at the manager | in line at the head coach |
+| Free, or done | the dugout | the bench |
+| Broke down | the trainer's room | the blue medical tent |
+
+Open sessions, jobs and cards stay when you switch; each gets a player of the other team. A job that is running stops, as with every
+restart, and **Resume** on its card goes on with it. Set `brewers2026` to go back.
 
 ## The hook
 
@@ -304,10 +321,14 @@ deselect.
 
 ## Credits
 
-Roster source: MLB's Milwaukee Brewers 40-man roster, fetched 2026-12-29 (see `_source` in
-`shared/data/roster.brewers2026.json`). The app uses no team logos, and the players' faces are made up: they show nobody. Use `"roster": "fictional"` for made-up
-names. This is an unofficial fan project, not affiliated with or endorsed by Major League Baseball or the Milwaukee
-Brewers.
+Rosters: MLB's Milwaukee Brewers 40-man roster, fetched 2026-12-29, and the Green Bay Packers from
+[nflverse-data](https://github.com/nflverse/nflverse-data) (CC BY 4.0), fetched 2026-12-30, cut down to names, numbers and position groups
+(see `_source` in the files in `shared/data/`). The players' faces are made up: they show nobody. Use `"fictional"` or
+`"fictional-football"` for made-up names.
+
+This is an unofficial, non-commercial fan project, not affiliated with or endorsed by Major League Baseball, the Milwaukee Brewers, the
+National Football League or the Green Bay Packers. The football look shows the Packers' name and logo, which are their trademarks and
+not covered by this repo's license. The baseball look uses no team logos.
 
 The grass, clay, brick, concrete and sky are public-domain (CC0) photos from [ambientCG](https://ambientcg.com) and
 [Poly Haven](https://polyhaven.com). The players' bodies, skin and clothes are made from the public-domain (CC0) files of

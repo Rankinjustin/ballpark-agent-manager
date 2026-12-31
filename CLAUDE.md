@@ -1,6 +1,6 @@
 # Brewers Ballpark: notes for Claude
 
-A local web app that shows every Claude Code session on this computer as a baseball player in a 3D ballpark
+A local web app that shows every Claude Code session on this computer as a baseball player in a 3D ballpark, or a football player at Lambeau Field
 ("watch mode"), and can hand players headless `claude -p` jobs ("manager mode"). Start with
 `README.md` (what it does, setup) and `docs/how-it-works.md` (architecture, security model). **What to work on next
 is in `docs/NEXT.md`.**
@@ -14,7 +14,7 @@ npm workspaces, TypeScript everywhere, Node >= 22, vitest.
 | `shared/` | Types (`types.ts`), roster, drills, goal sentences (`goal.ts`), activity text + secret redaction (`activity.ts`), test-command detection |
 | `server/` | HTTP + WebSocket server on 127.0.0.1 (`app.ts`), hook-event reducer (`state.ts`), persistence, token, hook installer, config (`config.ts`), terminal sessions (`terminals.ts`), what was said per session (`conversations.ts`) |
 | `server/src/jobs/` | Manager mode: spawns/kills `claude -p` (`manager.ts`), per-job settings and deny rules (`jobFiles.ts`), plays (`plays.ts`), dugout questions/permissions (`dugout.ts`), one editing job per folder (`folders.ts`), check and setup commands (`check.ts`), a job's own copy (`copies.ts`), git (`runGit.ts`) |
-| `client/` | React + React Three Fiber page: `scene/` (stadium, players, drills), `ui/` (cards, player panel, job form) |
+| `client/` | React + React Three Fiber page: `scene/` (stadium, players, drills; `sport.ts` picks baseball or `scene/football/`), `ui/` (cards, player panel, job form) |
 | `mcp/` | `index.ts`: the players' MCP server (`ask_manager`, `submit_plan`, `report_step`, `permission`) |
 | `hooks/` | Installed into the user's Claude Code settings: `ballpark-hook.mjs` (reports events), `ballpark-wait.mjs` (waits for the owner's answer to a terminal session). `readonly-guard.mjs` is the job shell guard |
 | `docs/` | `design.md` (product design), `plan*.md` (finished plans 1, 2, 2b), `history/` (build ledger and task briefs) |

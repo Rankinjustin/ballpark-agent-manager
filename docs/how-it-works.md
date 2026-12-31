@@ -53,7 +53,7 @@ without one to let the hook go. If the app isn't there the hook exits at once. I
 ### Events and what they change
 
 A "player" is one assignment: a roster player seated for a session (or for one helper agent inside a session).
-When all regulars are taken (25 Brewers, or 21 with made-up names), call-ups come in: the rest of the Brewers' 40-man roster first, then
+When all regulars are taken (25, or 21 with made-up baseball names), call-ups come in: the rest of the real roster first, then
 made-up players, one for every jersey number that is still free. So up to 100 agents have a player. A call-up is in the park only while he has a session. Beyond 100 the scoreboard counts them as unassigned.
 
 | Hook event | Effect on the field |
@@ -104,6 +104,12 @@ Every figure is a set of joints (`Rig.tsx`) that the drills turn, with one smoot
 bodies and five skin tones, picked by the player's id. The body comes from `client/public/look/player.bin`, which the scripts in
 `client/tools/player/` make. A drill that moves a joint or a ball needs no change to it. A bat is aimed at `HIT` in `drillMotion.ts`, so a
 batting drill whose ball is somewhere else needs its own entry there.
+
+**Baseball or football.** Every roster file says its sport. The server writes it into the page, and `client/src/scene/sport.ts` picks
+`baseball.ts` or `football/football.ts`: the words, camera, places, drills, ball and clothes. The rest of the page asks `SPORT` and knows no
+sport by name. The words that the server also needs are in `shared/src/roster.ts` (`WORDS`). In the code the places keep their baseball
+names: `dugout` is also the bench, `trainer` the medical tent. A football drill is one entry in `football/drills.ts` (movement, ball, gear)
+and one in `football/layout.ts` (where). `footballDrills.test.ts` checks that ball, hands and foot meet.
 
 ### Moving a session
 

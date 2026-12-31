@@ -14,7 +14,7 @@ const GIT_ONLY = process.argv.includes('--git-only');
 
 const block = (why) => {
   process.stderr.write(GIT_ONLY
-    ? `Blocked (${why}): ballpark jobs may not push, commit, stash, reset, checkout or switch. `
+    ? `Blocked (${why}): jobs of this app may not push, commit, stash, reset, checkout or switch. `
       + 'Report what you would do instead.\n'
     : `Blocked (${why}): this job is read-only in its working folder. `
       + 'Report the change you would make instead of making it.\n');

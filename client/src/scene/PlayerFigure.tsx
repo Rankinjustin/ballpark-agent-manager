@@ -40,7 +40,8 @@ function statusMaterials(): StatusMats {
     out[k] = {
       ball: new THREE.MeshBasicMaterial({ color: new THREE.Color(c).multiplyScalar(1.6), toneMapped: false }),
       glow: new THREE.SpriteMaterial({ map: tex, color: c, transparent: true, depthWrite: false,
-        blending: THREE.AdditiveBlending, toneMapped: false }),
+        // Grey added to grass would look green, like a working player's light.
+        blending: k === 'idle' ? THREE.NormalBlending : THREE.AdditiveBlending, toneMapped: false }),
     };
   }
   return (statusMats = out);

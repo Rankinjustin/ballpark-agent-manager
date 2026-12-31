@@ -34,7 +34,7 @@ function afterRestart(j: Job): Job {
   const asks = dugout.some((d) => d.answer === undefined);
   const cutOff = phase === 'working' || (phase === 'waiting' && !asks);
   const check = j.check?.state === 'running' ? { check: { state: 'stopped' as const } } : {};
-  const out = j.out?.state === 'sending' ? { out: { state: 'failed' as const, text: 'The ballpark stopped before his work was on GitHub.' } } : {};
+  const out = j.out?.state === 'sending' ? { out: { state: 'failed' as const, text: 'The app stopped before his work was on GitHub.' } } : {};
   return { ...j, dugout, ...check, ...out, ...(cutOff ? { phase: 'broken', error: 'server restarted' } : { phase }) };
 }
 

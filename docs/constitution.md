@@ -1,6 +1,6 @@
 # Constitution
 
-Status: Approved (2026-12-22), changed with spec 02 (2026-12-29)
+Status: Approved (2026-12-22), changed with spec 02 (2026-12-29) and spec 05 (2026-12-31)
 
 The rules every spec, plan and change in this project must follow. If a feature needs to break one, change this page
 first, on purpose, with the owner's approval.
@@ -17,7 +17,8 @@ through the **manager**, a figure on the field. It works for any project on the 
 2. **The field tells the truth.** What a player is doing on the field is what its agent is really doing: practicing
    means working, batting practice or the bullpen means testing, the line at the manager means he needs the owner or has a
    result, the dugout means free, done or waiting in a session the page can't answer, the trainer's room means it broke. The
-   field never shows progress that isn't happening.
+   field never shows progress that isn't happening. In football the same places are the drills, the tests at the goal posts and
+   nets, the line at the head coach, the bench and the medical tent.
 3. **The owner is in charge.** The owner starts jobs, decides permissions and accepts results. The owner can talk to anyone
    or stop everything at any moment. In a project the owner has linked to GitHub, the label on an issue starts a job. The owner accepts
    the result by merging it.
