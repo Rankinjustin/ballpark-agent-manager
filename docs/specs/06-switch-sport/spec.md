@@ -1,6 +1,6 @@
 # Spec 06: Switch the sport on the page
 
-Status: Approved (2026-12-31)
+Status: Built and approved by the owner (2026-12-31)
 
 ## In plain words
 

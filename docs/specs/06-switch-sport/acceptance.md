@@ -11,4 +11,4 @@ All on 2026-12-31. "Trial" is the real app on its own port and data folder, with
 | G5 | Passed | Test: 401 without the page's token and with a job's own secret, 400 for an unknown sport. |
 | G6 | Passed | Trial: a Research job was at work during the first switch and had its question open during the next two. It got its answer and finished with the right result. |
 
-Open: the owner's look.
+The owner approved it on 2026-12-31.
