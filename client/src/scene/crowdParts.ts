@@ -4,16 +4,15 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 
 export interface Seat { x: number; y: number; z: number; yaw: number }
 
-const WEDGES = 32;
 /** Heights where the next deck begins. */
 const DECKS = [11, 21];
 
-/** Groups the seats by direction from the field and by deck. */
-export function sections(seats: readonly Seat[], centre = 45): Seat[][] {
-  const out: Seat[][] = Array.from({ length: WEDGES * (DECKS.length + 1) }, () => []);
+/** Groups the seats by direction from the field, in `wedges`, and by deck. */
+export function sections(seats: readonly Seat[], centre = 45, wedges = 32): Seat[][] {
+  const out: Seat[][] = Array.from({ length: wedges * (DECKS.length + 1) }, () => []);
   for (const s of seats) {
     const turn = (Math.atan2(s.x, s.z - centre) / (2 * Math.PI) + 1) % 1;
-    out[Math.floor(turn * WEDGES) * (DECKS.length + 1) + DECKS.filter((y) => s.y > y).length]!.push(s);
+    out[Math.floor(turn * wedges) * (DECKS.length + 1) + DECKS.filter((y) => s.y > y).length]!.push(s);
   }
   return out.filter((s) => s.length > 0);
 }

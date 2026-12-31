@@ -50,9 +50,10 @@ let ringMat: THREE.MeshBasicMaterial | null = null;
 const selectedRingMaterial = () => (ringMat ??= new THREE.MeshBasicMaterial({
   color: '#FFC52F', transparent: true, opacity: 0.9, toneMapped: false, depthWrite: false }));
 
-function useLetters(name: string, number: number | string) {
+/** `null` for the name: a coach's jacket. */
+function useLetters(name: string | null, number: number | string) {
   const mat = useMemo(() => new THREE.MeshStandardMaterial({
-    map: SPORT.figure.letters(name, number), roughness: 0.75, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2,
+    map: name === null ? SPORT.figure.jacket!() : SPORT.figure.letters(name, number), roughness: 0.75, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2,
   }), [name, number]);
   useEffect(() => () => { mat.map?.dispose(); mat.dispose(); }, [mat]);
   return mat;
@@ -178,6 +179,7 @@ export function PlayerFigure({ placement, selected, onSelect, hiddenHelpers = ''
       pose.crouch = 0.04;
       pose.armSwing = 0;
       pose.glove = 0; pose.spread = 0; pose.lean = 0; pose.kneel = 0; pose.legsOut = 0;
+      pose.close = 0; pose.tuck = 0; pose.kick = 0;
     }
     o.position.copy(s.pos);
     o.rotation.y = s.yaw;
@@ -268,7 +270,7 @@ export function StaffFigure({ name, number, position, yaw, crouch = 0, skin = 1,
   name: string; number: string; position: [number, number, number]; yaw: number; crouch?: number; skin?: number; look?: number;
   works?: { spot: string; pose(t: number, out: Pose): void };
 }) {
-  const letters = useLetters(name, number);
+  const coach = !!SPORT.figure.jacket, letters = useLetters(coach ? null : name, number);
   const [bones, bone] = useBones();
   const pose = useMemo(() => newPose(), []);
   const idle = useRef(0);
@@ -283,7 +285,7 @@ export function StaffFigure({ name, number, position, yaw, crouch = 0, skin = 1,
   });
   return (
     <group position={position} rotation-y={yaw}>
-      <Rig bones={bones} bone={bone} skin={skin} look={look} letters={letters} prop={works && SPORT.figure.glove ? 'glove' : 'none'} gloveLeft />
+      <Rig bones={bones} bone={bone} skin={skin} look={look} letters={letters} prop={works && SPORT.figure.glove ? 'glove' : 'none'} gloveLeft coach={coach} />
     </group>
   );
 }

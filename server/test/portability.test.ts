@@ -170,18 +170,19 @@ describe('npm start: the server serves the built client', () => {
   it('another roster after a restart: the page gets its sport, and the open session gets one of its players', async () => {
     const seen = async (at: { base: string; port: number }) => {
       const state = await (await fetch(at.base + '/state', { headers: { 'x-ballpark-token': srv!.token } })).json() as BallparkState;
-      return { sport: /__BALLPARK_SPORT__="(\w+)"/.exec((await raw(at.port, '/', NAV)).body)?.[1],
+      const page = (await raw(at.port, '/', NAV)).body;
+      return { sport: /__BALLPARK_SPORT__="(\w+)"/.exec(page)?.[1], title: /<title>([^<]*)/.exec(page)?.[1],
         who: state.assignments.map((a) => [a.sessionId, state.roster.some((p) => p.id === a.playerId), a.playerId.startsWith('gb-')]) };
     };
     const baseball = await start();
     await fetch(baseball.base + '/hook', { method: 'POST', headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ hook_event_name: 'SessionStart', session_id: 's1', cwd: baseball.root }) });
-    expect(await seen(baseball)).toEqual({ sport: 'baseball', who: [['s1', true, false]] });
+    expect(await seen(baseball)).toEqual({ sport: 'baseball', title: 'Brewers Ballpark', who: [['s1', true, false]] });
     await srv!.close();
     const football = await start('packers2026', baseball.root);
-    expect(await seen(football)).toEqual({ sport: 'football', who: [['s1', true, true]] });
+    expect(await seen(football)).toEqual({ sport: 'football', title: 'Lambeau Field', who: [['s1', true, true]] });
     await srv!.close();
-    expect(await seen(await start('brewers2026', baseball.root))).toEqual({ sport: 'baseball', who: [['s1', true, false]] });
+    expect(await seen(await start('brewers2026', baseball.root))).toEqual({ sport: 'baseball', title: 'Brewers Ballpark', who: [['s1', true, false]] });
   });
 
   it('GET / without browser navigation headers gets the page without any token', async () => {

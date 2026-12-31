@@ -4,8 +4,8 @@ import { extname, win32 } from 'node:path';
 import { randomBytes } from 'node:crypto';
 import { once } from 'node:events';
 import readline from 'node:readline';
-import { redact } from '@bb/shared';
-import type { Job, JobCopy, JobEvent, Play } from '@bb/shared';
+import { redact, WORDS } from '@bb/shared';
+import type { Job, JobCopy, JobEvent, Play, Sport } from '@bb/shared';
 import { parseStreamLine, feedLine } from './streamParse';
 import { runCheck } from './check';
 import { copyConfig, makeCopy } from './copies';
@@ -27,6 +27,8 @@ export interface JobManagerOpts { dataDir: string; claudeBin: string; maxJobs: n
   baseUrl: string; emit: (ev: JobEvent) => void;
   /** Defaults to env BALLPARK_PERMISSION_MODE, else `auto`. */
   permissionMode?: string;
+  /** Whose words the messages use, default baseball. */
+  sport?: Sport;
   /** Path of the ballpark MCP server script written into mcp.json. */
   mcpScript?: string;
   /** Machine-local safety rules (`ballpark.local.json`); defaults to none. */
@@ -39,7 +41,7 @@ export interface JobManagerOpts { dataDir: string; claudeBin: string; maxJobs: n
   procInfo?: (pid: number) => ProcInfo | undefined }
 
 export class LimitError extends Error {
-  constructor(max: number) { super(`Bullpen's full: ${max} players working`); this.name = 'LimitError'; }
+  constructor(max: number, sport: Sport = 'baseball') { super(`${WORDS[sport].full}: ${max} players working`); this.name = 'LimitError'; }
 }
 
 const STDERR_KEEP = 2000;
@@ -251,7 +253,7 @@ export class JobManager {
   private config(rec: JobRecord): LocalConfig { return copyConfig(this.o.config ?? DEFAULT_CONFIG, rec.copy); }
 
   private writeFiles(rec: JobRecord): void {
-    writeJobFiles(this.o.dataDir, rec, this.o.mcpScript, this.config(rec), this.o.baseUrl);
+    writeJobFiles(this.o.dataDir, rec, this.o.mcpScript, this.config(rec), this.o.baseUrl, this.o.sport);
   }
 
   /** Starts the session, after `first`, or after making the job's copy if it has none yet. */
@@ -442,7 +444,7 @@ export class JobManager {
   private checkLimit(): void {
     let n = 0;
     for (const e of this.jobs.values()) if (e.prep || (e.run && !e.run.settled && !e.turnDone)) n++;
-    if (n >= this.o.maxJobs) throw new LimitError(this.o.maxJobs);
+    if (n >= this.o.maxJobs) throw new LimitError(this.o.maxJobs, this.o.sport);
   }
 
   /** Marks a run finished, forgets its pid on disk and optionally kills it. */

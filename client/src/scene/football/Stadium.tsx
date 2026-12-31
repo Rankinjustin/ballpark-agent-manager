@@ -179,8 +179,8 @@ export function Stadium() {
       <mesh geometry={parts.names} material={mats.names} />
       <mesh geometry={parts.titles} material={mats.titles} />
       <mesh geometry={parts.rail}><meshStandardMaterial color={GOLD} roughness={0.5} /></mesh>
-      <Crowd seats={parts.benches} centre={0} chairs={false} shirts={SHIRTS} />
-      <Crowd seats={parts.chairs} centre={0} shirts={SHIRTS} />
+      <Crowd seats={parts.benches} centre={0} near={9} wedges={56} chairs={false} shirts={SHIRTS} />
+      <Crowd seats={parts.chairs} centre={0} near={9} shirts={SHIRTS} />
       {parts.lights.map((r, i) => <Lights key={i} at={[r.x + r.nx * (TOP + 3), TOP_Y + 16.4, r.z]} yaw={Math.atan2(-r.nx, -r.nz)} />)}
       {parts.decks.map((r, i) => <Lights key={i} at={[r.x + r.nx * (TOP + 17), TOP_Y + 21, r.z + r.nz * (TOP + 17)]} yaw={Math.atan2(-r.nx, -r.nz)} />)}
       <Board y={BLOCK_Y + 8.6} z={BLOCK_Z - 0.5} yaw={Math.PI} />

@@ -1,6 +1,7 @@
 // Everything by project: who is at work, and earlier work that can go on. Projects are added and changed here.
 import { useState } from 'react';
 import type { Project } from '@bb/shared';
+import { SPORT } from '../scene/sport';
 import { ALL_WORK, apiPost, NEW_PROJECT, projectKey, useBallpark } from '../store';
 import { STATUS_COLOR } from '../scene/PlayerFigure';
 import { statusText } from '../scene/drillLabels';
@@ -48,16 +49,16 @@ function ThisApp({ atWork }: { atWork: number }) {
   const [stopped, setStopped] = useState(false);
   const stop = async () => {
     const jobs = atWork ? `${atWork === 1 ? 'The unfinished job' : `The ${atWork} unfinished jobs`} can be resumed later. ` : '';
-    if (!window.confirm(`Stop the ballpark? ${jobs}Your terminal sessions go on. Start it again with npm start or your shortcut.`)) return;
+    if (!window.confirm(`Stop the ${SPORT.words.place}? ${jobs}Your terminal sessions go on. Start it again with npm start or your shortcut.`)) return;
     const r = await apiPost('/api/quit', {});
     setError(r.ok ? '' : r.error || `Failed (${r.status})`);
     setStopped(r.ok);
   };
-  if (stopped) return <div className="card-note" role="status">The ballpark is stopped. Start it again with npm start or your shortcut.</div>;
+  if (stopped) return <div className="card-note" role="status">The {SPORT.words.place} is stopped. Start it again with npm start or your shortcut.</div>;
   return (
     <section className="group" aria-label="This app">
       <div className="group-name"><b>This app</b></div>
-      <button className="jp-btn" onClick={() => void stop()}>Stop the ballpark</button>
+      <button className="jp-btn" onClick={() => void stop()}>Stop the {SPORT.words.place}</button>
       {error && <div className="jp-error" role="alert">{error}</div>}
     </section>
   );

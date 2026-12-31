@@ -35,7 +35,7 @@ function finish(text) {
   const decision = a.answers ? { behavior: 'allow', updatedInput: { ...tool_input, answers: a.answers } }
     // Claude Code takes a yes to a plan only together with its input, as with a question.
     : a.allow === true ? { behavior: 'allow', ...(tool_name === 'ExitPlanMode' ? { updatedInput: tool_input } : {}) }
-      : { behavior: 'deny', message: a.message || 'The owner said no from the ballpark.' };
+      : { behavior: 'deny', message: a.message || 'The owner said no on the page.' };
   process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: 'PermissionRequest', decision } }), () => process.exit(0));
 }
 

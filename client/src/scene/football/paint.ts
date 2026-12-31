@@ -140,6 +140,18 @@ export function footballLetters(name: string, number: number | string): THREE.Ca
   return tex;
 }
 
+/** On a coach's jacket: the team's name on the back (left half of the picture), the logo on his chest. */
+export function jacketLetters(): THREE.CanvasTexture {
+  const [c, ctx] = canvas(1024, 640);
+  const tex = toTexture(c);
+  ctx.textAlign = 'center';
+  ctx.fillStyle = '#f4f1e8';
+  ctx.font = `900 74px ${FONT}`;
+  ctx.fillText('PACKERS', 256, 190);
+  withLogo(tex, (img) => ctx.drawImage(img, 830, 170, 124, 124 / LOGO_SHAPE));
+  return tex;
+}
+
 /** A dark green band with gold words, one after the other. It is `metres` long and repeats. */
 export function nameBand(words: readonly string[], metres: number, high: number, colour = GOLD): THREE.CanvasTexture {
   const W = 4096, H = Math.round((W / metres) * high);

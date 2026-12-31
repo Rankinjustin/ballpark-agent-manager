@@ -216,3 +216,36 @@ export function colours({ hex, line, weave, hash, skin, S, distance, collar, hem
     strap: () => WHITE,
   };
 }
+
+/** The coaches: the ballplayer's body with cap, in a green jacket and dark pants. */
+export function coachColours({ hex, line, weave, hash, S, distance, collar, hems, brow }) {
+  const GREEN = hex('#1b3a2f'), GOLD = hex('#f7a90b'), WHITE = hex('#eceae2'), DARK = hex('#23262a'), SOLE = hex('#5b5f63');
+  const dark = (u, v) => S.dark.at(u, v, 2)[0] / 235;
+  return {
+    jersey(p, n, u, v, x, y) {
+      const neck = distance(p, collar), zip = n[2] > 0.2 && p[1] < 0.55 ? line(Math.abs(p[0]), 0, 0.0035) : 0;
+      let c = V.mix(GREEN, WHITE, Math.max(line(neck, 0.012, 0.018), zip * 0.7));
+      // A gold stripe over the shoulders and down the side of the sleeve.
+      c = V.mix(c, GOLD, p[1] > 0.3 && n[1] > 0.1 && Math.abs(p[0]) > 0.1 ? line(Math.abs(p[2] + 0.004), 0, 0.008) : 0);
+      return V.mul(c, weave(x, y) * dark(u, v) * (distance(p, hems) < 0.004 ? 0.8 : 1));
+    },
+    pants: (p, n, u, v, x, y) => V.mul(DARK, (0.95 + 0.1 * hash(x, y)) * dark(u, v)),
+    belt: () => V.mul(GREEN, 0.75),
+    buckle: () => V.mul(GREEN, 0.75),
+    sleeve: (p, n, u, v, x, y) => V.mul(GREEN, 0.95 * weave(x, y)),
+    sock: (p, n, u, v, x, y) => V.mul(DARK, 0.95 + 0.1 * hash(x, y)),
+    shoes(p, n, u, v) {
+      if (p[1] > -0.875 && u > 0.5) return DARK;
+      const c = S.shoe.at(u, v), light = (c[0] + c[1] + c[2]) / 765;
+      return p[1] < -0.952 ? V.mul(SOLE, 0.7 + 0.3 * light) : V.mul(WHITE, 0.55 + 0.5 * light);
+    },
+    cap(p) {
+      const a = Math.atan2(p[2] - 0.06, p[0]), r = Math.hypot(p[0], p[2] - 0.06), seam = Math.abs(((a / (Math.PI / 3) + 6.5) % 1) - 0.5) * (Math.PI / 3) * r;
+      // The logo, simplified: a white oval with a green ring open to the right.
+      const x = p[0] / 0.03, y = (p[1] - brow - 0.036) / 0.02, o = Math.hypot(x, y), front = p[2] > 0.1;
+      if (front && o < 1) return o > 0.9 || (o < 0.72 && !(x > -0.05 && Math.abs(y + 0.12) < 0.2)) || (x > 0.2 && y > 0.08 && y < 0.4) ? (o > 0.9 ? GOLD : WHITE) : V.mul(GREEN, 0.9);
+      return V.mul(r < 0.009 ? GOLD : GREEN, seam < 0.0012 ? 0.5 : 0.95);
+    },
+    brim: (p, n, u, v) => V.mul(n[1] < -0.2 ? DARK : GREEN, Math.abs(((v * 7) % 1) - 0.5) < 0.05 ? 0.75 : 0.95),
+  };
+}

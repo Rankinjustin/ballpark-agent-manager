@@ -10,7 +10,7 @@ export const SKIN_TONES = ['#dc946a', '#c6814f', '#a0633a', '#75462c', '#50301e'
 
 type Part = THREE.BufferGeometry;
 
-function paint(g: Part, c: THREE.Color): Part {
+export function paint(g: Part, c: THREE.Color): Part {
   const n = g.attributes.position!.count;
   const col = new Float32Array(n * 3);
   for (let i = 0; i < n; i++) { col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b; }
@@ -18,7 +18,7 @@ function paint(g: Part, c: THREE.Color): Part {
   return g;
 }
 
-function at(g: Part, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1): Part {
+export function at(g: Part, x: number, y: number, z: number, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1): Part {
   const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z),
     new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
   g.applyMatrix4(m);
@@ -31,7 +31,7 @@ function clean(g: Part): Part {
   return g.index ? g.toNonIndexed() : g;
 }
 
-function merge(parts: Part[]): Part {
+export function merge(parts: Part[]): Part {
   const g = mergeGeometries(parts.map(clean), false)!;
   g.computeBoundingSphere();
   return g;

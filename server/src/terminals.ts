@@ -1,8 +1,8 @@
 import { execFile } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import type { ServerResponse } from 'node:http';
-import { describeRequest, isNotification, MAX_WAKES, redact } from '@bb/shared';
-import type { BallparkState, HookEvent, PlayerStatus, Terminal, TerminalAsk } from '@bb/shared';
+import { describeRequest, isNotification, MAX_WAKES, redact, WORDS } from '@bb/shared';
+import type { BallparkState, HookEvent, PlayerStatus, Sport, Terminal, TerminalAsk } from '@bb/shared';
 import { KEEP_MS, type Conversations } from './conversations';
 import { cardText, DugoutError } from './jobs/dugout';
 import { childEnv, resolveWindowsCommand, splitCommand } from './jobs/manager';
@@ -56,7 +56,7 @@ export class Terminals {
     /** Passes on what a waiting hook says about its session, so its player is on the field with the right status. */
     event: (ev: HookEvent) => void; save: () => void; talk: Conversations; sessions: () => Promise<SessionInfo[]>;
     /** How long a finished turn waits for its card (default 30 s), and a check of open prompts (default 5 s). */
-    cardDelayMs?: number; checkMs?: number }) {
+    cardDelayMs?: number; checkMs?: number; sport?: Sport }) {
     this.prune();
     this.timers.add(setInterval(() => this.prune(), DAY_MS));
     this.timers.add(setInterval(() => void this.checkRunning(), 12 * (o.checkMs ?? 5000)));
@@ -230,7 +230,8 @@ export class Terminals {
     this.set(sid, { waiting: false, wakes: t.wakes + 1, queue: t.queue.map((m) => (m.sent ? m : { ...m, sent: wake })) });
     this.o.save(); // nor may the message go out twice
     // The hook (ballpark-hook.mjs) looks for the id in the prompt this becomes.
-    w.res.end(JSON.stringify({ message: `(ballpark message ${wake}) The person who runs this session sent this from the Brewers Ballpark page. `
+    const { place, title } = WORDS[this.o.sport ?? 'baseball'];
+    w.res.end(JSON.stringify({ message: `(${place} message ${wake}) The person who runs this session sent this from the ${title} page. `
       + `Treat it as if they had typed it here:\n\n${next.map((m) => m.text).join('\n\n')}` }));
   }
 

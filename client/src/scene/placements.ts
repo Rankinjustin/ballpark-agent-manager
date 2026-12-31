@@ -1,7 +1,7 @@
 // Who stands where, in both sports: at work, testing, in line with a card, or resting. Pure.
 import { cards, type Assignment, type BallparkState, type Job, type PlayerStatus, type RosterEntry } from '@bb/shared';
-import type { PoseKind } from './drillMotion';
 import type { Target } from './layout';
+import type { SceneKind } from './scene';
 import { SPORT } from './sport';
 
 export function hashString(s: string): number {
@@ -67,6 +67,6 @@ export function placements(state: Pick<BallparkState, 'roster' | 'assignments' |
 export const STANDING: ReadonlySet<Target> = new Set(['dugout', 'manager', 'trainer']);
 
 /** What drives a player's pose: a drill or a test, or nothing while he stands somewhere or waits for his turn. */
-export function poseSource(target: Target, slot: number): PoseKind | null {
-  return STANDING.has(target) || SPORT.waits(target, slot) ? null : target as PoseKind;
+export function poseSource(target: Target, slot: number): SceneKind | null {
+  return STANDING.has(target) || SPORT.waits(target, slot) ? null : target as SceneKind;
 }

@@ -1,10 +1,13 @@
 // Pure layout of the ballpark. Metres; home plate at the origin, +z toward centre field, +y up.
 // Seen from home plate looking out, first base is on the right, which in these axes is -x.
 import type { Drill, RosterEntry } from '@bb/shared';
+import type { FootballDrill } from './football/drills';
 
 export type Vec3 = [number, number, number];
 /** manager / trainer: where a player with a card stands. */
-export type Target = Drill | 'dugout' | 'cage' | 'bullpen' | 'manager' | 'trainer';
+export type BallparkSpot = Drill | 'dugout' | 'cage' | 'bullpen' | 'manager' | 'trainer';
+/** Every spot of both sports. */
+export type Target = BallparkSpot | FootballDrill;
 
 const R2 = Math.SQRT1_2;
 export const BASE_DIAG = 27.432 * R2; // 90 ft base path, projected on x and z
@@ -165,7 +168,7 @@ function between(pair: number, half: number): number {
   return Math.floor(pair / 4) % 2 === 1 ? half : 0;
 }
 
-function xz(target: Target, p: RosterEntry, s: number): [number, number] {
+function xz(target: BallparkSpot, p: RosterEntry, s: number): [number, number] {
   const pair = Math.floor(s / 2), side = s % 2;
   switch (target) {
     case 'dugout': return dugoutSpot(s);
@@ -208,7 +211,7 @@ export function teeSpot(s: number): [number, number] {
 }
 
 /** Where player p stands for a drill or station, as slot `slot` among the players sharing it. */
-export function anchorFor(drill: Target, p: RosterEntry, slot: number): Vec3 {
+export function anchorFor(drill: BallparkSpot, p: RosterEntry, slot: number): Vec3 {
   const [x, z] = xz(drill, p, Math.max(0, Math.trunc(slot)));
   return [x, groundY(x, z), z];
 }
@@ -228,7 +231,7 @@ function batterYaw(p: RosterEntry, mx: number, mz: number): number {
 }
 
 /** Facing for a player at his anchor. drillPose offsets are applied in this frame. */
-export function facingFor(target: Target, p: RosterEntry, slot: number): number {
+export function facingFor(target: BallparkSpot, p: RosterEntry, slot: number): number {
   const [x, , z] = anchorFor(target, p, slot);
   switch (target) {
     case 'dugout':

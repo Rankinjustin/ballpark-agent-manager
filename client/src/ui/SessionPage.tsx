@@ -1,6 +1,7 @@
 // What one job or terminal session said and changed, a box to write to it, and moving it between the terminal and the app.
 import { useEffect, useRef, useState } from 'react';
 import { MAX_WAKES, type BallparkState, type ConversationLine, type Job } from '@bb/shared';
+import { SPORT } from '../scene/sport';
 import { apiFetch, apiPost, useBallpark } from '../store';
 import { STATUS_COLOR } from '../scene/PlayerFigure';
 import { deliveryNote, startErrorText } from './jobView';
@@ -26,7 +27,7 @@ function ToTerminal({ job }: { job: Job }) {
     return (
       <details>
         <summary>Continue in a terminal</summary>
-        <div className="card-note">Run these two lines there. The ballpark's block on commit and push doesn't apply in a terminal.</div>
+        <div className="card-note">Run these two lines there. The {SPORT.words.place}'s block on commit and push doesn't apply in a terminal.</div>
         <pre className="sp-code">{`cd "${job.cwd}"\nclaude --resume ${job.sessionId}`}</pre>
       </details>
     );
@@ -84,7 +85,7 @@ export function SessionPage({ sessionKey, state }: { sessionKey: string; state: 
   const helpers = state.assignments.filter((a) => a.parentSessionId === sessionKey);
   useEffect(() => { if (box.current) box.current.scrollTop = box.current.scrollHeight; }, [talk.length]);
   if (!job && !terminal) {
-    return <p className="card-note">This session can't be read or answered here: it isn't in a terminal, or it started before the ballpark's hook was installed.</p>;
+    return <p className="card-note">This session can't be read or answered here: it isn't in a terminal, or it started before the {SPORT.words.place}'s hook was installed.</p>;
   }
   // Anything he waits for is answered on his card.
   const canWrite = job ? job.phase === 'working' || job.phase === 'resting' : !terminal!.ended;

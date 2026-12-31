@@ -26,6 +26,7 @@ export const BALL_R = 0.037;
 interface Spot { p: [number, number, number]; yaw: number }
 
 export interface SceneCtx extends Scene {
+  kind: PoseKind;
   slot: number;
   period: number;
   throwsLeft: boolean;

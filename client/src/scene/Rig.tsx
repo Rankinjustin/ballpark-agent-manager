@@ -4,7 +4,7 @@ import { invalidate } from '@react-three/fiber';
 import * as THREE from 'three';
 import { HIT, newRigAngles, RIG, rigAngles, type Pose } from './pose';
 import { figureParts, SKIN_TONES } from './figureParts';
-import { loadBody, LOOKS, wear, type Hold } from './playerBody';
+import { COACH, loadBody, LOOKS, wear, type Hold } from './playerBody';
 
 export interface Bones {
   root: THREE.Group; hips: THREE.Group; torso: THREE.Group;
@@ -110,9 +110,9 @@ export function applyPose(b: Bones, p: Pose, throwsLeft: boolean, batting: boole
   const shT = throwsLeft ? b.shL : b.shR, shG = throwsLeft ? b.shR : b.shL;
   const elT = throwsLeft ? b.elL : b.elR, elG = throwsLeft ? b.elR : b.elL;
   shT.rotation.set(a.shTx, 0, a.shTz);
-  elT.rotation.set(a.elT, 0, 0);
+  elT.rotation.set(a.elT, 0, a.elTz);
   shG.rotation.set(a.shGx, 0, a.shGz);
-  elG.rotation.set(a.elG, 0, 0);
+  elG.rotation.set(a.elG, 0, a.elGz);
   b.torso.rotation.y = a.torsoY;
 }
 
@@ -142,22 +142,24 @@ interface RigProps {
   letters: THREE.Material | null;
   prop: RigProp;
   gloveLeft: boolean;
+  /** In a coach's cap and jacket, whatever his look. Only in football. */
+  coach?: boolean;
 }
 
 /** The articulated figure. Pose it with applyPose. */
-export function Rig({ bones, bone, skin, look, letters, prop, gloveLeft }: RigProps) {
+export function Rig({ bones, bone, skin, look, letters, prop, gloveLeft, coach = false }: RigProps) {
   const P = figureParts();
   const [broken, setBroken] = useState(false);
   useEffect(() => {
     let off = () => {}, gone = false;
-    loadBody().then((body) => {
+    loadBody(coach ? 'coach' : 'player').then((body) => {
       if (gone) return;
-      off = wear(bones, body, { look: look % LOOKS, tone: skin % SKIN_TONES.length, gloved: prop !== 'glove' ? null : gloveLeft ? 'L' : 'R',
+      off = wear(bones, body, { look: coach ? COACH.look : look % LOOKS, tone: skin % SKIN_TONES.length, gloved: prop !== 'glove' ? null : gloveLeft ? 'L' : 'R',
         bat: prop === 'bat' || prop === 'fungo', letters });
       invalidate();
     }, () => { if (!gone) setBroken(true); });
     return () => { gone = true; off(); };
-  }, [bones, skin, look, letters, prop, gloveLeft]);
+  }, [bones, skin, look, letters, prop, gloveLeft, coach]);
   const leg = (s: 1 | -1, thigh: Joint, knee: Joint, foot: Joint) => (
     <group ref={bone(thigh)} position={[s * RIG.hipX, 0, 0]}>
       <group ref={bone(knee)} position={[0, -RIG.thigh, 0]}>

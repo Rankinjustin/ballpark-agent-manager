@@ -15,10 +15,14 @@
 // - lean: extra torso pitch, radians (+ forward, - back).
 // - kneel: 0..1 drops onto the knees (catcher blocking).
 // - legsOut: 0..1 kicks the legs out straight in front (feet-first slide).
+// - close: 0..1 brings both hands together in front, at the height armSwing and glove say (a two-handed catch).
+// - tuck: 0..1 bends the throwing arm to hold a ball against the body; with close, both arms hold it at the chest.
+// - kick: extra forward swing of the right leg, radians; back (negative) bends its knee.
 
 export interface Pose {
   root: [number, number, number]; yaw: number; armSwing: number; crouch: number; run: number;
   glove: number; spread: number; lean: number; kneel: number; legsOut: number;
+  close: number; tuck: number; kick: number;
 }
 
 export const TAU = Math.PI * 2;
@@ -74,13 +78,14 @@ export function writeTo(out: Pose): void { target = out; }
 
 export function newPose(): Pose {
   return { root: [0, 0, 0], yaw: 0, armSwing: 0, crouch: 0, run: 0, glove: 0, spread: 0, lean: 0, kneel: 0,
-    legsOut: 0 };
+    legsOut: 0, close: 0, tuck: 0, kick: 0 };
 }
 
 export function copyPose(from: Pose, to: Pose): Pose {
   to.root[0] = from.root[0]; to.root[1] = from.root[1]; to.root[2] = from.root[2];
   to.yaw = from.yaw; to.armSwing = from.armSwing; to.crouch = from.crouch; to.run = from.run; to.glove = from.glove;
   to.spread = from.spread; to.lean = from.lean; to.kneel = from.kneel; to.legsOut = from.legsOut;
+  to.close = from.close; to.tuck = from.tuck; to.kick = from.kick;
   return to;
 }
 
@@ -92,6 +97,7 @@ export function pose(rx: number, ry: number, rz: number, yaw: number, armSwing: 
   o.crouch = clamp01(crouch);
   o.run = Math.min(1, Math.max(-1, run));
   o.glove = 0; o.spread = 0; o.lean = 0; o.kneel = 0; o.legsOut = 0;
+  o.close = 0; o.tuck = 0; o.kick = 0;
   return o;
 }
 
@@ -138,11 +144,13 @@ export interface RigAngles {
   hipsY: number; torsoX: number; torsoY: number;
   thighLx: number; thighLz: number; thighRx: number; thighRz: number; kneeL: number; kneeR: number;
   shTx: number; shTz: number; elT: number; shGx: number; shGz: number; elG: number;
+  /** How far the forearms turn inward. */
+  elTz: number; elGz: number;
 }
 
 export function newRigAngles(): RigAngles {
   return { hipsY: 0, torsoX: 0, torsoY: 0, thighLx: 0, thighLz: 0, thighRx: 0, thighRz: 0, kneeL: 0, kneeR: 0,
-    shTx: 0, shTz: 0, elT: 0, shGx: 0, shGz: 0, elG: 0 };
+    shTx: 0, shTz: 0, elT: 0, shGx: 0, shGz: 0, elG: 0, elTz: 0, elGz: 0 };
 }
 
 /** Bone angles for a non-batting pose. Throwing arm T, glove arm G; the left arm sits at +x. */
@@ -180,6 +188,18 @@ export function rigAngles(p: Pose, throwsLeft: boolean, o: RigAngles): RigAngles
   }
   o.shGz = -outT * (0.12 + 0.15 * c + spread);
   o.torsoY = (throwsLeft ? 1 : -1) * 0.35 * into;
+
+  const both = p.tuck * p.close;
+  o.shTx = mix(mix(o.shTx, -p.armSwing * Math.PI, p.close), -0.3, p.tuck);
+  o.shGx = mix(mix(o.shGx, -p.glove * Math.PI, p.close), -0.3, both);
+  o.elT = mix(mix(o.elT, -0.3, p.close), -1.85, p.tuck);
+  o.elG = mix(mix(o.elG, -0.3, p.close), -1.85, both);
+  o.shTz -= outT * 0.18 * p.close;
+  o.shGz += outT * 0.18 * p.close;
+  o.elTz = -outT * (0.25 * p.close + 0.3 * p.tuck);
+  o.elGz = outT * (0.25 * p.close + 0.3 * both);
+  o.thighRx -= p.kick;
+  o.kneeR += 1.2 * Math.max(0, -p.kick);
   return o;
 }
 
@@ -193,11 +213,12 @@ export function handPoint(p: Pose, throwsLeft: boolean, glove: boolean, out: num
   const a = rigAngles(p, throwsLeft, scratchAngles);
   const left = glove ? !throwsLeft : throwsLeft;
   const sx = glove ? a.shGx : a.shTx, sz = glove ? a.shGz : a.shTz, el = glove ? a.elG : a.elT;
-  const h = glove ? RIG.glove : RIG.hand;
-  // Elbow: Rx(el), hung UPPER_ARM below the shoulder.
-  let x: number = h[0];
-  let y = h[1] * Math.cos(el) - h[2] * Math.sin(el);
-  let z = h[1] * Math.sin(el) + h[2] * Math.cos(el);
+  const h = glove ? RIG.glove : RIG.hand, ez = glove ? a.elGz : a.elTz;
+  // Elbow: Rx(el) * Rz(ez), hung UPPER_ARM below the shoulder.
+  let x = h[0] * Math.cos(ez) - h[1] * Math.sin(ez);
+  const down = h[0] * Math.sin(ez) + h[1] * Math.cos(ez);
+  let y = down * Math.cos(el) - h[2] * Math.sin(el);
+  let z = down * Math.sin(el) + h[2] * Math.cos(el);
   y -= RIG.upperArm;
   // Shoulder: Euler XYZ = Rx(sx) * Rz(sz).
   let x2 = x * Math.cos(sz) - y * Math.sin(sz);
@@ -220,5 +241,15 @@ export function handPoint(p: Pose, throwsLeft: boolean, glove: boolean, out: num
   out[0] = p.root[0] + x * cy + z * sy;
   out[1] = p.root[1] + y;
   out[2] = p.root[2] - x * sy + z * cy;
+  return out;
+}
+
+/** Where the toes of the right foot are for pose p, in the same frame as handPoint. */
+export function toePoint(p: Pose, out: number[]): number[] {
+  const a = rigAngles(p, false, scratchAngles), t = a.thighRx, k = t + a.kneeR;
+  const x = -RIG.hipX, y = a.hipsY - RIG.thigh * Math.cos(t) - RIG.ankle * Math.cos(k) - 0.04, z = -RIG.thigh * Math.sin(t) - RIG.ankle * Math.sin(k) + 0.17;
+  out[0] = p.root[0] + x * Math.cos(p.yaw) + z * Math.sin(p.yaw);
+  out[1] = p.root[1] + y;
+  out[2] = p.root[2] - x * Math.sin(p.yaw) + z * Math.cos(p.yaw);
   return out;
 }

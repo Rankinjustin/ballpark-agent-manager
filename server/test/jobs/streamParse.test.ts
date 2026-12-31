@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { parseStreamLine } from '../../src/jobs/streamParse';
+import { LimitError } from '../../src/jobs/manager';
 import { playPrompt } from '../../src/jobs/plays';
 
 const J = (o: unknown) => JSON.stringify(o);
@@ -43,6 +44,12 @@ describe('playPrompt', () => {
     + 'Only end your turn when the job is done. Ask questions only through ask_manager, never in plain text.';
   it('every play ends with the ballpark rules', () => {
     for (const p of ['research', 'review', 'free'] as const) expect(playPrompt(p, 't').trimEnd().endsWith(tail)).toBe(true);
+  });
+  it('in football a job is told where he plays in football words', () => {
+    const text = playPrompt('free', 't', false, false, true, 'football');
+    expect(text).toContain('You are a player at Lambeau Field. Use ask_manager');
+    expect(text).not.toMatch(/ballpark|dugout|bullpen/i);
+    expect(new LimitError(6, 'football').message).toBe("The practice field's full: 6 players working");
   });
   it('plays carry their own rule', () => {
     expect(playPrompt('research', 't')).toMatch(/read-only/i);

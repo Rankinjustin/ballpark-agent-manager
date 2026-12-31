@@ -10,7 +10,8 @@ sky.jpg, sky-light.hdr        Kloofendal 48d Partly Cloudy (Pure Sky)
 sky.jpg was made smaller. The other photos are as published (1K).
 
 player.bin, player-0.jpg, player-1.jpg, player-2.jpg, player-folds.jpg,
-football.bin, football-0.jpg, football-1.jpg, football-2.jpg, football-folds.jpg
+football.bin, football-0.jpg, football-1.jpg, football-2.jpg, football-folds.jpg,
+coach.jpg
                               Made by client/tools/player from MakeHuman's public domain files (body, skin,
                               eyes, clothes, shoes; the folder's fetch.mjs lists each one)
                               https://github.com/makehumancommunity/makehuman (makehuman/data)

@@ -9,6 +9,8 @@ import { isFootball } from './sport';
 export const bodyFiles = (sport: 'player' | 'football') => [`${sport}.bin`, `${sport}-0.jpg`, `${sport}-1.jpg`, `${sport}-2.jpg`, `${sport}-folds.jpg`];
 const SPORT_FILES = isFootball ? 'football' : 'player';
 export const LOOKS = 3;
+/** Football's coaches are the ballplayer with this look in other clothes. */
+export const COACH = { look: 2, picture: 'coach.jpg' };
 
 type Range = [start: number, count: number];
 /** Left hand, body, right hand, lettering: in this order in the list of triangles. */
@@ -48,6 +50,7 @@ interface Look {
 interface Body {
   file: BodyFile; looks: Look[]; shared: Record<string, THREE.BufferAttribute>; tones: THREE.BufferAttribute[];
   gloves: Record<'L' | 'R', { near: THREE.BufferGeometry; far: THREE.BufferGeometry }>; leather: THREE.Material;
+  geometries: Map<string, THREE.BufferGeometry>;
 }
 
 /** Hands over a plain pixel at once and the picture when it is there. When it can't be loaded, the plain colour stays. */
@@ -63,11 +66,14 @@ function picture(name: string, plain: [number, number, number], colour: boolean,
   });
 }
 
-let loading: Promise<Body> | null = null;
-export const loadBody = () => (loading ??= fetch(`/look/${SPORT_FILES}.bin`).then((r) => {
-  if (!r.ok) throw new Error(`${SPORT_FILES}.bin: ${r.status}`);
-  return r.arrayBuffer();
-}).then(build));
+const loading: { player?: Promise<Body>; coach?: Promise<Body> } = {};
+export function loadBody(who: 'player' | 'coach' = 'player'): Promise<Body> {
+  const files = who === 'coach' ? 'player' : SPORT_FILES;
+  return (loading[who] ??= fetch(`/look/${files}.bin`).then((r) => {
+    if (!r.ok) throw new Error(`${files}.bin: ${r.status}`);
+    return r.arrayBuffer();
+  }).then((b) => build(b, files, who === 'coach')));
+}
 
 /** How rough each part of the picture is: cloth and skin, and a polished helmet. */
 function roughness([x, y, w, h]: [number, number, number, number]): THREE.Texture {
@@ -78,7 +84,7 @@ function roughness([x, y, w, h]: [number, number, number, number]): THREE.Textur
   return t;
 }
 
-function build(buffer: ArrayBuffer): Body {
+function build(buffer: ArrayBuffer, files: string, coach: boolean): Body {
   const file = readBody(buffer), whole = (name: string, n: number) => new THREE.BufferAttribute(file.get(name), n, true);
   const hands = file.get('hands'), skin = file.get('skin');
   const looks = file.looks.map((l, i): Look => {
@@ -92,11 +98,11 @@ function build(buffer: ArrayBuffer): Body {
     hands.forEach((at, k) => { for (let a = 0; a < 3; a++) { closed[at * 3 + a] = fp[k * 3 + a]!; closedN[at * 3 + a] = fn[k * 3 + a]!; } });
     const pair = (q: Float32Array, m: Numbers) => [new THREE.BufferAttribute(q, 3), new THREE.BufferAttribute(m, 3, true)];
     const material = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, side: THREE.DoubleSide });
-    picture(`${SPORT_FILES}-${i}.jpg`, [4, 8, 24], true, (t) => { material.map = t; });
+    if (!coach || i === COACH.look) picture(coach ? COACH.picture : `${files}-${i}.jpg`, [4, 8, 24], true, (t) => { material.map = t; });
     return { inverses, hold: { L: hold('L'), R: hold('R') }, open: pair(p, n), fist: pair(closed, closedN), material };
   });
   if (file.shiny) for (const l of looks) l.material.roughnessMap = roughness(file.shiny);
-  picture(`${SPORT_FILES}-folds.jpg`, [128, 128, 255], false, (t) => { for (const l of looks) l.material.normalMap = t; });
+  picture(`${files}-folds.jpg`, [128, 128, 255], false, (t) => { for (const l of looks) l.material.normalMap = t; });
   const glove = (S: 'L' | 'R', level: 'near' | 'far') => {
     const g = new THREE.BufferGeometry(), p = file.metres('gp'), n = file.get('gn').slice(), index = file.get('gi').slice();
     if (S === 'R') {
@@ -117,14 +123,14 @@ function build(buffer: ArrayBuffer): Body {
     // The painted skin is grey, 0.62 on average.
     tones: SKIN_TONES.map((c) => new THREE.BufferAttribute(Float32Array.from({ length: skin.length * 3 }, (_, i) =>
       (skin[Math.floor(i / 3)] ? [c.r, c.g, c.b][i % 3]! / 0.62 : 1)), 3)),
+    geometries: new Map(),
     gloves: { L: { near: glove('L', 'near'), far: glove('L', 'far') }, R: { near: glove('R', 'near'), far: glove('R', 'far') } },
   };
 }
 
-const geometries = new Map<string, THREE.BufferGeometry>();
 function geometry(b: Body, look: number, tone: number, hands: 'open' | 'fist', from: Range, to: Range): THREE.BufferGeometry {
   const key = [look, tone, hands, from[0], to[0]].join();
-  let g = geometries.get(key);
+  let g = b.geometries.get(key);
   if (!g) {
     g = new THREE.BufferGeometry();
     const [position, normal] = b.looks[look]![hands];
@@ -132,7 +138,7 @@ function geometry(b: Body, look: number, tone: number, hands: 'open' | 'fist', f
     for (const [k, a] of Object.entries({ position: position!, normal: normal!, color: b.tones[tone]!, ...rest })) g.setAttribute(k, a);
     g.setIndex(index!);
     g.setDrawRange(from[0], to[0] + to[1] - from[0]);
-    geometries.set(key, g);
+    b.geometries.set(key, g);
   }
   return g;
 }

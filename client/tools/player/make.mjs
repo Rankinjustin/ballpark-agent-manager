@@ -1,5 +1,5 @@
 // Makes the players: shapes into out/player.bin, pictures into out/*.png; with `football` as the first word, the football players
-// (out/football*). Each look is painted by its own process.
+// (out/football*), with `coach` the coaches' picture (out/coach.png, for the baseball body). Each look is painted by its own process.
 import { fork } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -15,6 +15,13 @@ mkdirSync(OUT, { recursive: true });
 
 const picked = {}, args = process.argv.slice(2), football = args[0] === 'football', NAME = football ? 'football' : 'player', LOOKS = football ? FOOTBALL : BASEBALL;
 if (football) args.shift();
+if (args[0] === 'coach') {
+  shape(LOOKS[0], picked);
+  const s = shape(LOOKS[2], picked);
+  place(s.pieces);
+  writeFileSync(new URL('coach.png', OUT), paint(s, LOOKS[2], false, true).colour);
+  process.exit();
+}
 if (args[0]) {
   const i = Number(args[0]);
   if (i) shape(LOOKS[0], picked, football);

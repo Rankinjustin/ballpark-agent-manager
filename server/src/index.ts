@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loadRoster, sportOf, withCallUps } from '@bb/shared';
+import { loadRoster, sportOf, withCallUps, WORDS } from '@bb/shared';
 import { createServer } from './app';
 import { loadLocalConfig, runSettings } from './config';
 
@@ -29,20 +29,21 @@ const openPage = (p: number) => {
   return true;
 };
 
+const { title, place } = WORDS[sportOf(kind)];
 mkdirSync(dirname(stateFile), { recursive: true });
 const srv = await createServer({ stateFile, roster: withCallUps(loadRoster(kind), sportOf(kind)), sport: sportOf(kind), port, dataDir, config,
   copiesDir: process.env.BALLPARK_COPIES ? resolve(process.env.BALLPARK_COPIES) : undefined, maxJobs,
   quit: () => stop(), ...(serveClient ? { clientDir } : {}) }).catch((e: NodeJS.ErrnoException) => {
   if (e?.code !== 'EADDRINUSE') throw e;
   if (openPage(port)) process.exit(0);
-  console.error(`Port ${port} is in use. Is the ballpark already running? Its page can stop it, under All work. `
+  console.error(`Port ${port} is in use. Is the ${place} already running? Its page can stop it, under All work. `
     + 'To use another port, set "port" in ballpark.local.json or BALLPARK_PORT.');
   process.exit(1);
 });
-console.log(`Brewers Ballpark server on http://127.0.0.1:${srv.port} (roster ${kind}, state ${stateFile})`);
+console.log(`${title} server on http://127.0.0.1:${srv.port} (roster ${kind}, state ${stateFile})`);
 if (serveClient) console.log(`Open http://127.0.0.1:${srv.port}/ in your browser.`);
-process.title = 'Brewers Ballpark'; // the window's title
-if (openPage(srv.port)) console.log('Keep this window open: closing it stops the ballpark.');
+process.title = title; // the window's title
+if (openPage(srv.port)) console.log(`Keep this window open: closing it stops the ${place}.`);
 
 // Job processes must never outlive the server: kill them synchronously on any exit path.
 const killAll = () => { try { srv.killAllSync(); } catch (e) { console.error('killAllSync failed', e); } };

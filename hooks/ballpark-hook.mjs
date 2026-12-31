@@ -39,7 +39,7 @@ async function main() {
     // The page shows this session's conversation, and clears a permission card when its tool is done.
     if (typeof o.prompt === 'string') ev.prompt = o.prompt.slice(0, MAX_PROMPT);
     // A message from the ballpark comes back as a notification: its id proves that it arrived.
-    const wake = /^\s*<task-notification>[^]*?\(ballpark message ([0-9a-f]{8})\)/.exec(o.prompt ?? '')?.[1];
+    const wake = /^\s*<task-notification>[^]*?\((?:ballpark|stadium) message ([0-9a-f]{8})\)/.exec(o.prompt ?? '')?.[1];
     if (wake) ev.wake = wake;
     if (/^PostToolUse/.test(o.hook_event_name)) ev.call = callHash(o);
   }

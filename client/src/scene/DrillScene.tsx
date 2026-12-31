@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { HIT } from './pose';
 import type { ActorSpec, Scene, SceneActor, SceneFrame } from './scene';
 import { applyPose, Rig, useBones } from './Rig';
-import { BALL_R } from './drillScenes';
+import { GearView } from './football/Gear';
 import { SPORT } from './sport';
 
 export interface DrillSceneHandle {
@@ -14,7 +14,7 @@ export interface DrillSceneHandle {
 }
 
 interface Shared {
-  ball: THREE.SphereGeometry; ballMat: THREE.MeshStandardMaterial;
+  ball: THREE.BufferGeometry; ballMat: THREE.Material;
   trailMats: THREE.MeshBasicMaterial[];
   shadow: THREE.CircleGeometry; shadowMat: THREE.MeshBasicMaterial;
   band: THREE.CylinderGeometry; bandMat: THREE.MeshStandardMaterial;
@@ -22,12 +22,11 @@ interface Shared {
 let shared: Shared | null = null;
 function sharedAssets(): Shared {
   return (shared ??= {
-    ball: new THREE.SphereGeometry(BALL_R, 14, 10),
-    ballMat: new THREE.MeshStandardMaterial({ color: '#fbfaf2', emissive: '#ffffff', emissiveIntensity: 0.35,
-      roughness: 0.45 }),
+    ball: SPORT.ball.shape(),
+    ballMat: SPORT.ball.paint(),
     trailMats: [0.5, 0.3, 0.15].map((o) => new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true,
       opacity: o, depthWrite: false, toneMapped: false })),
-    shadow: new THREE.CircleGeometry(BALL_R * 1.2, 14).rotateX(-Math.PI / 2),
+    shadow: new THREE.CircleGeometry(SPORT.ball.r * 1.2, 14).rotateX(-Math.PI / 2),
     shadowMat: new THREE.MeshBasicMaterial({ color: '#000000', transparent: true, opacity: 0.32, depthWrite: false,
       polygonOffset: true, polygonOffsetFactor: -4 }),
     band: new THREE.CylinderGeometry(0.014, 0.014, 1, 6),
@@ -35,8 +34,6 @@ function sharedAssets(): Shared {
   });
 }
 
-/** A ball gets bigger with distance so it stays a few pixels wide from the overview camera. */
-const NEAR_SIZE = 7;
 const TRAIL_SCALE = [0.85, 0.7, 0.55];
 
 const w = new THREE.Vector3();
@@ -49,7 +46,7 @@ interface HelperHandle { update(a: SceneActor, visible: boolean): void }
 const SKIN: Record<ActorSpec['role'], number> = { partner: 1, coach: 3, receiver: 2, pivot: 4 };
 const LOOK: Record<ActorSpec['role'], number> = { partner: 0, coach: 2, receiver: 1, pivot: 0 };
 
-/** A practice partner, fungo coach, receiver or pivot man: plain navy pullover, no name or number. */
+/** A practice partner, coach, receiver or pivot man: plain clothes, no name or number. */
 const HelperFigure = forwardRef<HelperHandle, { spec: ActorSpec }>(function HelperFigure({ spec }, ref) {
   const [bones, bone] = useBones();
   const group = useRef<THREE.Group>(null);
@@ -67,7 +64,7 @@ const HelperFigure = forwardRef<HelperHandle, { spec: ActorSpec }>(function Help
   return (
     <group ref={group} visible={false}>
       <Rig bones={bones} bone={bone} skin={SKIN[spec.role]} look={LOOK[spec.role]} letters={null} prop={spec.prop}
-        gloveLeft={!spec.throwsLeft} />
+        gloveLeft={!spec.throwsLeft} coach={spec.role === 'coach' && !!SPORT.figure.jacket} />
     </group>
   );
 });
@@ -83,6 +80,7 @@ export const DrillScene = forwardRef<DrillSceneHandle, { ctx: Scene; hidden?: re
     const shadows = useRef<(THREE.Mesh | null)[]>([]);
     const helpers = useRef<(HelperHandle | null)[]>([]);
     const band = useRef<THREE.Mesh>(null);
+    const tilts = useRef<THREE.Group>(null);
     const ballIdx = useMemo(() => Array.from({ length: ctx.balls }, (_, i) => i), [ctx.balls]);
 
     useImperativeHandle(ref, () => ({
@@ -101,8 +99,17 @@ export const DrillScene = forwardRef<DrillSceneHandle, { ctx: Scene; hidden?: re
           m.position.set(b.p[0], b.p[1], b.p[2]);
           ctx.toWorld(b.p, scratch);
           w.set(scratch[0]!, scratch[1]!, scratch[2]!);
-          const s = Math.max(1, camera.position.distanceTo(w) / NEAR_SIZE);
+          const s = Math.max(1, camera.position.distanceTo(w) / SPORT.ball.near);
           m.scale.setScalar(s);
+          if (b.axis !== undefined) {
+            const from = trail[0]?.balls[i];
+            if (b.axis) dir.set(...b.axis);
+            else if (from?.on) dir.set(b.p[0] - from.p[0], b.p[1] - from.p[1], b.p[2] - from.p[2]);
+            else dir.set(0, 0, 0);
+            // One that hardly moves, under an arm, points ahead.
+            if (dir.length() < 0.03) dir.set(0, 0, 1);
+            m.quaternion.setFromUnitVectors(Y, dir.normalize());
+          }
           // Shadow on the ground under the ball tells its height at a glance (fly balls especially).
           const gy = SPORT.groundY(scratch[0]!, scratch[2]!) - ctx.anchor[1];
           sh.position.set(b.p[0], gy + 0.012, b.p[2]);
@@ -118,10 +125,12 @@ export const DrillScene = forwardRef<DrillSceneHandle, { ctx: Scene; hidden?: re
             if (tm.visible && tb) {
               tm.position.set(tb.p[0], tb.p[1], tb.p[2]);
               tm.scale.setScalar(s * TRAIL_SCALE[k]!);
+              tm.quaternion.copy(m.quaternion);
               prev = tb.p;
             }
           }
         }
+        if (tilts.current) tilts.current.rotation.x = visible ? frame.tilt : 0;
         for (let i = 0; i < ctx.actors.length; i++) helpers.current[i]?.update(frame.actors[i]!, visible);
         const bm = band.current;
         if (bm) {
@@ -153,6 +162,7 @@ export const DrillScene = forwardRef<DrillSceneHandle, { ctx: Scene; hidden?: re
         ))}
         {ctx.actors.map((spec, i) => (hidden.includes(i) ? null
           : <HelperFigure key={i} spec={spec} ref={(h) => { helpers.current[i] = h; }} />))}
+        {ctx.gear?.map((g, i) => <GearView key={i} gear={g} tilts={tilts} />)}
         {ctx.kind === 'pitcherStretch' && <mesh ref={band} geometry={S.band} material={S.bandMat} visible={false} />}
       </group>
     );

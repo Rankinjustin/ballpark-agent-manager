@@ -1,7 +1,7 @@
 // Paints one picture for the whole player: every pixel knows its place on the 3D shape, so stripes, piping and hair follow the body.
 import * as THREE from 'three';
 import { MeshBVH } from 'three-mesh-bvh';
-import { colours, folded } from './football.mjs';
+import { coachColours, colours, folded } from './football.mjs';
 import { png, readPng, smooth, V } from './makehuman.mjs';
 import { CUFF } from './shape.mjs';
 
@@ -70,7 +70,7 @@ const load = () => (sources ??= { suit: readPng('male_casualsuit04_diffuse.png')
   eye: readPng('brown_eye.png') });
 
 /** The look's picture, and the picture of the folds in the cloth (the same for every look), as PNG. */
-export function paint({ pieces, J, side }, look, football = false) {
+export function paint({ pieces, J, side }, look, football = false, coach = false) {
   shade(pieces);
   const S = load(), HAIR = hex(look.hair), eye = J['l-eye'], mouth = J.mouth, piece = (n) => pieces.find((x) => x.name === n);
 
@@ -152,6 +152,7 @@ export function paint({ pieces, J, side }, look, football = false) {
   };
 
   if (football) Object.assign(COLOUR, colours({ hex, line, weave, hash, skin, S, distance, collar, hems }), { ear: [0, eye[1] - 0.012, side[2] + 0.004] });
+  if (coach) Object.assign(COLOUR, coachColours({ hex, line, weave, hash, S, distance, collar, hems, brow: Math.min(...piece('cap').pts.filter((p) => p.p[2] > 0.1).map((p) => p.p[1])) }));
 
   const colour = Buffer.alloc(WIDTH * HEIGHT * 3, 60), folds = Buffer.alloc(WIDTH * HEIGHT * 3), done = new Uint8Array(WIDTH * HEIGHT);
   for (let i = 0; i < folds.length; i += 3) folds.set([128, 128, 255], i);

@@ -4,13 +4,13 @@ import type { Target } from './layout';
 import { SPORT } from './sport';
 
 export function drillLabel(d: Target): string {
-  return SPORT.words.spots[d];
+  return SPORT.words.spots[d] ?? '';
 }
 
 /** "<ball> <drill> · <activity>", cut to `max` characters with an ellipsis. */
 export function activityLine(d: Target, activity: string, max = 60): string {
   const a = activity.replace(/\s+/g, ' ').trim();
-  const s = `${SPORT.words.ball} ${SPORT.words.spots[d]}${a ? ` · ${a}` : ''}`;
+  const s = `${SPORT.words.ball} ${drillLabel(d)}${a ? ` · ${a}` : ''}`;
   const chars = Array.from(s);
   return chars.length <= max ? s : `${chars.slice(0, max - 1).join('').trimEnd()}…`;
 }

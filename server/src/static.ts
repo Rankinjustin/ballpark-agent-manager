@@ -1,7 +1,7 @@
 import { readFileSync, statSync } from 'node:fs';
 import { extname, resolve, sep } from 'node:path';
 import type { ServerResponse } from 'node:http';
-import type { Sport } from '@bb/shared';
+import { WORDS, type Sport } from '@bb/shared';
 
 const TYPES: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
@@ -42,7 +42,8 @@ export function sendStatic(res: ServerResponse, file: string, page: { token: str
     const tag = !page ? '' : `<script>window.__BALLPARK_TOKEN__=${JSON.stringify(page.token)}</script>`
       + `<script>window.__BALLPARK_SPORT__=${JSON.stringify(page.sport)}</script>`;
     // Drop a token baked in by an old build, so only the live one is on the page.
-    const html = body.toString('utf8').replace(/<script>window\.__BALLPARK_TOKEN__=[^<]*<\/script>/g, '');
+    const html = body.toString('utf8').replace(/<script>window\.__BALLPARK_TOKEN__=[^<]*<\/script>/g, '')
+      .replace(/<title>[^<]*/, (t) => (page ? `<title>${WORDS[page.sport].title}` : t));
     const at = /<head[^>]*>/i.exec(html);
     body = Buffer.from(at ? html.slice(0, at.index + at[0].length) + tag + html.slice(at.index + at[0].length)
       : tag + html);

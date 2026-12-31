@@ -249,7 +249,7 @@ export async function createServer(
         const job = state.jobs.find((j) => j.id === id)!;
         if (wayOut(job)?.state !== 'sending') throw new Error('pull requests are off for this project now');
         return sendWork(github, job, projectOf(state.projects, job)!.check!, dataDir, () => {
-          if (closed) throw new Error('the ballpark stopped');
+          if (closed) throw new Error('the app stopped');
           if (state.jobs.find((j) => j.id === id)?.out?.state !== 'sending') throw new Error('he went back to work');
         });
       });
@@ -707,8 +707,8 @@ export async function createServer(
   token = createToken(dataDir);
   secret = hookSecret(dataDir);
   terminals = new Terminals({ state: () => state, update: (s) => { state = s; changed(); }, event: onHook, save, talk, sessions,
-    cardDelayMs: opts.cardDelayMs, checkMs: opts.checkMs });
-  jobs = new JobManager({ dataDir, claudeBin,
+    cardDelayMs: opts.cardDelayMs, checkMs: opts.checkMs, sport: opts.sport });
+  jobs = new JobManager({ dataDir, claudeBin, sport: opts.sport,
     maxJobs: opts.maxJobs ?? DEFAULT_MAX_JOBS, baseUrl: `http://127.0.0.1:${port}`, emit: onJobEvent,
     ...(opts.mcpScript ? { mcpScript: opts.mcpScript } : {}),
     ...(opts.config ? { config: opts.config } : {}),

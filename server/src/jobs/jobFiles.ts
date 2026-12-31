@@ -1,6 +1,6 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, posix, resolve, win32 } from 'node:path';
-import type { Job, JobCopy, Play, RosterKind } from '@bb/shared';
+import type { Job, JobCopy, Play, RosterKind, Sport } from '@bb/shared';
 import { playPrompt } from './plays';
 
 /**
@@ -182,14 +182,14 @@ export const DEFAULT_MCP_SCRIPT = resolve(import.meta.dirname, '../../../mcp/dis
 
 /** Writes mcp.json, settings.json, play.md and job.json for a job; returns their paths. */
 export function writeJobFiles(dataDir: string, rec: JobRecord, mcpScript = DEFAULT_MCP_SCRIPT,
-  config: LocalConfig = DEFAULT_CONFIG, baseUrl?: string): JobPaths {
+  config: LocalConfig = DEFAULT_CONFIG, baseUrl?: string, sport?: Sport): JobPaths {
   const p = jobPaths(dataDir, rec.id);
   mkdirSync(p.dir, { recursive: true });
   writeFileSync(p.mcp, JSON.stringify({ mcpServers: { ballpark: { command: 'node', args: [mcpScript],
     ...(rec.issue ? { env: { BALLPARK_ISSUE: '1' } } : {}) } } }, null, 2));
   writeFileSync(p.settings, JSON.stringify(jobSettings(rec.cwd, dataDir,
     rec.issue ? { ...config, extraDeny: [...config.extraDeny, ...ISSUE_DENY] } : config, baseUrl, rec.locked ? 'research' : rec.play), null, 2));
-  writeFileSync(p.play, playPrompt(rec.play, rec.issue ? `issue #${rec.issue.number} of ${rec.issue.repo}` : rec.task, rec.noPlan, rec.locked, !!rec.issue));
+  writeFileSync(p.play, playPrompt(rec.play, rec.issue ? `issue #${rec.issue.number} of ${rec.issue.repo}` : rec.task, rec.noPlan, rec.locked, !!rec.issue, sport));
   saveJobRecord(dataDir, rec);
   return p;
 }

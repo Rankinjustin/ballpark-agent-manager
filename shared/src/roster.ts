@@ -12,6 +12,12 @@ export const loadRoster = (kind: RosterKind) => FILES[kind].players as RosterEnt
 /** Every roster belongs to a sport, so the choice of a roster is also the choice of the sport. */
 export const sportOf = (kind: RosterKind) => FILES[kind].sport as Sport;
 
+/** What each sport calls the place, in messages of the server and on the page. */
+export const WORDS: Record<Sport, { title: string; place: string; player: string; full: string }> = {
+  baseball: { title: 'Brewers Ballpark', place: 'ballpark', player: 'in the Brewers Ballpark', full: "Bullpen's full" },
+  football: { title: 'Lambeau Field', place: 'stadium', player: 'at Lambeau Field', full: "The practice field's full" },
+};
+
 /** The roster plus a made-up call-up for every jersey number that is still free, for when all regulars are taken. */
 export function withCallUps(roster: RosterEntry[], sport: Sport = 'baseball'): RosterEntry[] {
   const base = loadRoster(sport === 'football' ? 'fictional-football' : 'fictional'), n = base.length;

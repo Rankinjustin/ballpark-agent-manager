@@ -1,5 +1,6 @@
 // Pure view logic for the page: whose card it is, helper badges, where a tooltip goes.
 import { MAX_WAKES, projectOf, sameRepo, type Assignment, type BallparkState, type Card, type Issue, type Job, type Project, type Terminal } from '@bb/shared';
+import { SPORT } from '../scene/sport';
 
 export interface Earlier { key: string; title: string; folder: string; at: number; project?: Project }
 
@@ -83,7 +84,7 @@ export function deliveryNote(t: Terminal | undefined): string {
 /** The message the job form shows for a refused start. */
 export function startErrorText(status: number, message: string): string {
   if (message) return message;
-  return status === 409 ? "Bullpen's full" : `Start failed (${status})`;
+  return status === 409 ? SPORT.words.full : `Start failed (${status})`;
 }
 
 const GAP = 16, MARGIN = 8;
